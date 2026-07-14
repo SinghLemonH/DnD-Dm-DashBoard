@@ -1,0 +1,124 @@
+const express = require('express');
+const axios = require('axios');
+const characterModule = require('./character');
+const router = express.Router();
+
+let cachedCampaignState = [];
+let combatLog = [{ id: 1, round: 'System', text: 'Dashboard initialized' }];
+let logIdCounter = 2;
+
+// ดึงรายชื่อ Character ID ทั้งหมดจากหน้าแคมเปญ D&D Beyond
+// (D&D Beyond ไม่มี public API สำหรับดึงรายชื่อตัวละครในแคมเปญโดยตรง
+//  จึงต้องดึงหน้า HTML ของแคมเปญมา parse หาลิงก์ /characters/{id} แทน)
+async function fetchCampaignCharacterIds(campaignId) {
+  const response = await axios.get(`https://www.dndbeyond.com/campaigns/${campaignId}`, {
+    headers: {
+      'Cookie': process.env.DDB_COOKIE,
+      'User-Agent': 'Mozilla/5.0'
+    }
+  });
+
+  const html = response.data;
+  if (typeof html !== 'string') {
+    throw new Error('ไม่สามารถอ่านหน้าแคมเปญได้ (อาจต้องอัปเดต Cookie ก่อน)');
+  }
+
+  // ลิงก์ตัวละครในหน้าแคมเปญจะอยู่ในรูปแบบ /characters/12345678 หรือ /profile/xxx/characters/12345678
+  const matches = [...html.matchAll(/\/characters\/(\d+)/g)].map(m => m[1]);
+  const uniqueIds = [...new Set(matches)];
+
+  return uniqueIds;
+}
+
+function getLatestState() {
+  return {
+    characters: cachedCampaignState,
+    combatLog: combatLog
+  };
+}
+
+function processStateDiff(oldState, newState) {
+  if (!oldState || oldState.length === 0) return;
+
+  newState.forEach(newChar => {
+    const oldChar = oldState.find(c => c.id === newChar.id);
+    if (oldChar) {
+      if (newChar.hp < oldChar.hp) {
+        const dmg = oldChar.hp - newChar.hp;
+        addCombatLogEntry(`💥 ${newChar.name} takes ${dmg} damage!`);
+      }
+      else if (newChar.hp > oldChar.hp) {
+        const heal = newChar.hp - oldChar.hp;
+        addCombatLogEntry(`💚 ${newChar.name} is healed for +${heal} HP.`);
+      }
+      
+      if (newChar.conditions.length > oldChar.conditions.length) {
+        const added = newChar.conditions.filter(x => !oldChar.conditions.includes(x));
+        if (added.length > 0) {
+          addCombatLogEntry(`⚠️ ${newChar.name} is now affected by [${added.join(', ')}]`);
+        }
+      }
+    }
+  });
+}
+
+function addCombatLogEntry(text) {
+  if (combatLog.length > 40) combatLog.shift();
+  const now = new Date();
+  const timeString = `${now.getHours()}:${now.getMinutes().toString().padStart(2, '0')}`;
+  combatLog.push({ id: logIdCounter++, round: timeString, text: text });
+}
+
+async function pollOnce() {
+  const idsString = process.env.CHARACTER_IDS || '';
+  const characterIds = idsString.split(',').map(id => id.trim()).filter(id => id);
+
+  if (characterIds.length === 0) {
+    console.warn('⚠️ No CHARACTER_IDS configured in .env file!');
+    return { updated: 0 };
+  }
+
+  const promises = characterIds.map(id => characterModule.fetchFromDDB(id));
+  const results = await Promise.all(promises);
+  const validResults = results.filter(char => char !== null);
+
+  if (validResults.length > 0) {
+    processStateDiff(cachedCampaignState, validResults);
+    cachedCampaignState = validResults;
+
+    if (global.io) {
+      global.io.emit('campaign_update', getLatestState());
+    }
+  }
+
+  return { updated: validResults.length };
+}
+
+async function startPolling() {
+  const interval = parseInt(process.env.POLLING_INTERVAL_MS) || 8000;
+  console.log(`🔄 Polling engine configured to sync every ${interval}ms`);
+
+  setInterval(async () => {
+    try {
+      await pollOnce();
+    } catch (err) {
+      console.error('Error occurred during polling loop:', err.message);
+    }
+  }, interval);
+}
+
+router.get('/', (req, res) => {
+  res.json(getLatestState());
+});
+
+// บังคับให้ sync ทันที ไม่ต้องรอรอบ polling ถัดไป (กดจากปุ่ม "Sync now" บนหน้าเว็บ)
+router.post('/sync-now', async (req, res) => {
+  try {
+    const result = await pollOnce();
+    res.json({ success: true, ...result });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+module.exports = { router, startPolling, getLatestState, fetchCampaignCharacterIds, pollOnce };
