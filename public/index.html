@@ -506,9 +506,138 @@
 
   .sync-indicator{ font-size: 12px; color: var(--ink-dim); display:flex; align-items:center; gap:6px; }
   .sync-dot{ width:7px; height:7px; border-radius:50%; background: var(--emerald-bright); box-shadow: 0 0 6px rgba(111,214,184,0.7); }
+  /* ---- Floating scroll-aware navbar ---- */
+  .floating-nav{
+    position: fixed;
+    top: 16px;
+    left: 50%;
+    transform: translate(-50%, -140%);
+    z-index: 100;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    background: rgba(15,20,38,0.85);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    padding: 6px;
+    box-shadow: 0 10px 30px rgba(3,6,16,0.55);
+    transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.35s ease;
+    opacity: 0;
+  }
+  .floating-nav.is-visible{
+    transform: translate(-50%, 0);
+    opacity: 1;
+  }
+  .floating-nav-link{
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 14px;
+    border-radius: 999px;
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--ink-dim);
+    text-decoration: none;
+    white-space: nowrap;
+    border: none;
+    background: transparent;
+    cursor: pointer;
+    transition: background 0.2s ease, color 0.2s ease;
+  }
+  .floating-nav-link:hover{
+    background: rgba(111,216,221,0.12);
+    color: var(--arcane-bright);
+  }
+  .floating-nav-link.active-section{
+    background: rgba(111,216,221,0.18);
+    color: var(--arcane-bright);
+  }
+  .floating-nav-top{ font-size: 0.9rem; padding: 8px 10px; }
+
+  /* ---- Dice roller ---- */
+  .dice-face-btn{
+    font-family:'JetBrains Mono', monospace;
+    font-weight: 700;
+    font-size: 0.85rem;
+    padding: 10px 16px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background: linear-gradient(180deg, #17203c, #0e1428);
+    color: var(--ink);
+    cursor: pointer;
+    transition: transform 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+  }
+  .dice-face-btn:hover{
+    border-color: var(--arcane);
+    box-shadow: 0 0 0 1px var(--arcane) inset, 0 0 16px rgba(111,216,221,0.25);
+    transform: translateY(-2px);
+  }
+  .dice-face-btn:active{ transform: translateY(0) scale(0.96); }
+  .dice-face-btn-d20{
+    border-color: var(--gold, #d8c17a);
+    color: var(--gold, #d8c17a);
+  }
+  .dice-face-btn.is-rolling{ animation: diceShake 0.5s ease; }
+  @keyframes diceShake{
+    0%,100%{ transform: rotate(0deg); }
+    20%{ transform: rotate(-18deg) scale(1.05); }
+    40%{ transform: rotate(14deg) scale(1.1); }
+    60%{ transform: rotate(-10deg) scale(1.05); }
+    80%{ transform: rotate(6deg); }
+  }
+
+  #dice-log-list{ max-height: 260px; overflow-y:auto; }
+  @keyframes diceEntryIn{
+    0%{ opacity:0; transform: translateY(-8px); }
+    100%{ opacity:1; transform: translateY(0); }
+  }
+  .dice-entry{
+    display:flex; align-items:center; gap:10px;
+    padding: 0.5rem 0.25rem;
+    border-bottom: 1px solid var(--border);
+    font-size: 0.85rem;
+    animation: diceEntryIn 0.3s ease-out;
+  }
+  .dice-entry:last-child{ border-bottom:none; }
+  .dice-entry-badge{
+    font-family:'JetBrains Mono', monospace;
+    font-weight: 800;
+    font-size: 1rem;
+    min-width: 40px;
+    text-align: center;
+    padding: 4px 8px;
+    border-radius: 8px;
+    background: rgba(111,216,221,0.1);
+    color: var(--arcane-bright);
+    border: 1px solid rgba(111,216,221,0.35);
+  }
+  .dice-entry-badge.is-crit{
+    background: rgba(216,193,122,0.18);
+    color: var(--gold, #d8c17a);
+    border-color: var(--gold, #d8c17a);
+    animation: cond-pulse 1s ease-in-out 2;
+  }
+  .dice-entry-badge.is-fumble{
+    background: rgba(226,112,138,0.15);
+    color: var(--rose-bright);
+    border-color: var(--rose);
+  }
+  .dice-entry-detail{ color: var(--ink-dim); flex: 1; }
+  .dice-entry-time{ color: var(--ink-dim); font-size: 0.7rem; font-family:'JetBrains Mono', monospace; }
+
 </style>
 </head>
 <body class="p-4 md:p-8">
+
+  <nav id="floating-nav" class="floating-nav">
+    <a href="#party-section" class="floating-nav-link" onclick="return jumpTo(event,'party-section')"><span>🛡️</span> Party</a>
+    <a href="#dice-log-section" class="floating-nav-link" onclick="return jumpTo(event,'dice-log-section')"><span>🎲</span> Dice</a>
+    <a href="#combat-log-section" class="floating-nav-link" onclick="return jumpTo(event,'combat-log-section')"><span>📜</span> Log</a>
+    <a href="#initiative-section" class="floating-nav-link" onclick="return jumpTo(event,'initiative-section')"><span>⚔️</span> Initiative</a>
+    <button onclick="jumpToTop()" class="floating-nav-link floating-nav-top" title="กลับขึ้นบนสุด">⬆️</button>
+  </nav>
 
   <header class="mb-8 flex flex-col md:flex-row md:items-center justify-between gap-4">
     <div>
@@ -530,7 +659,7 @@
 
   <div class="rule mb-8"></div>
 
-  <section class="mb-4">
+  <section id="party-section" class="mb-4">
     <div class="flex items-center justify-between mb-3">
       <h2 class="heading text-lg text-[color:var(--violet-bright)] flex items-center gap-2">🛡️ The Party</h2>
       <div class="flex items-center gap-3 flex-wrap">
@@ -545,8 +674,52 @@
 
   <div class="rule my-8"></div>
 
+  <!-- ============ DICE LOG ============ -->
+  <section id="dice-log-section" class="panel overflow-hidden mb-8">
+    <div class="panel-header px-5 py-4 flex flex-wrap items-center justify-between gap-3">
+      <h2 class="heading text-lg text-[color:var(--arcane-bright)] flex items-center gap-2">🎲 Dice Log</h2>
+      <span class="text-xs" style="color:var(--ink-dim);">ทุกคนที่เปิดหน้านี้อยู่จะเห็นผลทอยพร้อมกันแบบเรียลไทม์</span>
+    </div>
+
+    <div class="px-5 py-4" style="border-bottom:1px solid var(--border);">
+      <div class="flex flex-wrap items-end gap-3">
+        <div>
+          <label class="block text-xs mb-1" style="color:var(--ink-dim);">ทอยในนาม</label>
+          <input id="dice-roller-name" type="text" placeholder="ชื่อ / DM" class="px-3 py-2 text-sm w-36" />
+        </div>
+        <div>
+          <label class="block text-xs mb-1" style="color:var(--ink-dim);">Label (ไม่บังคับ)</label>
+          <input id="dice-roll-label" type="text" placeholder="เช่น Attack, Persuasion" class="px-3 py-2 text-sm w-40" />
+        </div>
+        <div>
+          <label class="block text-xs mb-1" style="color:var(--ink-dim);">จำนวนลูก</label>
+          <input id="dice-count" type="number" min="1" max="20" value="1" class="px-3 py-2 text-sm w-16 mono" />
+        </div>
+        <div>
+          <label class="block text-xs mb-1" style="color:var(--ink-dim);">Modifier</label>
+          <input id="dice-modifier" type="number" value="0" class="px-3 py-2 text-sm w-16 mono" />
+        </div>
+      </div>
+      <div class="flex flex-wrap gap-2 mt-4" id="dice-face-buttons">
+        <button onclick="rollDice(4, event)" class="dice-face-btn">d4</button>
+        <button onclick="rollDice(6, event)" class="dice-face-btn">d6</button>
+        <button onclick="rollDice(8, event)" class="dice-face-btn">d8</button>
+        <button onclick="rollDice(10, event)" class="dice-face-btn">d10</button>
+        <button onclick="rollDice(12, event)" class="dice-face-btn">d12</button>
+        <button onclick="rollDice(20, event)" class="dice-face-btn dice-face-btn-d20">d20</button>
+        <button onclick="rollDice(100, event)" class="dice-face-btn">d100</button>
+      </div>
+    </div>
+
+    <div id="dice-log-list" class="px-5 py-3">
+      <div class="log-entry">ยังไม่มีใครทอยลูกเต๋าเลย — กดปุ่ม d20 ด้านบนเพื่อเริ่ม!</div>
+    </div>
+  </section>
+
+  <div class="rule my-8"></div>
+
   <!-- ============ COMBAT LOG ============ -->
-  <section class="panel overflow-hidden mb-8">
+  <section id="combat-log-section" class="panel overflow-hidden mb-8">
     <div class="panel-header px-5 py-4 flex items-center justify-between">
       <h2 class="heading text-lg text-[color:var(--gold,#d8c17a)] flex items-center gap-2">📜 Combat Log</h2>
       <span class="text-xs" style="color:var(--ink-dim);">อัปเดตอัตโนมัติทุกครั้งที่ sync</span>
@@ -559,7 +732,7 @@
   <div class="rule my-8"></div>
 
   <!-- ============ INITIATIVE TRACKER ============ -->
-  <section class="panel overflow-hidden">
+  <section id="initiative-section" class="panel overflow-hidden">
     <div class="panel-header px-5 py-4 flex flex-wrap items-center justify-between gap-3">
       <h2 class="heading text-lg text-[color:var(--arcane-bright)] flex items-center gap-2">
         ⚔️ Initiative Order
@@ -832,6 +1005,132 @@
       el.innerHTML = `<span class="sync-dot"></span> last synced ${label}`;
     }
     setInterval(updateSyncIndicator, 1000);
+
+    // ============================================================
+    // 🎲 Dice Log — ทอยแล้วบรอดแคสต์ให้ทุกคนที่เปิดหน้านี้อยู่เห็นพร้อมกัน
+    // ============================================================
+    function formatDiceEntry(entry) {
+      const time = new Date(entry.time).toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+      const labelTxt = entry.label ? ` — <em>${entry.label}</em>` : '';
+      const sourceTag = entry.source === 'ddb'
+        ? ' <span class="badge" style="font-size:9px; padding:1px 6px; background:rgba(216,193,122,0.12); color:var(--gold,#d8c17a); border-color:var(--gold,#d8c17a);" title="ทอยจริงจาก D&D Beyond">🔗 D&D Beyond</span>'
+        : '';
+
+      const badgesHtml = entry.rolls.map(r => {
+        const badgeClass = r.isCrit ? 'is-crit' : (r.isFumble ? 'is-fumble' : '');
+        return `<div class="dice-entry-badge ${badgeClass}">${r.total}</div>`;
+      }).join('');
+
+      const exprHtml = entry.rolls.map(r => {
+        const critTag = r.isCrit ? ' ✨' : (r.isFumble ? ' 💥' : '');
+        const valuesDetail = r.values && r.values.length > 1 ? ` (${r.values.join(', ')})` : '';
+        return `<span class="mono">${r.expr}</span>${valuesDetail}${critTag}`;
+      }).join(' + ');
+
+      return `
+        <div class="dice-entry">
+          <div class="flex items-center gap-1">${badgesHtml}</div>
+          <div class="dice-entry-detail">
+            <strong style="color:var(--ink);">${entry.roller}</strong> ทอย ${exprHtml}${labelTxt}${sourceTag}
+          </div>
+          <div class="dice-entry-time">${time}</div>
+        </div>`;
+    }
+
+    function renderDiceLogHistory(entries) {
+      const list = document.getElementById('dice-log-list');
+      if (!entries || entries.length === 0) return;
+      list.innerHTML = [...entries].reverse().map(formatDiceEntry).join('');
+    }
+
+    function prependDiceEntry(entry) {
+      const list = document.getElementById('dice-log-list');
+      const placeholder = list.querySelector('.log-entry');
+      if (placeholder) placeholder.remove();
+      list.insertAdjacentHTML('afterbegin', formatDiceEntry(entry));
+      // จำกัดจำนวนรายการที่โชว์ในหน้าไม่ให้ยาวเกินไป
+      const items = list.querySelectorAll('.dice-entry');
+      if (items.length > 50) items[items.length - 1].remove();
+
+      if (entry.isCrit) playCue('heal');
+      else if (entry.isFumble) playCue('dmg');
+      else playCue('turn');
+    }
+
+    socket.on('dice_log_init', (entries) => renderDiceLogHistory(entries));
+    socket.on('dice_rolled', (entry) => prependDiceEntry(entry));
+
+    window.__lastRollerName = localStorage.getItem('dm-dashboard-roller-name') || '';
+    (function restoreRollerName() {
+      const nameInput = document.getElementById('dice-roller-name');
+      if (nameInput && window.__lastRollerName) nameInput.value = window.__lastRollerName;
+    })();
+
+    function rollDice(sides, evt) {
+      const nameInput = document.getElementById('dice-roller-name');
+      const labelInput = document.getElementById('dice-roll-label');
+      const countInput = document.getElementById('dice-count');
+      const modifierInput = document.getElementById('dice-modifier');
+
+      const roller = (nameInput.value || '').trim() || 'Anonymous';
+      localStorage.setItem('dm-dashboard-roller-name', roller);
+
+      const count = Math.min(Math.max(parseInt(countInput.value, 10) || 1, 1), 20);
+      const modifier = parseInt(modifierInput.value, 10) || 0;
+      const label = (labelInput.value || '').trim();
+
+      // เอฟเฟกต์เขย่าปุ่มที่กด
+      evt?.target?.classList?.add('is-rolling');
+      setTimeout(() => evt?.target?.classList?.remove('is-rolling'), 500);
+
+      socket.emit('roll_dice', { roller, sides, count, modifier, label });
+    }
+
+    // ============================================================
+    // Floating navbar — โผล่มาตอนเลื่อนลงผ่าน header, หายไปตอนเลื่อนกลับขึ้นบนสุด
+    // ============================================================
+    function jumpTo(evt, sectionId) {
+      evt.preventDefault();
+      const el = document.getElementById(sectionId);
+      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      return false;
+    }
+    function jumpToTop() {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    (function setupFloatingNav() {
+      const nav = document.getElementById('floating-nav');
+      if (!nav) return;
+      const sectionIds = ['party-section', 'dice-log-section', 'combat-log-section', 'initiative-section'];
+      const threshold = 260; // ประมาณความสูงของ header — เลื่อนผ่านจุดนี้แล้ว nav ค่อยโผล่
+
+      let ticking = false;
+      function updateNav() {
+        const y = window.scrollY || window.pageYOffset;
+        nav.classList.toggle('is-visible', y > threshold);
+
+        // ไฮไลต์ลิงก์ของ section ที่กำลังมองอยู่
+        let activeId = null;
+        for (const id of sectionIds) {
+          const el = document.getElementById(id);
+          if (!el) continue;
+          const rect = el.getBoundingClientRect();
+          if (rect.top <= 140 && rect.bottom > 140) { activeId = id; break; }
+        }
+        nav.querySelectorAll('.floating-nav-link[href]').forEach(link => {
+          link.classList.toggle('active-section', link.getAttribute('href') === `#${activeId}`);
+        });
+        ticking = false;
+      }
+      window.addEventListener('scroll', () => {
+        if (!ticking) {
+          requestAnimationFrame(updateNav);
+          ticking = true;
+        }
+      }, { passive: true });
+      updateNav();
+    })();
 
     socket.on('campaign_update', (data) => {
       if (data && data.characters) {

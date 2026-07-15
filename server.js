@@ -93,6 +93,47 @@ app.get('/api/campaign/current', (req, res) => {
 app.use('/api/character', characterRoutes.router);
 app.use('/api/campaign', campaignRoutes.router);
 
+// ============================================================
+// 🎲 Dice Log — รวม 2 แหล่ง: (1) คนกดทอยเองในแดชบอร์ดนี้ (2) รอยทอยจริงจาก D&D Beyond
+// Game Log ของแคมเปญ (ผ่าน game-log-rest-live.dndbeyond.com ที่ reverse-engineer มา)
+// ทุกคนที่เปิดหน้าอยู่จะเห็นทั้งสองแหล่งรวมกันแบบ real-time
+const diceLog = [];
+const MAX_DICE_LOG = 50;
+const seenDdbRollIds = new Set();
+let ddbGameLogInitialized = false;
+
+function pushDiceEntry(entry, broadcast = true) {
+  diceLog.push(entry);
+  if (diceLog.length > MAX_DICE_LOG) diceLog.shift();
+  if (broadcast) io.emit('dice_rolled', entry);
+}
+
+function rollExpression(count, sides, modifier) {
+  const rolls = [];
+  for (let i = 0; i < count; i++) {
+    rolls.push(1 + Math.floor(Math.random() * sides));
+  }
+  const total = rolls.reduce((a, b) => a + b, 0) + modifier;
+  return { rolls, total };
+}
+
+async function pollDdbGameLog() {
+  const gameId = process.env.CAMPAIGN_ID;
+  if (!gameId) return;
+  try {
+    const entries = await characterRoutes.fetchGameLog(gameId);
+    const freshEntries = entries.filter(e => !seenDdbRollIds.has(e.id));
+    freshEntries.forEach(e => seenDdbRollIds.add(e.id));
+
+    // รอบแรกที่ดึงมา (ตอน server เพิ่งเปิด) แค่เติมประวัติเงียบๆ ไม่ broadcast/เล่นเสียง
+    // กันไม่ให้ทุกคนได้ยินเสียงรัวๆ จากรอยทอยเก่าที่เพิ่งเจอครั้งแรก
+    freshEntries.forEach(e => pushDiceEntry(e, ddbGameLogInitialized));
+    ddbGameLogInitialized = true;
+  } catch (e) {
+    console.error('Error polling D&D Beyond game log:', e.message);
+  }
+}
+
 const server = http.createServer(app);
 const io = new Server(server);
 
@@ -100,16 +141,51 @@ global.io = io;
 
 io.on('connection', (socket) => {
   console.log(`⚡ DM Dashboard Connected: ${socket.id}`);
-  
+
   const currentData = campaignRoutes.getLatestState();
   if (currentData) {
     socket.emit('campaign_update', currentData);
   }
+  socket.emit('dice_log_init', diceLog);
+
+  socket.on('roll_dice', (payload) => {
+    try {
+      const roller = String(payload?.roller || 'Unknown').slice(0, 40);
+      const sides = parseInt(payload?.sides, 10);
+      const count = Math.min(Math.max(parseInt(payload?.count, 10) || 1, 1), 20);
+      const modifier = parseInt(payload?.modifier, 10) || 0;
+      const label = payload?.label ? String(payload.label).slice(0, 40) : '';
+
+      if (![4, 6, 8, 10, 12, 20, 100].includes(sides)) return;
+
+      const { rolls, total } = rollExpression(count, sides, modifier);
+      const isCrit = sides === 20 && count === 1 && rolls[0] === 20;
+      const isFumble = sides === 20 && count === 1 && rolls[0] === 1;
+      const expr = `${count}d${sides}${modifier ? (modifier > 0 ? `+${modifier}` : modifier) : ''}`;
+
+      const entry = {
+        id: `dash-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+        source: 'dashboard',
+        roller, label,
+        time: new Date().toISOString(),
+        isCrit, isFumble,
+        rolls: [{ expr, total, values: rolls, isCrit, isFumble }]
+      };
+
+      pushDiceEntry(entry, true);
+    } catch (e) {
+      console.error('Error handling roll_dice:', e.message);
+    }
+  });
 
   socket.on('disconnect', () => {
     console.log(`🔌 Disconnected: ${socket.id}`);
   });
 });
+
+// ดึง D&D Beyond game log ทุก 5 วิ (เร็วพอจะรู้สึก real-time แต่ไม่ถี่จนโดนจำกัด request)
+setInterval(pollDdbGameLog, 5000);
+pollDdbGameLog();
 
 campaignRoutes.startPolling();
 characterRoutes.startAuthAutoRefresh();

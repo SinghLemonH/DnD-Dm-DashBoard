@@ -47,6 +47,88 @@ function startAuthAutoRefresh() {
   refreshAuthToken();
 }
 
+// ============ 🎲 D&D Beyond Game Log (real dice rolls from dndbeyond.com) ============
+// เดิมที่เก็บ userId ไม่ได้ตั้งเป็น env var แยก — เราถอดออกมาจาก cobalt-token (DDB_AUTH)
+// ที่ระบบ refresh อัตโนมัติอยู่แล้ว เพราะ token ตัวเดียวกันนี้ถูกใช้เรียก game-log API ได้เลย
+function decodeUserIdFromToken(token) {
+  try {
+    const payloadB64 = token.split('.')[1];
+    const json = Buffer.from(payloadB64, 'base64').toString('utf8');
+    const payload = JSON.parse(json);
+    return payload['http://schemas.xmlsoap.org/ws/2005/05/identity/claims/nameidentifier'] || null;
+  } catch (e) {
+    return null;
+  }
+}
+
+async function fetchGameLog(gameId, isRetry = false) {
+  const userId = decodeUserIdFromToken(process.env.DDB_AUTH || '');
+  if (!userId) {
+    console.warn('⚠️ [GameLog] Cannot decode userId from DDB_AUTH token yet, skipping this poll.');
+    return [];
+  }
+  try {
+    const response = await axios.get(
+      `https://game-log-rest-live.dndbeyond.com/v1/getmessages`,
+      {
+        params: { gameId, userId },
+        headers: {
+          'Authorization': `Bearer ${process.env.DDB_AUTH}`,
+          'Cookie': process.env.DDB_COOKIE,
+          'User-Agent': 'Mozilla/5.0',
+          'Origin': 'https://www.dndbeyond.com',
+          'Referer': 'https://www.dndbeyond.com/',
+          'X-Source-Url': `https://www.dndbeyond.com/campaigns/${gameId}`
+        },
+        timeout: 8000
+      }
+    );
+    return normalizeGameLogMessages(response.data && response.data.data ? response.data.data : []);
+  } catch (error) {
+    if (error.response && error.response.status === 401 && !isRetry) {
+      console.warn('⚠️ [GameLog] Token expired, refreshing then retrying game log fetch...');
+      const newToken = await refreshAuthToken();
+      if (newToken) return fetchGameLog(gameId, true);
+    }
+    console.error('Error fetching D&D Beyond game log:', error.message);
+    return [];
+  }
+}
+
+// แปลงข้อความดิบจาก D&D Beyond ให้เป็นรูปแบบเดียวกับ dice log ของแดชบอร์ดเอง
+// (รองรับข้อความที่มีหลาย roll มัดมาด้วยกัน เช่น attack + damage ในข้อความเดียว)
+function normalizeGameLogMessages(messages) {
+  return messages
+    .filter(m => m.eventType === 'dice/roll/fulfilled' && m.data && Array.isArray(m.data.rolls))
+    .map(m => {
+      const rollsOut = m.data.rolls.map(r => {
+        const set = (r.diceNotation && r.diceNotation.set && r.diceNotation.set[0]) || {};
+        const dieType = set.dieType || 'd?';
+        const sides = parseInt(String(dieType).replace(/[^0-9]/g, ''), 10) || 0;
+        const count = set.count || (set.dice ? set.dice.length : 1);
+        const constant = (r.diceNotation && r.diceNotation.constant) || 0;
+        const values = (set.dice || []).map(d => d.dieValue);
+        const total = (r.result && r.result.total) != null ? r.result.total : values.reduce((a, b) => a + b, 0) + constant;
+        const expr = `${count}${dieType}${constant ? (constant > 0 ? `+${constant}` : constant) : ''}`;
+        const isCrit = sides === 20 && count === 1 && values[0] === 20;
+        const isFumble = sides === 20 && count === 1 && values[0] === 1;
+        return { expr, total, values, isCrit, isFumble };
+      });
+
+      return {
+        id: `ddb-${m.id}`,
+        source: 'ddb',
+        roller: (m.data.context && m.data.context.name) || 'Unknown',
+        label: m.data.action || '',
+        time: new Date(parseInt(m.dateTime, 10)).toISOString(),
+        isCrit: rollsOut.some(r => r.isCrit),
+        isFumble: rollsOut.some(r => r.isFumble) && !rollsOut.some(r => r.isCrit),
+        rolls: rollsOut
+      };
+    })
+    .sort((a, b) => new Date(a.time) - new Date(b.time)); // เก่า -> ใหม่ เรียงลำดับเวลาปกติ
+}
+
 // ============ Helpers ============
 
 function flattenModifiers(rawData) {
@@ -484,4 +566,4 @@ router.get('/:id/debug', async (req, res) => {
   }
 });
 
-module.exports = { router, fetchFromDDB, refreshAuthToken, startAuthAutoRefresh };
+module.exports = { router, fetchFromDDB, refreshAuthToken, startAuthAutoRefresh, fetchGameLog };
