@@ -155,6 +155,7 @@ io.on('connection', (socket) => {
       const count = Math.min(Math.max(parseInt(payload?.count, 10) || 1, 1), 20);
       const modifier = parseInt(payload?.modifier, 10) || 0;
       const label = payload?.label ? String(payload.label).slice(0, 40) : '';
+      const clientRollId = payload?.clientRollId ? String(payload.clientRollId).slice(0, 60) : null;
 
       if (![4, 6, 8, 10, 12, 20, 100].includes(sides)) return;
 
@@ -169,12 +170,26 @@ io.on('connection', (socket) => {
         roller, label,
         time: new Date().toISOString(),
         isCrit, isFumble,
+        clientRollId,
         rolls: [{ expr, total, values: rolls, isCrit, isFumble }]
       };
 
       pushDiceEntry(entry, true);
     } catch (e) {
       console.error('Error handling roll_dice:', e.message);
+    }
+  });
+
+  // DM กด "เคลียร์" หน้าประวัติทอยเต๋า — ลบเฉพาะรอยที่ DM กดทอยเองในแดชบอร์ดนี้
+  // (source === 'dashboard') ส่วนรอยที่ sync มาจาก D&D Beyond (source === 'ddb') ต้องอยู่ครบ ห้ามลบ
+  socket.on('clear_dice_log', () => {
+    try {
+      const kept = diceLog.filter(e => e.source === 'ddb');
+      diceLog.length = 0;
+      diceLog.push(...kept);
+      io.emit('dice_log_init', diceLog);
+    } catch (e) {
+      console.error('Error handling clear_dice_log:', e.message);
     }
   });
 

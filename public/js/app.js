@@ -21,6 +21,7 @@ const socket = io();
     const ICON_EDIT = '<svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:block"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg>';
     const ICON_INVENTORY = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:block"><path d="m7.5 4.27 9 5.15"/><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4a2 2 0 0 0 1-1.73Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg>';
 
+
     // ---- Condition icon/animation/description metadata — shared between Party cards
     // and the Initiative tracker so both show conditions the exact same way ----
     const CONDITION_META = {
@@ -239,7 +240,10 @@ const socket = io();
 
     function renderDiceLogHistory(entries) {
       const list = document.getElementById('dice-log-list');
-      if (!entries || entries.length === 0) return;
+      if (!entries || entries.length === 0) {
+        list.innerHTML = '<div class="log-entry">ยังไม่มีใครทอยลูกเต๋าเลย — กดปุ่ม d20 ด้านบนเพื่อเริ่ม!</div>';
+        return;
+      }
       list.innerHTML = [...entries].reverse().map(formatDiceEntry).join('');
     }
 
@@ -258,7 +262,30 @@ const socket = io();
     }
 
     socket.on('dice_log_init', (entries) => renderDiceLogHistory(entries));
-    socket.on('dice_rolled', (entry) => prependDiceEntry(entry));
+
+    // DM กดเคลียร์หน้าประวัติทอยเต๋า — ลบเฉพาะรอยที่ทอยเองในแดชบอร์ดนี้ ("dashboard")
+    // ส่วนรอยที่ sync มาจาก D&D Beyond ("ddb") จะไม่ถูกลบ (เซิร์ฟเวอร์เป็นคนกรองให้)
+    function clearDiceLog() {
+      if (!confirm('เคลียร์ประวัติที่ DM ทอยเอง? (รอยที่ sync จาก D&D Beyond จะไม่ถูกลบ)')) return;
+      socket.emit('clear_dice_log');
+    }
+    socket.on('dice_rolled', (entry) => {
+      prependDiceEntry(entry);
+      const pending = window.__pendingDiceRoll;
+      if (pending && entry.clientRollId && entry.clientRollId === pending.id) {
+        window.__pendingDiceRoll = null;
+        const r = (entry.rolls && entry.rolls[0]) || null;
+        const label = r ? String(r.total) : '?';
+        // หาว่าหน้าไหนของลูกเต๋าตรงกับผลทอยจริง (ก่อนบวก modifier) เพื่อหมุนลูกเต๋าให้หน้านั้นหันเข้ากล้อง
+        let faceValues = null;
+        if (r && r.values && r.values.length) {
+          faceValues = pending.sides === 100
+            ? splitD100Faces(r.values[0])
+            : [dieValueToFaceLabel(pending.sides, r.values[0])];
+        }
+        settleDiceSpin(label, entry.isCrit, entry.isFumble, faceValues);
+      }
+    });
 
     window.__lastRollerName = localStorage.getItem('dm-dashboard-roller-name') || '';
     (function restoreRollerName() {
@@ -283,7 +310,524 @@ const socket = io();
       evt?.target?.classList?.add('is-rolling');
       setTimeout(() => evt?.target?.classList?.remove('is-rolling'), 500);
 
-      socket.emit('roll_dice', { roller, sides, count, modifier, label });
+      // เปิดโมเดลลูกเต๋า 3 มิติแล้วเริ่มหมุน รอผลจริงจาก server มาสรุปผล
+      const clientRollId = 'r' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+      window.__pendingDiceRoll = { id: clientRollId, sides };
+      openDice3DOverlay(sides);
+
+      socket.emit('roll_dice', { roller, sides, count, modifier, label, clientRollId });
+    }
+
+    // ============================================================
+    // 🎲 3D Dice model — เต๋าหมุนจริงตอนทอย (Three.js)
+    // ============================================================
+    let __dice3d = null; // { renderer, scene, camera, mesh, container }
+    let __diceSpinRAF = null;
+
+    function ensureDice3DScene() {
+      if (__dice3d || typeof THREE === 'undefined') return __dice3d;
+      const container = document.getElementById('dice-3d-canvas-wrap');
+      if (!container) return null;
+      const w = container.clientWidth || 220, h = container.clientHeight || 220;
+
+      const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+      renderer.setSize(w, h);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      container.innerHTML = '';
+      container.appendChild(renderer.domElement);
+
+      const scene = new THREE.Scene();
+      const camera = new THREE.PerspectiveCamera(38, w / h, 0.1, 100);
+      camera.position.set(0, 1.4, 5.2);
+      camera.lookAt(0, 0, 0);
+
+      scene.add(new THREE.AmbientLight(0x404060, 1.0));
+      const key = new THREE.DirectionalLight(0xffffff, 1.15);
+      key.position.set(3, 5, 4);
+      scene.add(key);
+      const rim = new THREE.DirectionalLight(0x8b7bd8, 0.7);
+      rim.position.set(-4, -2, -3);
+      scene.add(rim);
+
+      __dice3d = { renderer, scene, camera, mesh: null, container };
+      return __dice3d;
+    }
+
+    // เรขาคณิตโดยประมาณของลูกเต๋าแต่ละแบบ
+    const DICE_GEOMETRY = {
+      4:   () => new THREE.TetrahedronGeometry(1.5),
+      6:   () => new THREE.BoxGeometry(1.7, 1.7, 1.7),
+      8:   () => new THREE.OctahedronGeometry(1.45),
+      10:  () => new THREE.CylinderGeometry(0.05, 1.35, 2.0, 10, 1),
+      12:  () => new THREE.DodecahedronGeometry(1.3),
+      20:  () => new THREE.IcosahedronGeometry(1.4),
+    };
+    // สกินลูกเต๋า — แต่ละสกินกำหนดชุดสี/วัสดุ/แสงเรืองของตัวเลขของตัวเอง เลือกได้จาก dropdown ใน UI
+    const DICE_SKINS = {
+      smooth: {
+        label: '✨ เนียน (Classic)',
+        colors: { 4: 0x9b6fd0, 6: 0x7ad0c8, 8: 0xe3745d, 10: 0x5fae7a, 12: 0xd8c17a, 20: 0x6fd8dd, 100: 0xc77edb },
+        metalness: 0.3, roughness: 0.4, flatShading: true, transparent: false, opacity: 1,
+        edgeColor: 0xf5efff, edgeOpacity: 0.55,
+        glow: 'rgba(255,120,70,0.95)', ink: '#fff3e6'
+      },
+      stone: {
+        label: '🪨 หิน (Stone)',
+        colors: { 4: 0x8a8478, 6: 0x9c9689, 8: 0x746e63, 10: 0x837d6f, 12: 0x9a9483, 20: 0x716b5e, 100: 0x8f8a7c },
+        metalness: 0.04, roughness: 0.95, flatShading: true, transparent: false, opacity: 1,
+        edgeColor: 0x3a352c, edgeOpacity: 0.4,
+        glow: 'rgba(255,225,170,0.55)', ink: '#f2ead9'
+      },
+      crystal: {
+        label: '💎 คริสตัล (Crystal)',
+        colors: { 4: 0xb98af0, 6: 0x8be8f0, 8: 0xf08bbd, 10: 0x8bf0b0, 12: 0xf0d98b, 20: 0x8bc3f0, 100: 0xd98bf0 },
+        metalness: 0.1, roughness: 0.06, flatShading: false, transparent: true, opacity: 0.62,
+        edgeColor: 0xffffff, edgeOpacity: 0.85,
+        glow: 'rgba(160,220,255,0.95)', ink: '#ffffff'
+      },
+      wood: {
+        label: '🪵 ไม้ (Wood)',
+        colors: { 4: 0x8a5a34, 6: 0xa06b3c, 8: 0x7a4a2a, 10: 0x8f6039, 12: 0xa8763f, 20: 0x6f4526, 100: 0x93602f },
+        metalness: 0.02, roughness: 0.72, flatShading: false, transparent: false, opacity: 1,
+        edgeColor: 0x2c1a0d, edgeOpacity: 0.5,
+        glow: 'rgba(255,190,110,0.9)', ink: '#fff0dc'
+      },
+      metal: {
+        label: '⚙️ โลหะ (Metal)',
+        colors: { 4: 0x9aa4ad, 6: 0xb7c0c7, 8: 0x8b949c, 10: 0xa2acb4, 12: 0xc3cbd1, 20: 0x7f8790, 100: 0xaeb6bd },
+        metalness: 0.92, roughness: 0.22, flatShading: true, transparent: false, opacity: 1,
+        edgeColor: 0xeaf4ff, edgeOpacity: 0.7,
+        glow: 'rgba(140,200,255,0.95)', ink: '#eaf6ff'
+      }
+    };
+    const DICE_SKIN_DEFAULT = 'smooth';
+    function getDiceSkin() {
+      return DICE_SKINS[window.__diceSkin] || DICE_SKINS[DICE_SKIN_DEFAULT];
+    }
+    // จำสกินที่ DM เลือกไว้ต่อเครื่อง (localStorage) เหมือนชื่อผู้ทอย
+    window.__diceSkin = (function loadSavedDiceSkin() {
+      let saved = null;
+      try { saved = localStorage.getItem('dm-dashboard-dice-skin'); } catch (e) {}
+      return (saved && DICE_SKINS[saved]) ? saved : DICE_SKIN_DEFAULT;
+    })();
+    function onDiceSkinChange(select) {
+      const key = (select && select.value) || DICE_SKIN_DEFAULT;
+      window.__diceSkin = DICE_SKINS[key] ? key : DICE_SKIN_DEFAULT;
+      try { localStorage.setItem('dm-dashboard-dice-skin', window.__diceSkin); } catch (e) {}
+    }
+    (function restoreDiceSkinSelect() {
+      const sel = document.getElementById('dice-skin-select');
+      if (sel) sel.value = window.__diceSkin;
+    })();
+    // ตัวเลขบนแต่ละหน้า ต่อชนิดลูกเต๋า (d10 นับ 0-9 ตามธรรมเนียมลูกเต๋าจริง, 0 แทน 10)
+    const DICE_FACE_LABELS = {
+      4:  ['1','2','3','4'],
+      6:  ['1','2','3','4','5','6'],
+      8:  ['1','2','3','4','5','6','7','8'],
+      10: ['0','1','2','3','4','5','6','7','8','9'],
+      12: ['1','2','3','4','5','6','7','8','9','10','11','12'],
+      20: Array.from({ length: 20 }, (_, i) => String(i + 1)),
+    };
+    // d100 = ทอย d10 สองลูกพร้อมกัน: ลูกหนึ่งเป็นหลักสิบ (00,10,20...90) อีกลูกเป็นหลักหน่วย (0-9)
+    const DICE_FACE_LABELS_TENS = ['00','10','20','30','40','50','60','70','80','90'];
+
+    // สร้าง texture ตัวเลขจาก canvas ไว้แปะเป็น sprite บนกึ่งกลางแต่ละหน้าของลูกเต๋า
+    // ขนาดหน้าโดยประมาณของลูกเต๋าแต่ละแบบ ใช้กำหนดขนาดป้ายเลขให้พอดีกับหน้าจริง
+    const DICE_FACE_PLANE_SIZE = { 4: 1.5, 6: 1.1, 8: 0.95, 10: 0.68, 12: 0.68, 20: 0.68 };
+
+    // สร้าง "ป้ายตัวเลข" เป็น mesh ระนาบ (ไม่ใช่ sprite) ติดเข้ากับผิวลูกเต๋าโดยตรง
+    // ข้อดีเทียบกับ sprite เดิม: จะหมุนไปพร้อมกับตัวลูกเต๋าเสมอ (sprite หันเข้ากล้องตลอดเวลา
+    // ทำให้เลขหลุดลอยไม่ติดผิว เห็นเลขทุกหน้าพร้อมกันแม้หน้านั้นจะหันหนีกล้องไปแล้ว) และไม่มี
+    // แผ่นวงกลมพื้นหลังลอยอยู่หน้าลูกเต๋าอีกต่อไป — ตัวเลขจะดูเหมือนสลัก/พิมพ์ติดผิวจริง
+    function makeNumberPlane(text, faceSize, skin) {
+      const res = 256;
+      const canvas = document.createElement('canvas');
+      canvas.width = res; canvas.height = res;
+      const ctx = canvas.getContext('2d');
+      ctx.clearRect(0, 0, res, res);
+      ctx.font = '800 ' + (text.length > 2 ? 108 : 144) + 'px Inter, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      // เรืองแสงรอบตัวเลข (สี/โทนแปรผันตามสกิน) ให้ดูเหมือนหมึกสลักบนหน้าลูกเต๋าจริง ไม่มีป้ายพื้นหลังลอย
+      ctx.shadowColor = skin.glow;
+      ctx.shadowBlur = 26;
+      ctx.fillStyle = skin.ink;
+      ctx.fillText(text, res / 2, res / 2 + 4);
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = '#ffffff';
+      ctx.fillText(text, res / 2, res / 2 + 4);
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.needsUpdate = true;
+      const mat = new THREE.MeshBasicMaterial({
+        map: tex, transparent: true, depthWrite: false, side: THREE.FrontSide,
+      });
+      const plane = new THREE.Mesh(new THREE.PlaneGeometry(faceSize, faceSize), mat);
+      plane.renderOrder = 2;
+      return plane;
+    }
+
+    // หากลุ่มสามเหลี่ยมที่ normal ทิศทางเดียวกัน (คลี่ mesh หลายเหลี่ยมออกเป็น "หน้า" จริง)
+    // แล้วปักตัวเลขไว้กึ่งกลางแต่ละหน้า โดยหันป้ายให้ขนานไปกับผิวหน้านั้นพอดี (ไม่ใช่หันเข้ากล้องตลอด)
+    // — ใช้ได้กับทุกทรงที่ DICE_GEOMETRY สร้าง
+    function attachFaceNumbers(mesh, geo, labels, skipNearAxisNormal, faceSize, skin) {
+      const g = geo.index ? geo.toNonIndexed() : geo;
+      g.computeVertexNormals();
+      const pos = g.attributes.position;
+      const norm = g.attributes.normal;
+      const triCount = pos.count / 3;
+      const groups = []; // { normal: Vector3, center: Vector3, count }
+
+      for (let i = 0; i < triCount; i++) {
+        const a = i * 3, b = a + 1, c = a + 2;
+        const cx = (pos.getX(a) + pos.getX(b) + pos.getX(c)) / 3;
+        const cy = (pos.getY(a) + pos.getY(b) + pos.getY(c)) / 3;
+        const cz = (pos.getZ(a) + pos.getZ(b) + pos.getZ(c)) / 3;
+        const nx = (norm.getX(a) + norm.getX(b) + norm.getX(c)) / 3;
+        const ny = (norm.getY(a) + norm.getY(b) + norm.getY(c)) / 3;
+        const nz = (norm.getZ(a) + norm.getZ(b) + norm.getZ(c)) / 3;
+        const nLen = Math.hypot(nx, ny, nz) || 1;
+        const n = { x: nx / nLen, y: ny / nLen, z: nz / nLen };
+
+        // ข้ามฝาบน/ล่างของทรงกระบอก (d10) ที่ไม่ใช่หน้าตัวเลขจริง
+        if (skipNearAxisNormal && Math.abs(n.y) > 0.9) continue;
+
+        let match = null;
+        for (const grp of groups) {
+          const dot = grp.normal.x * n.x + grp.normal.y * n.y + grp.normal.z * n.z;
+          if (dot > 0.985) { match = grp; break; }
+        }
+        if (match) {
+          match.center.x += cx; match.center.y += cy; match.center.z += cz;
+          match.count += 1;
+        } else {
+          groups.push({ normal: { x: n.x, y: n.y, z: n.z }, center: { x: cx, y: cy, z: cz }, count: 1 });
+        }
+      }
+
+      // เรียงกลุ่มตามมุมรอบแกน Y ให้เลขเรียงสม่ำเสมอรอบลูกเต๋า
+      groups.forEach(grp => {
+        grp.center.x /= grp.count; grp.center.y /= grp.count; grp.center.z /= grp.count;
+        grp.angle = Math.atan2(grp.normal.z, grp.normal.x);
+      });
+      groups.sort((p, q) => p.angle - q.angle);
+
+      const planeNormal = new THREE.Vector3(0, 0, 1);
+      groups.forEach((grp, idx) => {
+        const label = labels[idx % labels.length];
+        const plane = makeNumberPlane(label, faceSize, skin);
+        const n = new THREE.Vector3(grp.normal.x, grp.normal.y, grp.normal.z).normalize();
+        // ยกป้ายออกจากผิวแค่นิดเดียว (กัน z-fighting) แล้วหันป้ายให้ขนานกับผิวหน้านั้น
+        plane.position.set(
+          grp.center.x + n.x * 0.03,
+          grp.center.y + n.y * 0.03,
+          grp.center.z + n.z * 0.03
+        );
+        plane.quaternion.setFromUnitVectors(planeNormal, n);
+        mesh.add(plane);
+
+        // จำทิศทาง normal ของแต่ละหน้า (ในระบบพิกัดท้องถิ่นของลูกเต๋า) ไว้คู่กับเลขหน้านั้น
+        // เพื่อใช้คำนวณมุมหมุนตอน "หยุด" ให้หน้าที่ทอยได้หันเข้ากล้องพอดี
+        mesh.userData.faceNormals = mesh.userData.faceNormals || {};
+        mesh.userData.faceNormals[label] = { x: grp.normal.x, y: grp.normal.y, z: grp.normal.z };
+      });
+    }
+
+    function buildDieMesh(sides, labels, skipCaps, colorOverride) {
+      const skin = getDiceSkin();
+      const geoFn = DICE_GEOMETRY[sides] || DICE_GEOMETRY[20];
+      const geo = geoFn();
+      const mat = new THREE.MeshStandardMaterial({
+        color: colorOverride != null ? colorOverride : (skin.colors[sides] || skin.colors[20]),
+        metalness: skin.metalness, roughness: skin.roughness, flatShading: skin.flatShading,
+        transparent: !!skin.transparent, opacity: skin.opacity != null ? skin.opacity : 1,
+      });
+      const mesh = new THREE.Mesh(geo, mat);
+      const wire = new THREE.LineSegments(
+        new THREE.EdgesGeometry(geo),
+        new THREE.LineBasicMaterial({ color: skin.edgeColor, transparent: true, opacity: skin.edgeOpacity })
+      );
+      mesh.add(wire);
+      const faceSize = DICE_FACE_PLANE_SIZE[sides] || 0.68;
+      attachFaceNumbers(mesh, geo, labels, !!skipCaps, faceSize, skin);
+      return mesh;
+    }
+
+
+    function spawnDiceMesh(sides) {
+      const d = ensureDice3DScene();
+      if (!d) return null;
+      (d.meshes || []).forEach(m => {
+        d.scene.remove(m);
+        m.geometry.dispose();
+        m.material.dispose();
+      });
+      d.meshes = [];
+
+      if (sides === 100) {
+        // d100 = ลูกหลักสิบ + ลูกหลักหน่วย วางเคียงกัน หมุนอิสระต่อกัน เหมือนทอย d10 สองลูกจริง
+        const skin = getDiceSkin();
+        const tensMesh = buildDieMesh(10, DICE_FACE_LABELS_TENS, true, skin.colors[100]);
+        tensMesh.position.set(-1.05, 0, 0);
+        tensMesh.scale.setScalar(0.72);
+        const unitsMesh = buildDieMesh(10, DICE_FACE_LABELS[10], true, skin.colors[100]);
+        unitsMesh.position.set(1.05, 0, 0);
+        unitsMesh.scale.setScalar(0.72);
+        d.scene.add(tensMesh);
+        d.scene.add(unitsMesh);
+        d.meshes = [tensMesh, unitsMesh];
+      } else {
+        const labels = DICE_FACE_LABELS[sides] || DICE_FACE_LABELS[20];
+        const mesh = buildDieMesh(sides, labels, sides === 10);
+        d.scene.add(mesh);
+        d.meshes = [mesh];
+      }
+      d.mesh = d.meshes[0];
+      return d.meshes;
+    }
+
+    // สุ่มความเร็ว/ทิศทางการหมุนต่อแกน (x/y/z) ในช่วงที่ดูเป็นธรรมชาติ — เรียกใหม่ทุกครั้งที่เริ่มทอย
+    // ไม่ใช้ค่าคงที่ตายตัวอีกต่อไป เพื่อให้แต่ละรอบทอย "สปิน" ไม่เหมือนกันเป๊ะๆ
+    function randomSpinVelocity() {
+      const sign = () => (Math.random() < 0.5 ? -1 : 1);
+      const spread = (min, max) => min + Math.random() * (max - min);
+      return {
+        x: spread(3.6, 7.6) * sign(),
+        y: spread(2.8, 6.2) * sign(),
+        z: spread(2.2, 5.4) * sign()
+      };
+    }
+
+    function startDiceSpin(sides) {
+      const d = ensureDice3DScene();
+      if (!d) return;
+      const meshes = spawnDiceMesh(sides);
+      if (!meshes || !meshes.length) return;
+      if (__diceSpinRAF) cancelAnimationFrame(__diceSpinRAF);
+      // สุ่ม velocity ต่อแกนให้ลูกเต๋าแต่ละลูกอิสระต่อกัน (คงที่ตลอดรอบหมุนนี้ ไม่สุ่มซ้ำทุกเฟรมเพื่อไม่ให้ดูสั่นกระตุก)
+      const velocities = meshes.map(() => randomSpinVelocity());
+      let last = performance.now();
+      function tick(now) {
+        const dt = Math.min((now - last) / 1000, 0.05);
+        last = now;
+        meshes.forEach((mesh, i) => {
+          const v = velocities[i];
+          mesh.rotation.x += dt * v.x;
+          mesh.rotation.y += dt * v.y;
+          mesh.rotation.z += dt * v.z;
+        });
+        d.renderer.render(d.scene, d.camera);
+        __diceSpinRAF = requestAnimationFrame(tick);
+      }
+      __diceSpinRAF = requestAnimationFrame(tick);
+    }
+
+    // แปลงค่าที่ทอยได้ (1..sides) ให้เป็น "เลขบนหน้า" ตามธรรมเนียมลูกเต๋าจริง
+    // (d10 หน้าเลข 0 หมายถึง 10 — ไม่มีหน้าเลข 10 บนลูกเต๋าจริง)
+    function dieValueToFaceLabel(sides, value) {
+      if (sides === 10 && value === 10) return '0';
+      return String(value);
+    }
+
+    // แตกผลทอย d100 (1-100) ออกเป็นหน้าลูกหลักสิบ + หลักหน่วย ตามธรรมเนียมลูกเต๋าเปอร์เซ็นต์จริง
+    // (00 + 0 = 100 เป็นกรณีพิเศษที่ใช้กันทั่วไป)
+    function splitD100Faces(value) {
+      const unitsDigit = value % 10;
+      let tensDigit = value - unitsDigit;
+      if (tensDigit === 100) tensDigit = 0;
+      const tensLabel = tensDigit === 0 ? '00' : String(tensDigit);
+      return [tensLabel, String(unitsDigit)];
+    }
+
+    // คำนวณ quaternion ที่จะหมุนลูกเต๋าให้ "หน้า" ที่ตรงกับผลทอยหันเข้าหากล้องพอดี
+    // (บวกหมุนรอบแกนเดียวกันแบบสุ่มเพิ่ม เพื่อความเป็นธรรมชาติ โดยไม่กระทบว่าหน้าไหนหันเข้ากล้อง)
+    function computeSettleQuaternion(mesh, targetLabel, camera) {
+      const normals = mesh.userData && mesh.userData.faceNormals;
+      const n = normals && normals[targetLabel];
+      if (!n) return null;
+      const localNormal = new THREE.Vector3(n.x, n.y, n.z).normalize();
+      const camDir = camera.position.clone().normalize();
+      const q = new THREE.Quaternion().setFromUnitVectors(localNormal, camDir);
+      const spin = new THREE.Quaternion().setFromAxisAngle(camDir, Math.random() * Math.PI * 2);
+      return spin.multiply(q);
+    }
+
+    // แปลง (finalLabel/isCrit/isFumble) ให้เป็นการโชว์ผลสรุป + เสียง + ปิดโมเดลอัตโนมัติ (ใช้ท้ายสุดของ sequence)
+    function finishDiceSettle(finalLabel, isCrit, isFumble) {
+      const resultEl = document.getElementById('dice-3d-result');
+      if (resultEl) {
+        resultEl.textContent = finalLabel;
+        resultEl.className = 'dice-3d-result show' + (isCrit ? ' is-crit' : '') + (isFumble ? ' is-fumble' : '');
+      }
+      playCue(isCrit ? 'heal' : (isFumble ? 'dmg' : 'turn'));
+      // ปิดโมเดลให้อัตโนมัติหลังโชว์ผลสักพัก
+      clearTimeout(window.__dice3dAutoCloseTimer);
+      window.__dice3dAutoCloseTimer = setTimeout(closeDice3DOverlay, 2600);
+    }
+
+    // ชุด easing curve ให้เลือกสุ่ม — แต่ละรอบทอยจะ "รู้สึก" ไม่เหมือนกัน ไม่ใช่ ease-out cubic ตายตัวทุกครั้ง
+    const DICE_EASES = {
+      cubic: (t) => 1 - Math.pow(1 - t, 3),
+      quart: (t) => 1 - Math.pow(1 - t, 4),
+      quint: (t) => 1 - Math.pow(1 - t, 5),
+      expo: (t) => (t <= 0 ? 0 : t >= 1 ? 1 : 1 - Math.pow(2, -10 * t)),
+      sine: (t) => Math.sin((t * Math.PI) / 2),
+      quad: (t) => 1 - (1 - t) * (1 - t)
+    };
+    function pickDiceEase(keys) {
+      const pool = keys || Object.keys(DICE_EASES);
+      return DICE_EASES[pool[Math.floor(Math.random() * pool.length)]];
+    }
+
+    // "ยกกำลัง" quaternion จาก qFrom ไปทาง qTo ด้วยพารามิเตอร์ t — รองรับ t นอกช่วง [0,1] ด้วย
+    // (t=0 คือ qFrom, t=1 คือ qTo, t>1 คือหมุนเลยจุดหมายไปตามทิศเดิม = overshoot, t<0 คือถอยหลัง)
+    // ใช้แทน THREE.Quaternion.slerp ตรงๆ เพราะ slerp ปกติรองรับแค่ t ใน [0,1]
+    function quatPow(qFrom, qTo, t) {
+      const conjFrom = new THREE.Quaternion(-qFrom.x, -qFrom.y, -qFrom.z, qFrom.w);
+      const diff = conjFrom.multiply(qTo); // qFrom^-1 * qTo
+      let dx = diff.x, dy = diff.y, dz = diff.z, dw = diff.w;
+      if (dw < 0) { dx = -dx; dy = -dy; dz = -dz; dw = -dw; } // เอาเส้นทางสั้นสุดเสมอ
+      const wClamped = Math.min(1, Math.max(-1, dw));
+      const halfAngle = Math.acos(wClamped);
+      const sinHalf = Math.sqrt(Math.max(0, 1 - wClamped * wClamped));
+      let ax = 1, ay = 0, az = 0;
+      if (sinHalf > 1e-6) { ax = dx / sinHalf; ay = dy / sinHalf; az = dz / sinHalf; }
+      const scaledHalf = halfAngle * t;
+      const scaledQuat = new THREE.Quaternion(
+        ax * Math.sin(scaledHalf),
+        ay * Math.sin(scaledHalf),
+        az * Math.sin(scaledHalf),
+        Math.cos(scaledHalf)
+      );
+      return qFrom.clone().multiply(scaledQuat);
+    }
+
+    // เล่นแอนิเมชันหมุนแบบ dt-based (สะสมความเร็วเชิงมุมต่อเฟรม) เป็นเวลา durationMs แล้ว resolve
+    function runChaosBurst(meshes, durationMs) {
+      const d = __dice3d;
+      return new Promise((resolve) => {
+        const vel = meshes.map(() => randomSpinVelocity());
+        const t0 = performance.now();
+        let last = t0;
+        function tick(now) {
+          const dt = Math.min((now - last) / 1000, 0.05);
+          last = now;
+          const elapsed = now - t0;
+          const decay = 1 - 0.35 * Math.min(1, elapsed / durationMs); // ผ่อนท้าย burst กันกระตุกตอนต่อ phase ถัดไป
+          meshes.forEach((mesh, i) => {
+            const v = vel[i];
+            mesh.rotation.x += dt * v.x * decay;
+            mesh.rotation.y += dt * v.y * decay;
+            mesh.rotation.z += dt * v.z * decay;
+          });
+          d.renderer.render(d.scene, d.camera);
+          if (elapsed < durationMs) {
+            __diceSpinRAF = requestAnimationFrame(tick);
+          } else {
+            resolve();
+          }
+        }
+        __diceSpinRAF = requestAnimationFrame(tick);
+      });
+    }
+
+    // เล่นแอนิเมชันแบบ t-based (interpolate ด้วย quatPow ระหว่าง qFrom/qTo ในช่วงพารามิเตอร์ [tStart, tEnd])
+    // ใช้ได้ทั้งช่วง converge ปกติ (0→1) และช่วง bounce/overshoot (เช่น 1→1.07→0.97→1)
+    function runQuatTween(meshes, qFromArr, qToArr, durationMs, easeFn, tStart, tEnd) {
+      const d = __dice3d;
+      return new Promise((resolve) => {
+        const t0 = performance.now();
+        function tick(now) {
+          const t = Math.min(1, (now - t0) / durationMs);
+          const k = easeFn(t);
+          const val = tStart + (tEnd - tStart) * k;
+          meshes.forEach((mesh, i) => {
+            mesh.quaternion.copy(quatPow(qFromArr[i], qToArr[i], val));
+          });
+          d.renderer.render(d.scene, d.camera);
+          if (t < 1) {
+            __diceSpinRAF = requestAnimationFrame(tick);
+          } else {
+            resolve();
+          }
+        }
+        __diceSpinRAF = requestAnimationFrame(tick);
+      });
+    }
+
+    // ทอยเต๋า = sequence หลาย phase ที่สุ่มทั้งจำนวน/จังหวะ/เส้นโค้งทุกครั้งที่ทอย ไม่มีอะไรตายตัวเลย:
+    //   1) หมุนป่วนแบบสุ่มจริง 1-3 "burst" ต่อกัน (จำนวน burst, ความเร็ว, ระยะเวลาแต่ละ burst สุ่มหมด — ให้จังหวะ เร่ง-ผ่อน-เร่งอีกที)
+    //   2) ค่อยๆ ปรับเข้าหน้าที่ถูกต้อง ด้วย easing curve ที่สุ่มเลือกจาก DICE_EASES
+    //   3) หมุนเลยเป้าไปนิดแล้วดีดกลับ (overshoot/bounce) เหมือนเต๋ากระดอนจริง จำนวนครั้ง+แอมพลิจูดสุ่ม แล้วค่อยหยุดนิ่งที่ผลจริง
+    async function settleDiceSpin(finalLabel, isCrit, isFumble, faceValues) {
+      const d = __dice3d;
+      if (!d || !d.meshes || !d.meshes.length) return;
+      if (__diceSpinRAF) cancelAnimationFrame(__diceSpinRAF);
+      const meshes = d.meshes;
+
+      const endQuats = meshes.map((mesh, i) => {
+        const label = faceValues && faceValues[i] != null ? String(faceValues[i]) : null;
+        const targeted = label ? computeSettleQuaternion(mesh, label, d.camera) : null;
+        if (targeted) return targeted;
+        // กันพัง: ถ้าหาไม่เจอว่าหน้าไหนตรงผล ก็หมุนสุ่มแบบเดิมไปก่อน
+        const euler = new THREE.Euler(
+          mesh.rotation.x + Math.PI * 2 + Math.random() * 2.5,
+          mesh.rotation.y + Math.PI * 3 + Math.random() * 2.5,
+          mesh.rotation.z + Math.PI * 1.5 + Math.random() * 2.5
+        );
+        return new THREE.Quaternion().setFromEuler(euler);
+      });
+
+      // --- Phase 1: หมุนป่วนแบบสุ่มจริง เป็น 1-3 burst จังหวะไม่เท่ากัน (สุ่มใหม่ทุกครั้งที่ทอย) ---
+      const numBursts = 1 + Math.floor(Math.random() * 3);
+      for (let b = 0; b < numBursts; b++) {
+        const burstDur = 140 + Math.random() * 220; // ~140-360ms ต่อ burst
+        await runChaosBurst(meshes, burstDur);
+      }
+
+      // --- Phase 2: ค่อยๆ ปรับเข้าหน้าที่ถูกต้อง ด้วย easing curve ที่สุ่มเลือกทุกครั้ง ---
+      const qFrom = meshes.map((mesh) => mesh.quaternion.clone());
+      const approachEase = pickDiceEase();
+      const approachDur = 420 + Math.random() * 260; // ~420-680ms
+      await runQuatTween(meshes, qFrom, endQuats, approachDur, approachEase, 0, 1);
+
+      // --- Phase 3: หมุนเลยเป้าไปนิดแล้วดีดกลับ (bounce/overshoot) เหมือนเต๋ากระดอนจริงก่อนหยุดนิ่ง ---
+      const numBounces = 1 + Math.floor(Math.random() * 3); // 1-3 ครั้ง
+      let amp = 0.05 + Math.random() * 0.05; // แอมพลิจูดเริ่มต้นสุ่ม ~0.05-0.10 (สัดส่วนของมุมทั้งหมด)
+      let curT = 1;
+      for (let i = 0; i < numBounces; i++) {
+        const nextT = 1 + amp;
+        const hopDur = 70 + Math.random() * 90;
+        const hopEase = pickDiceEase(['sine', 'quad']); // เส้นโค้งนุ่มๆ ให้ความรู้สึกสปริง
+        await runQuatTween(meshes, qFrom, endQuats, hopDur, hopEase, curT, nextT);
+        curT = nextT;
+        amp *= -0.42; // แอมพลิจูดลดลงและสลับทิศทุกครั้ง (ดีดกลับ-ดีดไป เหมือนของจริง)
+      }
+      const finalHopDur = 70 + Math.random() * 60;
+      await runQuatTween(meshes, qFrom, endQuats, finalHopDur, DICE_EASES.quad, curT, 1);
+      meshes.forEach((mesh, i) => mesh.quaternion.copy(endQuats[i])); // snap ให้ตรงเป้าเป๊ะ กันคลาดจากการสะสม float
+
+      finishDiceSettle(finalLabel, isCrit, isFumble);
+    }
+
+
+    function openDice3DOverlay(sides) {
+      const overlay = document.getElementById('dice-3d-overlay');
+      if (!overlay) return;
+      clearTimeout(window.__dice3dAutoCloseTimer);
+      overlay.classList.add('show');
+      const typeEl = document.getElementById('dice-3d-type');
+      if (typeEl) typeEl.textContent = 'd' + sides;
+      const resultEl = document.getElementById('dice-3d-result');
+      if (resultEl) { resultEl.textContent = ''; resultEl.className = 'dice-3d-result'; }
+      // รอ 1 เฟรมให้ overlay แสดงผลก่อน ค่อยวัดขนาด container (กัน canvas ได้ size 0)
+      requestAnimationFrame(() => startDiceSpin(sides));
+    }
+
+    function closeDice3DOverlay() {
+      const overlay = document.getElementById('dice-3d-overlay');
+      if (overlay) overlay.classList.remove('show');
+      if (__diceSpinRAF) cancelAnimationFrame(__diceSpinRAF);
+      clearTimeout(window.__dice3dAutoCloseTimer);
     }
 
     // ============================================================

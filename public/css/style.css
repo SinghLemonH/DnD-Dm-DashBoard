@@ -730,6 +730,9 @@
     background: linear-gradient(180deg, #17203c, #0e1428);
     color: var(--ink);
     cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
     transition: transform 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
   }
   .dice-face-btn:hover{
@@ -789,3 +792,50 @@
   }
   .dice-entry-detail{ color: var(--ink-dim); flex: 1; }
   .dice-entry-time{ color: var(--ink-dim); font-size: 0.7rem; font-family:'JetBrains Mono', monospace; }
+
+  /* ---- 3D Dice roll overlay ---- */
+  .dice-3d-overlay{
+    position: fixed; inset: 0; z-index: 200;
+    display: none; align-items: center; justify-content: center;
+    background: rgba(6,9,18,0.72);
+    backdrop-filter: blur(3px);
+  }
+  .dice-3d-overlay.show{ display: flex; }
+  .dice-3d-panel{
+    position: relative;
+    width: 320px; max-width: 90vw;
+    background: linear-gradient(160deg, #171f38, #0d1224);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 20px 20px 26px;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.65), 0 0 40px rgba(111,216,221,0.08);
+    text-align: center;
+  }
+  .dice-3d-type{
+    font-family:'JetBrains Mono', monospace;
+    font-size: 0.75rem; letter-spacing: 0.12em; text-transform: uppercase;
+    color: var(--ink-dim); margin-bottom: 4px;
+  }
+  #dice-3d-canvas-wrap{
+    width: 220px; height: 220px; margin: 4px auto 6px;
+  }
+  #dice-3d-canvas-wrap canvas{ display:block; }
+  .dice-3d-result{
+    font-family:'JetBrains Mono', monospace;
+    font-weight: 800; font-size: 2.4rem; line-height: 1;
+    color: var(--arcane-bright);
+    min-height: 2.6rem;
+    opacity: 0; transform: scale(0.6);
+    transition: opacity 0.25s ease, transform 0.25s cubic-bezier(.34,1.56,.64,1);
+  }
+  .dice-3d-result.show{ opacity: 1; transform: scale(1); }
+  .dice-3d-result.is-crit{ color: var(--emerald-bright, #6fd6b8); text-shadow: 0 0 18px rgba(111,214,184,0.55); }
+  .dice-3d-result.is-fumble{ color: #e35d5d; text-shadow: 0 0 18px rgba(227,93,93,0.5); }
+  .dice-3d-close{
+    position: absolute; top: 10px; right: 10px;
+    width: 26px; height: 26px; display:flex; align-items:center; justify-content:center;
+    border-radius: 7px; border: 1px solid var(--border);
+    background: rgba(12,17,32,0.6); color: var(--ink-dim); cursor: pointer; font-size: 13px;
+    transition: all .15s ease;
+  }
+  .dice-3d-close:hover{ color: var(--arcane-bright); border-color: var(--arcane); }

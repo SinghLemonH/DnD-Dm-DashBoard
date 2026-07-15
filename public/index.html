@@ -6,6 +6,7 @@
 <title>DM DnD Dashboard</title>
 <script src="https://cdn.tailwindcss.com"></script>
 <script src="/socket.io/socket.io.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/css/style.css">
@@ -59,7 +60,10 @@
   <section id="dice-log-section" class="panel overflow-hidden mb-8">
     <div class="panel-header px-5 py-4 flex flex-wrap items-center justify-between gap-3">
       <h2 class="heading text-lg text-[color:var(--arcane-bright)] flex items-center gap-2">🎲 Dice Log</h2>
-      <span class="text-xs" style="color:var(--ink-dim);">ทุกคนที่เปิดหน้านี้อยู่จะเห็นผลทอยพร้อมกันแบบเรียลไทม์</span>
+      <div class="flex items-center gap-3">
+        <span class="text-xs" style="color:var(--ink-dim);">ทุกคนที่เปิดหน้านี้อยู่จะเห็นผลทอยพร้อมกันแบบเรียลไทม์</span>
+        <button onclick="clearDiceLog()" class="icon-btn" title="เคลียร์เฉพาะรอยที่ DM ทอยเอง (ไม่ลบของที่ sync จาก D&D Beyond)" style="width:auto; padding:0 10px; gap:6px; display:inline-flex;">🧹 <span class="text-xs">เคลียร์</span></button>
+      </div>
     </div>
 
     <div class="px-5 py-4" style="border-bottom:1px solid var(--border);">
@@ -80,15 +84,25 @@
           <label class="block text-xs mb-1" style="color:var(--ink-dim);">Modifier</label>
           <input id="dice-modifier" type="number" value="0" class="px-3 py-2 text-sm w-16 mono" />
         </div>
+        <div>
+          <label class="block text-xs mb-1" style="color:var(--ink-dim);">สกินลูกเต๋า</label>
+          <select id="dice-skin-select" onchange="onDiceSkinChange(this)" class="px-3 py-2 text-sm w-40">
+            <option value="smooth">✨ เนียน (Classic)</option>
+            <option value="stone">🪨 หิน (Stone)</option>
+            <option value="crystal">💎 คริสตัล (Crystal)</option>
+            <option value="wood">🪵 ไม้ (Wood)</option>
+            <option value="metal">⚙️ โลหะ (Metal)</option>
+          </select>
+        </div>
       </div>
       <div class="flex flex-wrap gap-2 mt-4" id="dice-face-buttons">
-        <button onclick="rollDice(4, event)" class="dice-face-btn">d4</button>
-        <button onclick="rollDice(6, event)" class="dice-face-btn">d6</button>
-        <button onclick="rollDice(8, event)" class="dice-face-btn">d8</button>
-        <button onclick="rollDice(10, event)" class="dice-face-btn">d10</button>
-        <button onclick="rollDice(12, event)" class="dice-face-btn">d12</button>
-        <button onclick="rollDice(20, event)" class="dice-face-btn dice-face-btn-d20">d20</button>
-        <button onclick="rollDice(100, event)" class="dice-face-btn">d100</button>
+        <button onclick="rollDice(4, event)" class="dice-face-btn"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"><path d="M12 3 21 19H3Z"/><path d="M12 3 12 19"/><path d="M12 3 7 19"/><path d="M12 3 17 19"/></svg> d4</button>
+        <button onclick="rollDice(6, event)" class="dice-face-btn"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"><path d="M4 6h16v12H4Z"/><path d="M4 6 12 3l8 3"/><path d="M12 3v15"/></svg> d6</button>
+        <button onclick="rollDice(8, event)" class="dice-face-btn"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"><path d="M12 2 21 12 12 22 3 12Z"/><path d="M3 12 12 9 21 12"/><path d="M12 9v13"/></svg> d8</button>
+        <button onclick="rollDice(10, event)" class="dice-face-btn"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"><path d="M12 2 20 8.5 17 22 7 22 4 8.5Z"/><path d="M12 2 12 22"/><path d="M4 8.5 20 8.5"/></svg> d10</button>
+        <button onclick="rollDice(12, event)" class="dice-face-btn"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"><path d="M12 2 21.5 8.9 17.9 20.1 6.1 20.1 2.5 8.9Z"/><path d="M12 2 12 12"/><path d="M21.5 8.9 12 12"/><path d="M17.9 20.1 12 12"/><path d="M6.1 20.1 12 12"/><path d="M2.5 8.9 12 12"/></svg> d12</button>
+        <button onclick="rollDice(20, event)" class="dice-face-btn dice-face-btn-d20"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"><path d="M12 2 21 8 21 16 12 22 3 16 3 8Z"/><path d="M12 2 12 9"/><path d="M3 8 12 9 21 8"/><path d="M3 16 12 9 21 16"/><path d="M12 9 12 22"/></svg> d20</button>
+        <button onclick="rollDice(100, event)" class="dice-face-btn"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"><path d="M4 4 20 4 12 12Z"/><path d="M4 20 20 20 12 12Z"/><path d="M4 4 4 20"/><path d="M20 4 20 20"/></svg> d100</button>
       </div>
     </div>
 
@@ -150,7 +164,7 @@
           <label class="block text-xs mb-1" style="color:var(--ink-dim);">Max HP</label>
           <div class="flex items-center gap-1">
             <input id="add-monster-hp" type="password" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="0" class="px-3 py-2 text-sm w-20 mono" title="ซ่อนไว้กันคนเล่นเห็น HP มอนสเตอร์ตอนพิมพ์" />
-            <button type="button" onclick="toggleMonsterHpVisibility()" id="monster-hp-eye-btn" class="icon-btn" title="แสดง/ซ่อนตัวเลข">👁</button>
+            <button type="button" onclick="toggleMonsterHpVisibility()" id="monster-hp-eye-btn" class="icon-btn" title="แสดง/ซ่อนตัวเลข"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:block"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg></button>
           </div>
         </div>
         <div>
@@ -185,6 +199,16 @@
       <button onclick="closeOriginSidebar()" class="card-icon-btn">✕</button>
     </div>
     <div id="origin-sidebar-body"></div>
+  </div>
+
+  <!-- 3D Dice Roll overlay -->
+  <div id="dice-3d-overlay" class="dice-3d-overlay" onclick="if(event.target===this) closeDice3DOverlay()">
+    <div class="dice-3d-panel">
+      <button class="dice-3d-close" onclick="closeDice3DOverlay()">✕</button>
+      <div class="dice-3d-type" id="dice-3d-type">d20</div>
+      <div id="dice-3d-canvas-wrap"></div>
+      <div class="dice-3d-result" id="dice-3d-result"></div>
+    </div>
   </div>
 
   <script src="/js/app.js"></script>
