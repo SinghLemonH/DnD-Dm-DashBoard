@@ -1,0 +1,1469 @@
+const socket = io();
+
+    // ============================================================
+    // Campaign / party loading
+    // ============================================================
+    fetch('/api/campaign/current')
+      .then(r => r.json())
+      .then(data => {
+        if (data.campaignId) {
+          document.getElementById('camp-id').innerText = data.campaignId;
+          document.getElementById('campaign-id-input').value = data.campaignId;
+        }
+      })
+      .catch(() => {});
+
+    const openInventories = new Set();
+
+    // ---- Condition icon/animation/description metadata — shared between Party cards
+    // and the Initiative tracker so both show conditions the exact same way ----
+    const CONDITION_META = {
+      'Blinded': '🙈', 'Charmed': '💞', 'Deafened': '🔇', 'Exhaustion': '🥱',
+      'Frightened': '😱', 'Grappled': '🪢', 'Incapacitated': '💫', 'Invisible': '👻',
+      'Paralyzed': '⚡', 'Petrified': '🗿', 'Poisoned': '☠️', 'Prone': '🛌',
+      'Restrained': '⛓️', 'Stunned': '🌀', 'Unconscious': '💤'
+    };
+    const CONDITION_DESC = {
+      'Blinded': "Can't see; auto-fails sight checks; attacks against you have advantage, your attacks have disadvantage.",
+      'Charmed': "Can't attack the charmer; charmer has advantage on social checks vs you.",
+      'Deafened': "Can't hear; auto-fails hearing checks.",
+      'Exhaustion': "Stacking penalties to ability checks, speed, HP max, and more per level.",
+      'Frightened': "Disadvantage on checks/attacks while source is in sight; can't move closer to it.",
+      'Grappled': "Speed becomes 0; ends if grappler is incapacitated.",
+      'Incapacitated': "Can't take actions or reactions.",
+      'Invisible': "Can't be seen without special sense; attacks against you have disadvantage, yours have advantage.",
+      'Paralyzed': "Incapacitated, can't move/speak; auto-fail STR/DEX saves; attacks vs you are crits within 5ft.",
+      'Petrified': "Turned to stone; incapacitated, resistant to all damage, immune to poison/disease.",
+      'Poisoned': "Disadvantage on attack rolls and ability checks.",
+      'Prone': "Disadvantage on attacks; melee attacks vs you have advantage, ranged have disadvantage.",
+      'Restrained': "Speed 0; disadvantage on attacks/DEX saves; attacks vs you have advantage.",
+      'Stunned': "Incapacitated, can't move, can speak falteringly; auto-fail STR/DEX saves; attacks vs you have advantage.",
+      'Unconscious': "Incapacitated, can't move/speak, unaware; drops items, falls prone; attacks vs you have advantage/auto-crit within 5ft."
+    };
+    function renderConditionBadges(conditions, removableForId) {
+      return conditions && conditions.length > 0
+        ? conditions.map(c => {
+            const key = c.split(' (')[0]; // "Exhaustion (Level 1)" -> "Exhaustion"
+            const icon = CONDITION_META[key] || '⚠️';
+            const animClass = CONDITION_META[key] ? `cond-icon-${key.toLowerCase()}` : 'cond-icon-default';
+            const desc = CONDITION_DESC[key] || '';
+            const removeBtn = removableForId
+              ? `<span onclick="removeMonsterCondition('${removableForId}', '${c.replace(/'/g, "\\'")}')" style="cursor:pointer; margin-left:4px; opacity:0.7;" title="เอาออก">✕</span>`
+              : '';
+            return `<span class="badge badge-cond" title="${desc}"><span class="cond-icon ${animClass}">${icon}</span> ${c}${removeBtn}</span>`;
+          }).join('')
+        : (removableForId ? '' : `<span class="badge" style="color:var(--ink-dim);">No conditions</span>`);
+    }
+
+    function formatInitBonus(bonus) {
+      if (bonus === undefined || bonus === null || isNaN(bonus)) return '–';
+      return bonus >= 0 ? `+${bonus}` : `${bonus}`;
+    }
+
+    async function loadCampaign() {
+      const input = document.getElementById('campaign-id-input');
+      const btn = document.getElementById('load-campaign-btn');
+      const campaignId = input.value.trim();
+      if (!campaignId) { alert('กรุณาใส่ Campaign ID ก่อน'); return; }
+
+      btn.disabled = true;
+      btn.innerText = 'กำลังโหลด...';
+      try {
+        const response = await fetch('/api/campaign/load', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ campaignId })
+        });
+        const result = await response.json();
+        if (result.success) {
+          localStorage.removeItem(getOrderStorageKey());
+          alert(`✅ โหลดแคมเปญสำเร็จ พบตัวละคร ${result.characterIds.length} ตัว กำลังรีเฟรช...`);
+          window.location.reload();
+        } else {
+          alert('❌ ' + result.error);
+        }
+      } catch (err) {
+        alert('❌ ไม่สามารถเชื่อมต่อกับ Backend ได้');
+      } finally {
+        btn.disabled = false;
+        btn.innerText = 'Load campaign';
+      }
+    }
+
+    async function syncNow() {
+      const btn = document.getElementById('sync-now-btn');
+      btn.disabled = true;
+      const originalText = btn.innerText;
+      btn.innerText = 'กำลัง sync...';
+      try {
+        const response = await fetch('/api/campaign/sync-now', { method: 'POST' });
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.error || 'sync failed');
+        btn.innerText = '✅ Synced!';
+      } catch (err) {
+        btn.innerText = '❌ Sync failed';
+      } finally {
+        setTimeout(() => { btn.innerText = originalText; btn.disabled = false; }, 1500);
+      }
+    }
+
+    async function openApiSetup() {
+      const newCookie = prompt("🔑 วางค่า DDB_COOKIE ลงที่นี่:\n\nไม่ต้องใส่ Auth token แล้ว ระบบจะขอให้อัตโนมัติ");
+      if (!newCookie) return;
+      try {
+        const response = await fetch('/api/settings', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ cookie: newCookie })
+        });
+        const result = await response.json();
+        if (result.success) {
+          alert("✅ อัปเดต Cookie เรียบร้อยแล้ว! กำลังเชื่อมต่อใหม่...");
+          window.location.reload();
+        } else {
+          alert("❌ " + result.error);
+        }
+      } catch (err) {
+        alert("❌ ไม่สามารถส่งข้อมูลไปอัปเดตที่ Backend ได้");
+      }
+    }
+
+    // ---- Card order (drag & drop) ----
+    function getOrderStorageKey() {
+      const campId = document.getElementById('camp-id').innerText || 'default';
+      return `dm-dashboard-card-order-${campId}`;
+    }
+    function getSavedOrder() {
+      try { return JSON.parse(localStorage.getItem(getOrderStorageKey())) || []; } catch { return []; }
+    }
+    function saveOrder(orderArray) { localStorage.setItem(getOrderStorageKey(), JSON.stringify(orderArray)); }
+    function applySavedOrder(characters) {
+      const savedOrder = getSavedOrder();
+      if (savedOrder.length === 0) return characters;
+      const charMap = new Map(characters.map(c => [String(c.id), c]));
+      const ordered = [];
+      savedOrder.forEach(id => { if (charMap.has(String(id))) { ordered.push(charMap.get(String(id))); charMap.delete(String(id)); } });
+      charMap.forEach(c => ordered.push(c));
+      return ordered;
+    }
+
+    let draggedCardId = null;
+    function handleDragStart(e, charId) { draggedCardId = String(charId); e.dataTransfer.effectAllowed = 'move'; e.currentTarget.classList.add('opacity-40'); }
+    function handleDragEnd(e) { e.currentTarget.classList.remove('opacity-40'); document.querySelectorAll('.char-card').forEach(el => el.style.boxShadow = ''); }
+    function handleDragOver(e) { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; e.currentTarget.style.boxShadow = '0 0 0 2px var(--arcane) inset'; }
+    function handleDragLeave(e) { e.currentTarget.style.boxShadow = ''; }
+    function handleDrop(e, targetCharId) {
+      e.preventDefault();
+      e.currentTarget.style.boxShadow = '';
+      const targetId = String(targetCharId);
+      if (!draggedCardId || draggedCardId === targetId) return;
+      const currentIds = Array.from(document.querySelectorAll('.char-card')).map(el => el.dataset.charId);
+      const fromIndex = currentIds.indexOf(draggedCardId);
+      const toIndex = currentIds.indexOf(targetId);
+      if (fromIndex === -1 || toIndex === -1) return;
+      currentIds.splice(fromIndex, 1);
+      currentIds.splice(toIndex, 0, draggedCardId);
+      saveOrder(currentIds);
+      draggedCardId = null;
+      if (window.__lastCharacters) renderCharacters(window.__lastCharacters);
+    }
+
+    // ---- Hide/show player cards ----
+    function getHiddenStorageKey() {
+      const campId = document.getElementById('camp-id').innerText || 'default';
+      return `dm-dashboard-hidden-cards-${campId}`;
+    }
+    function getHiddenSet() {
+      try { return new Set(JSON.parse(localStorage.getItem(getHiddenStorageKey())) || []); } catch { return new Set(); }
+    }
+    function saveHiddenSet(set) { localStorage.setItem(getHiddenStorageKey(), JSON.stringify([...set])); }
+    function hideCard(charId) {
+      const hidden = getHiddenSet();
+      hidden.add(String(charId));
+      saveHiddenSet(hidden);
+      if (window.__lastCharacters) renderCharacters(window.__lastCharacters);
+    }
+    function unhideCard(charId) {
+      const hidden = getHiddenSet();
+      hidden.delete(String(charId));
+      saveHiddenSet(hidden);
+      if (window.__lastCharacters) renderCharacters(window.__lastCharacters);
+    }
+
+    let lastSyncTime = null;
+    function updateSyncIndicator() {
+      const el = document.getElementById('sync-indicator');
+      if (!lastSyncTime) { el.innerHTML = `<span class="sync-dot"></span> waiting for first sync…`; return; }
+      const secs = Math.round((Date.now() - lastSyncTime) / 1000);
+      const label = secs < 2 ? 'just now' : `${secs}s ago`;
+      el.innerHTML = `<span class="sync-dot"></span> last synced ${label}`;
+    }
+    setInterval(updateSyncIndicator, 1000);
+
+    // ============================================================
+    // 🎲 Dice Log — ทอยแล้วบรอดแคสต์ให้ทุกคนที่เปิดหน้านี้อยู่เห็นพร้อมกัน
+    // ============================================================
+    function formatDiceEntry(entry) {
+      const time = new Date(entry.time).toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+      const labelTxt = entry.label ? ` — <em>${entry.label}</em>` : '';
+      const sourceTag = entry.source === 'ddb'
+        ? ' <span class="badge" style="font-size:9px; padding:1px 6px; background:rgba(216,193,122,0.12); color:var(--gold,#d8c17a); border-color:var(--gold,#d8c17a);" title="ทอยจริงจาก D&D Beyond">🔗 D&D Beyond</span>'
+        : '';
+
+      const badgesHtml = entry.rolls.map(r => {
+        const badgeClass = r.isCrit ? 'is-crit' : (r.isFumble ? 'is-fumble' : '');
+        return `<div class="dice-entry-badge ${badgeClass}">${r.total}</div>`;
+      }).join('');
+
+      const exprHtml = entry.rolls.map(r => {
+        const critTag = r.isCrit ? ' ✨' : (r.isFumble ? ' 💥' : '');
+        const valuesDetail = r.values && r.values.length > 1 ? ` (${r.values.join(', ')})` : '';
+        return `<span class="mono">${r.expr}</span>${valuesDetail}${critTag}`;
+      }).join(' + ');
+
+      return `
+        <div class="dice-entry">
+          <div class="flex items-center gap-1">${badgesHtml}</div>
+          <div class="dice-entry-detail">
+            <strong style="color:var(--ink);">${entry.roller}</strong> ทอย ${exprHtml}${labelTxt}${sourceTag}
+          </div>
+          <div class="dice-entry-time">${time}</div>
+        </div>`;
+    }
+
+    function renderDiceLogHistory(entries) {
+      const list = document.getElementById('dice-log-list');
+      if (!entries || entries.length === 0) return;
+      list.innerHTML = [...entries].reverse().map(formatDiceEntry).join('');
+    }
+
+    function prependDiceEntry(entry) {
+      const list = document.getElementById('dice-log-list');
+      const placeholder = list.querySelector('.log-entry');
+      if (placeholder) placeholder.remove();
+      list.insertAdjacentHTML('afterbegin', formatDiceEntry(entry));
+      // จำกัดจำนวนรายการที่โชว์ในหน้าไม่ให้ยาวเกินไป
+      const items = list.querySelectorAll('.dice-entry');
+      if (items.length > 50) items[items.length - 1].remove();
+
+      if (entry.isCrit) playCue('heal');
+      else if (entry.isFumble) playCue('dmg');
+      else playCue('turn');
+    }
+
+    socket.on('dice_log_init', (entries) => renderDiceLogHistory(entries));
+    socket.on('dice_rolled', (entry) => prependDiceEntry(entry));
+
+    window.__lastRollerName = localStorage.getItem('dm-dashboard-roller-name') || '';
+    (function restoreRollerName() {
+      const nameInput = document.getElementById('dice-roller-name');
+      if (nameInput && window.__lastRollerName) nameInput.value = window.__lastRollerName;
+    })();
+
+    function rollDice(sides, evt) {
+      const nameInput = document.getElementById('dice-roller-name');
+      const labelInput = document.getElementById('dice-roll-label');
+      const countInput = document.getElementById('dice-count');
+      const modifierInput = document.getElementById('dice-modifier');
+
+      const roller = (nameInput.value || '').trim() || 'Anonymous';
+      localStorage.setItem('dm-dashboard-roller-name', roller);
+
+      const count = Math.min(Math.max(parseInt(countInput.value, 10) || 1, 1), 20);
+      const modifier = parseInt(modifierInput.value, 10) || 0;
+      const label = (labelInput.value || '').trim();
+
+      // เอฟเฟกต์เขย่าปุ่มที่กด
+      evt?.target?.classList?.add('is-rolling');
+      setTimeout(() => evt?.target?.classList?.remove('is-rolling'), 500);
+
+      socket.emit('roll_dice', { roller, sides, count, modifier, label });
+    }
+
+    // ============================================================
+    // Floating navbar — โผล่มาตอนเลื่อนลงผ่าน header, หายไปตอนเลื่อนกลับขึ้นบนสุด
+    // ============================================================
+    function jumpTo(evt, sectionId) {
+      evt.preventDefault();
+      const el = document.getElementById(sectionId);
+      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      return false;
+    }
+    function jumpToTop() {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    (function setupFloatingNav() {
+      const nav = document.getElementById('floating-nav');
+      if (!nav) return;
+      const sectionIds = ['party-section', 'dice-log-section', 'combat-log-section', 'initiative-section'];
+      const threshold = 260; // ประมาณความสูงของ header — เลื่อนผ่านจุดนี้แล้ว nav ค่อยโผล่
+
+      let ticking = false;
+      function updateNav() {
+        const y = window.scrollY || window.pageYOffset;
+        nav.classList.toggle('is-visible', y > threshold);
+
+        // ไฮไลต์ลิงก์ของ section ที่กำลังมองอยู่
+        let activeId = null;
+        for (const id of sectionIds) {
+          const el = document.getElementById(id);
+          if (!el) continue;
+          const rect = el.getBoundingClientRect();
+          if (rect.top <= 140 && rect.bottom > 140) { activeId = id; break; }
+        }
+        nav.querySelectorAll('.floating-nav-link[href]').forEach(link => {
+          link.classList.toggle('active-section', link.getAttribute('href') === `#${activeId}`);
+        });
+        ticking = false;
+      }
+      window.addEventListener('scroll', () => {
+        if (!ticking) {
+          requestAnimationFrame(updateNav);
+          ticking = true;
+        }
+      }, { passive: true });
+      updateNav();
+    })();
+
+    socket.on('campaign_update', (data) => {
+      if (data && data.characters) {
+        lastSyncTime = Date.now();
+        updateSyncIndicator();
+        renderCharacters(data.characters);
+        refreshPlayerSelect(data.characters);
+        syncTrackerPlayerNames(data.characters);
+      }
+      if (data && data.combatLog) {
+        renderCombatLog(data.combatLog);
+      }
+    });
+
+    // ============================================================
+    // Combat Log panel
+    // ============================================================
+    window.__lastLogIds = window.__lastLogIds || new Set();
+    function renderCombatLog(entries) {
+      const list = document.getElementById('combat-log-list');
+      if (!entries || entries.length === 0) return;
+      const isFirstLoad = window.__lastLogIds.size === 0;
+      const newOnes = entries.filter(e => !window.__lastLogIds.has(e.id));
+
+      list.innerHTML = [...entries].reverse().map(e => `
+        <div class="log-entry"><span class="log-time">${e.round}</span>${e.text}</div>
+      `).join('');
+
+      entries.forEach(e => window.__lastLogIds.add(e.id));
+
+      if (!isFirstLoad) {
+        newOnes.forEach(e => {
+          if (e.text.includes('💥')) playCue('dmg');
+          else if (e.text.includes('💚')) playCue('heal');
+          else if (e.text.includes('⚠️')) playCue('condition');
+        });
+      }
+    }
+
+    // โหลดข้อมูลล่าสุดทันทีตอนเปิดหน้า (ไม่ต้องรอรอบ poll แรก)
+    fetch('/api/campaign')
+      .then(r => r.json())
+      .then(data => {
+        if (data.characters && data.characters.length > 0) {
+          renderCharacters(data.characters);
+          refreshPlayerSelect(data.characters);
+          syncTrackerPlayerNames(data.characters);
+          lastSyncTime = Date.now();
+          updateSyncIndicator();
+        }
+        if (data.combatLog) renderCombatLog(data.combatLog);
+      })
+      .catch(() => {});
+
+    // ============================================================
+    // Sound cues (generated tones, no audio files needed)
+    // ============================================================
+    function isSoundEnabled() { return localStorage.getItem('dm-dashboard-sound') !== 'off'; }
+    function toggleSound() {
+      const enabled = isSoundEnabled();
+      localStorage.setItem('dm-dashboard-sound', enabled ? 'off' : 'on');
+      const btn = document.getElementById('sound-toggle-btn');
+      btn.textContent = enabled ? '🔇' : '🔊';
+      btn.classList.toggle('is-muted', enabled);
+    }
+    (function initSoundBtn() {
+      const btn = document.getElementById('sound-toggle-btn');
+      if (!btn) return;
+      const enabled = isSoundEnabled();
+      btn.textContent = enabled ? '🔊' : '🔇';
+      btn.classList.toggle('is-muted', !enabled);
+    })();
+
+    let __audioCtx = null;
+    function playCue(kind) {
+      if (!isSoundEnabled()) return;
+      try {
+        __audioCtx = __audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+        const ctx = __audioCtx;
+        const now = ctx.currentTime;
+        const patterns = {
+          dmg: [{ f: 180, t: 0, d: 0.15 }],
+          heal: [{ f: 660, t: 0, d: 0.1 }, { f: 880, t: 0.1, d: 0.15 }],
+          condition: [{ f: 440, t: 0, d: 0.08 }, { f: 330, t: 0.08, d: 0.12 }],
+          turn: [{ f: 520, t: 0, d: 0.08 }, { f: 780, t: 0.09, d: 0.12 }]
+        };
+        (patterns[kind] || patterns.turn).forEach(note => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = kind === 'dmg' ? 'sawtooth' : 'sine';
+          osc.frequency.value = note.f;
+          gain.gain.setValueAtTime(0.0001, now + note.t);
+          gain.gain.exponentialRampToValueAtTime(0.15, now + note.t + 0.02);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + note.t + note.d);
+          osc.connect(gain).connect(ctx.destination);
+          osc.start(now + note.t);
+          osc.stop(now + note.t + note.d + 0.02);
+        });
+      } catch (e) { /* audio not available, ignore */ }
+    }
+
+    // ============================================================
+    // Quick HP adjust on Party card (local nudge; overwritten by next DDB sync)
+    // ============================================================
+    function quickHpAdjust(charId, delta) {
+      if (!window.__lastCharacters) return;
+      const char = window.__lastCharacters.find(c => String(c.id) === String(charId));
+      if (!char) return;
+      char.hp = Math.max(0, Math.min(char.maxHp, char.hp + delta));
+      renderCharacters(window.__lastCharacters);
+      if (typeof syncTrackerPlayerNames === 'function') syncTrackerPlayerNames(window.__lastCharacters);
+    }
+
+    // เก็บ HP ครั้งก่อนหน้าไว้เทียบ เพื่อเล่นแอนิเมชันโดนตี/ฮีลบนการ์ด
+    window.__prevHpMap = window.__prevHpMap || {};
+
+    function renderCharacters(characters) {
+      const grid = document.getElementById('character-grid');
+      const hiddenTray = document.getElementById('hidden-players-tray');
+      window.__lastCharacters = characters;
+      const hiddenSet = getHiddenSet();
+      const orderedCharacters = applySavedOrder(characters);
+      const visibleCharacters = orderedCharacters.filter(c => !hiddenSet.has(String(c.id)));
+      const hiddenCharacters = orderedCharacters.filter(c => hiddenSet.has(String(c.id)));
+
+      hiddenTray.innerHTML = hiddenCharacters.map(c => `
+        <span class="hidden-chip">👻 ${c.name} <button onclick="unhideCard('${c.id}')">show</button></span>
+      `).join('');
+
+      if (visibleCharacters.length === 0) {
+        grid.innerHTML = `<div class="text-center py-10 col-span-full" style="color:var(--ink-dim);">${characters.length === 0 ? 'Awaiting word from D&D Beyond…' : 'All party cards are hidden. Reveal one from the tray above.'}</div>`;
+        return;
+      }
+
+      const htmlString = visibleCharacters.map(char => {
+        const hpPercent = (char.hp / char.maxHp) * 100;
+        let fillClass = 'hp-healthy';
+        if (hpPercent <= 25) fillClass = 'hp-critical';
+        else if (hpPercent <= 50) fillClass = 'hp-hurt';
+
+        const initials = char.name.substring(0, 2).toUpperCase();
+        const avatar = char.avatarUrl ? `<img src="${char.avatarUrl}" class="w-full h-full object-cover rounded-full">` : initials;
+
+        const conditionsHtml = renderConditionBadges(char.conditions);
+
+        const CLASS_ACCENT = {
+          'Barbarian': '#e35d5d', 'Bard': '#c77edb', 'Cleric': '#e0d27a', 'Druid': '#6fbf73',
+          'Fighter': '#a3a9b8', 'Monk': '#7ad0c8', 'Paladin': '#d8c17a', 'Ranger': '#5fae7a',
+          'Rogue': '#7a7f91', 'Sorcerer': '#e3745d', 'Warlock': '#9b6fd0', 'Wizard': '#6f9ad0'
+        };
+        const accentColor = CLASS_ACCENT[char.class] || 'var(--border)';
+
+        const isInvOpen = openInventories.has(char.id.toString());
+        const invDisplayClass = isInvOpen ? '' : 'hidden';
+        const btnLabel = isInvOpen ? 'Hide inventory' : 'Show inventory';
+        const items = (char.inventory && char.inventory.length > 0) ? char.inventory : ['No items in inventory'];
+        const inventoryListHtml = items.map(item => {
+          const qty = item.includes('Potion') || item.includes('Scroll') ? '×1' : '—';
+          return `<div class="flex justify-between items-center py-1.5 border-b text-sm" style="border-color:var(--border); color:var(--ink);"><span>${item}</span><span class="mono text-xs" style="color:var(--ink-dim);">${qty}</span></div>`;
+        }).join('');
+
+        // เทียบ HP กับรอบก่อนหน้า เพื่อเลือกแอนิเมชันของการ์ด และเลขลอยดาเมจ/ฮีล
+        const prevHp = window.__prevHpMap[char.id];
+        let animClass = '';
+        let hpDelta = 0;
+        if (prevHp !== undefined && prevHp !== char.hp) {
+          hpDelta = char.hp - prevHp;
+          animClass = hpDelta < 0 ? 'card-hit' : 'card-heal';
+        }
+
+        // ---- Down / Death save / Revive state (มาจาก HP กับ deathSaves ของ D&D Beyond) ----
+        window.__prevFailMap = window.__prevFailMap || {};
+        window.__justDiedIds = window.__justDiedIds || new Set();
+        window.__justRevivedIds = window.__justRevivedIds || new Set();
+        window.__justWentDownIds = window.__justWentDownIds || new Set();
+
+        const deathSaves = char.deathSaves || { success: 0, fail: 0 };
+        const prevFail = window.__prevFailMap[char.id];
+        const isDown = char.hp <= 0;
+        const isDead = isDown && deathSaves.fail >= 3;
+
+        // เพิ่งล้มลงไป 0 HP (ยังไม่ตาย แค่เริ่ม dying)
+        if (prevHp !== undefined && prevHp > 0 && char.hp <= 0 && !window.__justWentDownIds.has(char.id)) {
+          window.__justWentDownIds.add(char.id);
+          playCue('dmg');
+          setTimeout(() => {
+            window.__justWentDownIds.delete(char.id);
+            if (window.__lastCharacters) renderCharacters(window.__lastCharacters);
+          }, 1700);
+        }
+        if (isDown && prevFail !== undefined && prevFail < 3 && deathSaves.fail >= 3 && !window.__justDiedIds.has(char.id)) {
+          window.__justDiedIds.add(char.id);
+          playCue('dmg');
+          setTimeout(() => {
+            window.__justDiedIds.delete(char.id);
+            if (window.__lastCharacters) renderCharacters(window.__lastCharacters);
+          }, 1700);
+        }
+        if (prevHp !== undefined && prevHp <= 0 && char.hp > 0 && !window.__justRevivedIds.has(char.id)) {
+          window.__justRevivedIds.add(char.id);
+          playCue('heal');
+          setTimeout(() => {
+            window.__justRevivedIds.delete(char.id);
+            if (window.__lastCharacters) renderCharacters(window.__lastCharacters);
+          }, 1800);
+        }
+        window.__prevHpMap[char.id] = char.hp;
+        window.__prevFailMap[char.id] = deathSaves.fail;
+
+        const justDied = window.__justDiedIds.has(char.id);
+        const justRevived = window.__justRevivedIds.has(char.id);
+        const justWentDown = window.__justWentDownIds.has(char.id);
+        const cardStateClass = `${isDead ? 'is-dead' : (isDown ? 'is-down' : '')} ${(justDied || justWentDown) ? 'just-fell' : ''} ${justRevived ? 'card-revive' : ''}`;
+        const skullBurst = justDied ? `<span class="skull-pop text-2xl absolute top-3 right-12">💀</span>` : '';
+        const flashOverlay = (justDied || justWentDown) ? `<div class="flash-overlay"></div>` : '';
+        const downOrDeadBanner = justDied
+          ? `<div class="down-banner absolute top-1 right-4 text-sm" style="color:var(--rose-bright);">☠ DEAD</div>`
+          : (justWentDown ? `<div class="down-banner absolute top-1 right-4 text-sm" style="color:var(--rose-bright);">⚠ DOWN!</div>`
+          : (justRevived ? `<div class="revive-banner absolute top-1 right-4 text-sm" style="color:var(--emerald-bright);">✨ REVIVED!</div>` : ''));
+
+        let deathSaveSection = '';
+        if (isDown) {
+          const successPips = [0, 1, 2].map(i => `<span class="death-pip ${deathSaves.success > i ? 'success-on' : ''}">✓</span>`).join('');
+          const failPips = [0, 1, 2].map(i => `<span class="death-pip ${deathSaves.fail > i ? 'fail-on' : ''}">✕</span>`).join('');
+          const statusLabel = isDead
+            ? `<span class="badge" style="background:rgba(226,112,138,0.15); color:var(--rose-bright); border-color:var(--rose);">DEAD</span>`
+            : `<span class="badge" style="background:rgba(226,112,138,0.15); color:var(--rose-bright); border-color:var(--rose);">DOWN — DYING</span>`;
+          deathSaveSection = `
+            <div class="mb-4 p-3" style="border:1px solid var(--rose); border-radius:10px; background:rgba(226,112,138,0.06);">
+              <div class="flex items-center justify-between mb-2">${statusLabel}<span class="hint-text text-[10px]" style="color:var(--ink-dim);">🔗 synced from D&D Beyond</span></div>
+              <div class="flex items-center justify-between text-xs">
+                <span style="color:var(--ink-dim);">Success ${successPips}</span>
+                <span style="color:var(--ink-dim);">Fail ${failPips}</span>
+              </div>
+            </div>`;
+        }
+
+        const spellSectionHtml = renderSpellSlotSection(char);
+        const acOverride = getAcOverride(char.id);
+        const displayAc = acOverride !== null ? acOverride : char.ac;
+        const isCritical = hpPercent > 0 && hpPercent <= 25 && !isDown;
+
+        return `
+        <div class="char-card card p-5 ${animClass} ${isCritical ? 'is-critical' : ''} ${cardStateClass}" draggable="true" data-char-id="${char.id}" data-hp-delta="${hpDelta}"
+            style="border-left-color: ${accentColor};"
+            ondragstart="handleDragStart(event, '${char.id}')" ondragend="handleDragEnd(event)"
+            ondragover="handleDragOver(event)" ondragleave="handleDragLeave(event)" ondrop="handleDrop(event, '${char.id}')">
+            ${flashOverlay}
+            ${skullBurst}
+            ${downOrDeadBanner}
+            <button onclick="hideCard('${char.id}')" class="icon-btn absolute top-3 right-3" title="ซ่อนการ์ดนี้">🙈</button>
+            <div class="flex items-center gap-4 mb-3 char-avatar-block">
+                <div class="w-12 h-12 rounded-full flex items-center justify-center font-bold text-sm overflow-hidden"
+                     style="background:#0c1120; border:1px solid var(--violet); color:var(--violet-bright);">
+                    ${avatar}
+                </div>
+                <div>
+                    <h2 class="heading font-bold text-base leading-tight" style="color:var(--ink);">${char.name}</h2>
+                    <p class="text-xs mt-0.5" style="color:var(--ink-dim);">${char.class} · Lv ${char.level}</p>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-2 mb-4">
+                <button onclick='openStatModal("savingThrows", ${JSON.stringify(char).replace(/'/g, "&apos;")})' class="card-icon-btn" title="Saving Throws">🛡️</button>
+                <button onclick='openStatModal("abilityChecks", ${JSON.stringify(char).replace(/'/g, "&apos;")})' class="card-icon-btn" title="Ability Checks">🎯</button>
+                <button onclick='openOriginSidebar(${JSON.stringify(char).replace(/'/g, "&apos;")})' class="card-icon-btn" title="Where are you from">📜</button>
+            </div>
+
+            <div class="flex justify-between items-end mb-1.5">
+                <span class="text-xs flex items-center gap-1" style="color:var(--ink-dim);">❤ HP</span>
+                <span class="mono font-bold text-base" style="color:var(--ink);">${char.hp} <span class="text-xs font-normal" style="color:var(--ink-dim);">/ ${char.maxHp}</span></span>
+            </div>
+            <div class="hp-track mb-2"><div class="hp-fill ${fillClass}" style="width:${Math.max(0, hpPercent)}%"></div></div>
+            <div class="flex items-center justify-end gap-1 mb-5">
+                <span class="text-[10px] mr-auto" style="color:var(--ink-dim);" title="ปรับเร็ว ๆ ตอนเล่น — ค่านี้จะถูกเขียนทับตอน sync รอบถัดไปจาก D&D Beyond">⚡ Quick adjust (local)</span>
+                <button onclick="quickHpAdjust('${char.id}', -1)" class="btn btn-rose px-2 py-0.5 text-xs">-1</button>
+                <button onclick="quickHpAdjust('${char.id}', -5)" class="btn btn-rose px-2 py-0.5 text-xs">-5</button>
+                <button onclick="quickHpAdjust('${char.id}', 1)" class="btn btn-emerald px-2 py-0.5 text-xs">+1</button>
+                <button onclick="quickHpAdjust('${char.id}', 5)" class="btn btn-emerald px-2 py-0.5 text-xs">+5</button>
+            </div>
+            ${deathSaveSection}
+            <div class="grid grid-cols-2 gap-2 text-center mb-5">
+                <div class="flex flex-col relative">
+                    <div class="flex items-center justify-center gap-1">
+                        <div class="mono font-bold" style="color:var(--ink);">${displayAc}</div>
+                        <button onclick="editAc('${char.id}', ${char.ac})" class="icon-btn" style="width:16px;height:16px;font-size:10px;" title="แก้ AC เอง">✏️</button>
+                    </div>
+                    <div class="text-[10px] uppercase" style="color:var(--ink-dim);">AC${acOverride !== null ? ' <span title="ตั้งค่าเอง ไม่ใช้ค่าคำนวณอัตโนมัติ" style=\'color:var(--arcane-bright);\'>✍️</span>' : ''}</div>
+                </div>
+                <div class="flex flex-col"><div class="mono font-bold" style="color:var(--ink);">${char.gold}</div><div class="text-[10px] uppercase" style="color:var(--ink-dim);">GOLD</div></div>
+            </div>
+
+            <div>${spellSectionHtml}</div>
+
+            <div class="flex flex-wrap gap-1 mb-4 min-h-[20px]">${conditionsHtml}</div>
+            <button onclick="toggleInventory('${char.id}')" class="btn w-full py-2 flex items-center justify-center gap-2 text-sm">
+                🎒 <span id="btn-text-${char.id}">${btnLabel}</span>
+            </button>
+            <div id="inv-${char.id}" class="${invDisplayClass} mt-4 pt-3 border-t max-h-48 overflow-y-auto" style="border-color:var(--border);">
+                ${inventoryListHtml}
+            </div>
+        </div>`;
+      }).join('');
+
+      grid.innerHTML = htmlString;
+      if (grid.classList.contains('fit-all')) updateFitAllColumnCount();
+
+      // สร้างเลขดาเมจ/ฮีลลอยขึ้นเหนือการ์ดที่ HP เปลี่ยน
+      grid.querySelectorAll('.char-card[data-hp-delta]').forEach(cardEl => {
+        const delta = parseInt(cardEl.getAttribute('data-hp-delta'), 10) || 0;
+        if (delta === 0) return;
+        const span = document.createElement('span');
+        span.className = `float-number ${delta < 0 ? 'dmg' : 'heal'}`;
+        span.textContent = delta < 0 ? `${delta}` : `+${delta}`;
+        cardEl.appendChild(span);
+        setTimeout(() => span.remove(), 1200);
+      });
+
+      // ล้าง class แอนิเมชันหลังเล่นจบ ป้องกันเล่นซ้ำตอน re-render โดยไม่มีการเปลี่ยน HP จริง
+      setTimeout(() => {
+        document.querySelectorAll('.card-hit, .card-heal').forEach(el => el.classList.remove('card-hit', 'card-heal'));
+      }, 1200);
+    }
+
+    function toggleInventory(charId) {
+      const invContainer = document.getElementById(`inv-${charId}`);
+      const btnText = document.getElementById(`btn-text-${charId}`);
+      if (openInventories.has(charId)) {
+        invContainer.classList.add('hidden'); btnText.innerText = 'Show inventory'; openInventories.delete(charId);
+      } else {
+        invContainer.classList.remove('hidden'); btnText.innerText = 'Hide inventory'; openInventories.add(charId);
+      }
+    }
+
+    // ============================================================
+    // Saving Throws / Ability Checks popup
+    // ============================================================
+    function openStatModal(kind, char) {
+      const backdrop = document.getElementById('stat-modal-backdrop');
+      const title = document.getElementById('stat-modal-title');
+      const body = document.getElementById('stat-modal-body');
+
+      if (kind === 'savingThrows') {
+        title.innerText = `🛡️ ${char.name} — Saving Throws`;
+        const abilities = ['strength', 'dexterity', 'constitution', 'intelligence', 'wisdom', 'charisma'];
+        body.innerHTML = abilities.map(ab => {
+          const st = (char.savingThrows && char.savingThrows[ab]) || { modifier: 0, proficient: false };
+          return `
+            <div class="stat-row">
+              <span style="color:var(--ink);"><span class="prof-dot ${st.proficient ? 'on' : ''}"></span>${ab.charAt(0).toUpperCase() + ab.slice(1)}</span>
+              <span class="mono font-bold" style="color:var(--ink);">${formatInitBonus(st.modifier)}</span>
+            </div>`;
+        }).join('');
+      } else {
+        title.innerText = `🎯 ${char.name} — Ability Checks`;
+        const skills = char.abilityChecks || [];
+        body.innerHTML = skills.map(sk => `
+            <div class="stat-row">
+              <span style="color:var(--ink);">
+                <span class="prof-dot ${sk.expertise ? 'expert' : (sk.proficient ? 'on' : '')}"></span>${sk.label}
+                <span class="text-xs" style="color:var(--ink-dim);"> (${sk.ability.slice(0,3).toUpperCase()})</span>
+              </span>
+              <span class="mono font-bold" style="color:var(--ink);">${formatInitBonus(sk.modifier)}</span>
+            </div>`).join('');
+      }
+
+      backdrop.classList.remove('hidden');
+    }
+    function closeStatModal() {
+      document.getElementById('stat-modal-backdrop').classList.add('hidden');
+    }
+
+    // ============================================================
+    // Origin sidebar ("Where are you from")
+    // ============================================================
+    function openOriginSidebar(char) {
+      const body = document.getElementById('origin-sidebar-body');
+      const o = char.origin || {};
+      body.innerHTML = `
+        <div class="mb-5">
+          <div class="text-xs uppercase mb-1" style="color:var(--ink-dim);">Character</div>
+          <div class="heading text-lg" style="color:var(--ink);">${char.name}</div>
+        </div>
+        <div class="mb-5">
+          <div class="text-xs uppercase mb-1" style="color:var(--ink-dim);">Race</div>
+          <div style="color:var(--arcane-bright);">${o.race || 'Unknown'}</div>
+        </div>
+        <div class="mb-5">
+          <div class="text-xs uppercase mb-1" style="color:var(--ink-dim);">Background</div>
+          <div style="color:var(--violet-bright);">${o.background || 'Unknown'}</div>
+        </div>
+        <div class="mb-5">
+          <div class="text-xs uppercase mb-1" style="color:var(--ink-dim);">Alignment</div>
+          <div style="color:var(--gold);">${o.alignment || 'Unknown'}</div>
+        </div>
+        ${o.backstory ? `<div class="mb-5">
+          <div class="text-xs uppercase mb-1" style="color:var(--ink-dim);">Notes</div>
+          <div class="text-sm leading-relaxed" style="color:var(--ink);">${o.backstory}</div>
+        </div>` : ''}
+      `;
+      document.getElementById('origin-sidebar').classList.add('open');
+      document.getElementById('origin-backdrop').classList.add('open');
+    }
+    function closeOriginSidebar() {
+      document.getElementById('origin-sidebar').classList.remove('open');
+      document.getElementById('origin-backdrop').classList.remove('open');
+    }
+
+    // ============================================================
+    // Manual AC override (ตั้งเองต่อตัวละคร เผื่อค่าที่คำนวณจาก DDB ผิด)
+    // ============================================================
+    function getAcOverrideKey(charId) { return `dm-dashboard-ac-override-${charId}`; }
+    function getAcOverride(charId) {
+      const raw = localStorage.getItem(getAcOverrideKey(charId));
+      if (raw === null || raw === '') return null;
+      const n = parseInt(raw, 10);
+      return Number.isFinite(n) ? n : null;
+    }
+    function editAc(charId, autoAc) {
+      const current = getAcOverride(charId);
+      const input = prompt(`ใส่ค่า AC ที่ถูกต้องของตัวละครนี้\n(ค่าที่คำนวณอัตโนมัติ: ${autoAc})\nเว้นว่างไว้แล้วกด OK เพื่อกลับไปใช้ค่าอัตโนมัติ`, current !== null ? String(current) : String(autoAc));
+      if (input === null) return; // ยกเลิก
+      const trimmed = input.trim();
+      if (trimmed === '') {
+        localStorage.removeItem(getAcOverrideKey(charId));
+      } else {
+        const n = parseInt(trimmed, 10);
+        if (!Number.isFinite(n)) { alert('กรุณาใส่ตัวเลข'); return; }
+        localStorage.setItem(getAcOverrideKey(charId), String(n));
+      }
+      if (window.__lastCharacters) renderCharacters(window.__lastCharacters);
+    }
+
+    // ============================================================
+    // Manual Spell Slot tracker (ตั้งเองต่อตัวละคร ไม่ได้ sync จาก DDB)
+    // ============================================================
+    function getSpellKey(charId) { return `dm-dashboard-spellslots-${charId}`; }
+    function getSpellConfig(charId) {
+      try { return JSON.parse(localStorage.getItem(getSpellKey(charId))) || []; } catch { return []; }
+    }
+    function saveSpellConfig(charId, config) {
+      localStorage.setItem(getSpellKey(charId), JSON.stringify(config));
+    }
+    function getSpellHiddenKey(charId) { return `dm-dashboard-spellslots-hidden-${charId}`; }
+    function isSpellSectionHidden(charId) {
+      // ค่าเริ่มต้น (ยังไม่เคยตั้งอะไรเลย) ให้ถือว่า "ซ่อนไว้ก่อน" — ต้องกด Show เองครั้งแรกถึงจะเปิด
+      const stored = localStorage.getItem(getSpellHiddenKey(charId));
+      if (stored === null) return true;
+      return stored === '1';
+    }
+    function toggleSpellSectionHidden(charId) {
+      const hidden = isSpellSectionHidden(charId);
+      localStorage.setItem(getSpellHiddenKey(charId), hidden ? '0' : '1');
+      if (window.__lastCharacters) renderCharacters(window.__lastCharacters);
+    }
+
+    function renderSpellSlotSection(char) {
+      const hidden = isSpellSectionHidden(char.id);
+      const config = getSpellConfig(char.id);
+
+      if (hidden) {
+        return `<div class="mb-5"><button onclick="toggleSpellSectionHidden('${char.id}')" class="btn-ghost text-xs px-2 py-1">👁️ Show spell slots</button></div>`;
+      }
+
+      const levelsHtml = config.map((lvl, idx) => {
+        const boxes = Array.from({ length: lvl.max }, (_, i) => {
+          const used = i < lvl.used;
+          return `<span class="spell-checkbox ${used ? 'used' : ''}" onclick="toggleSpellBox('${char.id}', ${idx}, ${i})">${used ? '✦' : ''}</span>`;
+        }).join('');
+        return `
+          <div class="spell-box-row mb-2">
+            <span class="text-xs mono w-14" style="color:var(--ink-dim);">Lv ${lvl.level}</span>
+            ${boxes}
+            <button onclick="removeSpellLevel('${char.id}', ${idx})" class="text-xs ml-1" style="color:var(--rose-bright);" title="ลบเลเวลนี้">✕</button>
+          </div>`;
+      }).join('');
+
+      return `
+        <div class="mb-5 p-3 rounded-lg" style="background:rgba(12,17,32,0.5); border:1px solid var(--border);">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs uppercase" style="color:var(--ink-dim);">🪄 Spell Slots (manual)</span>
+            <button onclick="toggleSpellSectionHidden('${char.id}')" class="text-xs" style="color:var(--ink-dim);" title="ซ่อนส่วนนี้">🙈</button>
+          </div>
+          ${levelsHtml || `<div class="text-xs mb-2" style="color:var(--ink-dim);">ยังไม่ได้ตั้งค่า — เพิ่มเลเวลด้านล่าง</div>`}
+          <div class="flex items-center gap-1 mt-2">
+            <input id="spell-level-input-${char.id}" type="number" min="1" max="9" placeholder="Lv" class="w-12 px-1 py-1 text-xs mono text-center" />
+            <input id="spell-max-input-${char.id}" type="number" min="1" max="20" placeholder="Slots" class="w-14 px-1 py-1 text-xs mono text-center" />
+            <button onclick="addSpellLevel('${char.id}')" class="btn-ghost text-xs px-2 py-1">+ Add</button>
+          </div>
+        </div>`;
+    }
+
+    function addSpellLevel(charId) {
+      const levelInput = document.getElementById(`spell-level-input-${charId}`);
+      const maxInput = document.getElementById(`spell-max-input-${charId}`);
+      const level = parseInt(levelInput.value);
+      const max = parseInt(maxInput.value);
+      if (!level || level < 1 || level > 9) { alert('ใส่ Spell Level ระหว่าง 1-9'); return; }
+      if (!max || max < 1) { alert('ใส่จำนวน Slot อย่างน้อย 1'); return; }
+
+      const config = getSpellConfig(charId);
+      const existingIdx = config.findIndex(l => l.level === level);
+      if (existingIdx >= 0) {
+        config[existingIdx].max = max;
+        config[existingIdx].used = Math.min(config[existingIdx].used, max);
+      } else {
+        config.push({ level, max, used: 0 });
+        config.sort((a, b) => a.level - b.level);
+      }
+      saveSpellConfig(charId, config);
+      levelInput.value = ''; maxInput.value = '';
+      if (window.__lastCharacters) renderCharacters(window.__lastCharacters);
+    }
+
+    function removeSpellLevel(charId, idx) {
+      const config = getSpellConfig(charId);
+      config.splice(idx, 1);
+      saveSpellConfig(charId, config);
+      if (window.__lastCharacters) renderCharacters(window.__lastCharacters);
+    }
+
+    function toggleSpellBox(charId, idx, boxIndex) {
+      const config = getSpellConfig(charId);
+      const lvl = config[idx];
+      if (!lvl) return;
+      // กดกล่องแล้วสลับว่าใช้ไปถึงกล่องนี้หรือยัง (คลิกกล่องที่ N -> ตั้ง used = N+1 ถ้ายังไม่ใช้ หรือ N ถ้ากดซ้ำเพื่อคืนสล็อต)
+      lvl.used = (lvl.used === boxIndex + 1) ? boxIndex : boxIndex + 1;
+      saveSpellConfig(charId, config);
+      if (window.__lastCharacters) renderCharacters(window.__lastCharacters);
+    }
+
+    // ============================================================
+    // INITIATIVE TRACKER
+    // ============================================================
+    // combatants: [{ id, type:'player'|'monster', name, avatarUrl, initiative,
+    //                maxHp, hp, deathSaves:{success,fail}, isDead, isDown, hpRevealed }]
+    const TRACKER_KEY = 'dm-dashboard-initiative-tracker';
+    let combatants = [];
+    let currentTurnIndex = 0;
+    let roundNumber = 1;
+
+    (function loadTrackerState() {
+      try {
+        const saved = JSON.parse(localStorage.getItem(TRACKER_KEY));
+        if (saved && Array.isArray(saved.combatants)) {
+          combatants = saved.combatants;
+          currentTurnIndex = saved.currentTurnIndex || 0;
+          roundNumber = saved.roundNumber || 1;
+        }
+      } catch (e) { console.warn('Could not load saved tracker state', e); }
+    })();
+
+    function persistTracker() {
+      localStorage.setItem(TRACKER_KEY, JSON.stringify({ combatants, currentTurnIndex, roundNumber }));
+    }
+
+    function showTrackerError(msg) {
+      const el = document.getElementById('tracker-form-error');
+      el.innerText = msg;
+      if (msg) setTimeout(() => { if (el.innerText === msg) el.innerText = ''; }, 3500);
+    }
+
+    window.__lastPlayerSelectSignature = window.__lastPlayerSelectSignature || '';
+    function refreshPlayerSelect(characters) {
+      const select = document.getElementById('add-player-select');
+      const existingIds = new Set(combatants.filter(c => c.type === 'player').map(c => c.refId));
+      const available = (characters || []).filter(c => !existingIds.has(String(c.id)));
+
+      const signature = available.map(c => `${c.id}:${c.name}`).join('|');
+      if (signature === window.__lastPlayerSelectSignature) return; // ไม่มีอะไรเปลี่ยน ไม่ต้องรื้อ DOM ทิ้ง
+
+      // กันไม่ให้รื้อ dropdown ทิ้งขณะที่คนกำลังเปิด/โฟกัสมันอยู่พอดี (ถึงแม้เนื้อหาจะเปลี่ยนก็ตาม)
+      // จะรอไปอัปเดตรอบถัดไปแทน ไม่ขัดจังหวะตอนกำลังจะกดเลือก
+      if (document.activeElement === select) return;
+
+      window.__lastPlayerSelectSignature = signature;
+
+      if (available.length === 0) {
+        select.innerHTML = `<option value="">— no players available —</option>`;
+        return;
+      }
+      select.innerHTML = `<option value="">— choose a player —</option>` +
+        available.map(c => `<option value="${c.id}">${c.name}</option>`).join('');
+    }
+
+    function syncTrackerPlayerNames(characters) {
+      let changed = false;
+      combatants.forEach(c => {
+        if (c.type === 'player') {
+          const match = characters.find(ch => String(ch.id) === c.refId);
+          if (match) {
+            if (c.name !== match.name || c.avatarUrl !== match.avatarUrl) changed = true;
+            c.name = match.name;
+            c.avatarUrl = match.avatarUrl;
+
+            // sync conditions จาก Party card เข้ามาด้วย เพื่อให้ Initiative row โชว์ไอคอน/อนิเมชันเดียวกัน
+            const matchConditions = match.conditions || [];
+            const prevConditionsSig = (c.conditions || []).join('|');
+            const newConditionsSig = matchConditions.join('|');
+            if (prevConditionsSig !== newConditionsSig) {
+              c.conditions = [...matchConditions];
+              changed = true;
+            }
+
+            // ให้ Initiative Order วิ่งตาม HP/maxHP ของ Party card เสมอ
+            // (รวมถึงตอนกด Quick adjust หรือค่าจริงจาก D&D Beyond เปลี่ยน)
+            if (typeof match.hp === 'number' && (c.hp !== match.hp || c.maxHp !== match.maxHp)) {
+              const wasAlive = c.hp > 0;
+              c.hp = match.hp;
+              c.maxHp = match.maxHp;
+              changed = true;
+
+              if (wasAlive && c.hp <= 0) {
+                // เพิ่งร่วงลง 0 — เล่นอนิเมชัน/เสียง DOWN เหมือนกดปุ่ม damage เอง
+                triggerDeathEvent(c);
+              } else if (!wasAlive && c.hp > 0) {
+                // ฟื้นจาก 0 กลับมา — เคลียร์สถานะ down/dead ทิ้ง แล้วเล่นเสียงชุบชีวิต
+                c.isDown = false;
+                c.isDead = false;
+                if (c.deathSaveSource !== 'ddb') c.deathSaves = { success: 0, fail: 0 };
+                playTone('revive');
+              } else {
+                c.isDown = c.hp <= 0;
+              }
+            }
+
+            // ถ้า D&D Beyond มี field deathSaves จริง ให้ sync ค่ามาแทนที่การกดเอง (DM เท่านั้นที่ถูกต้อง 100%)
+            if (match.deathSaves && match.deathSaves.source === 'ddb') {
+              if (c.deathSaves.success !== match.deathSaves.success || c.deathSaves.fail !== match.deathSaves.fail) {
+                c.deathSaves = { success: match.deathSaves.success, fail: match.deathSaves.fail };
+                c.deathSaveSource = 'ddb';
+                changed = true;
+              }
+              // สำคัญ: D&D Beyond ไม่ล้างค่า death save checkbox ให้อัตโนมัติตอน HP กลับมาปกติ
+              // (ต้องกดล้างเองในชีท) ค่า fail>=3 ที่ได้มาจึง "ค้าง" จากเหตุการณ์ก่อนได้
+              // ต้องเช็ค HP <= 0 ด้วยเสมอ ไม่งั้นจะตั้ง isDead=true ทั้งที่ตัวละครยังไม่ตายจริง
+              if (c.hp <= 0 && c.deathSaves.fail >= 3 && !c.isDead) {
+                c.isDead = true;
+                playTone('dead');
+                changed = true;
+              }
+            }
+
+            // Safety net: ถ้า HP จริงจาก D&D Beyond ยังมากกว่า 0 (ตัวละครยังไม่ตายจริง)
+            // ให้บังคับเคลียร์สถานะ DEAD/DOWN ที่ค้างอยู่ทิ้งเสมอ ไม่ว่ารอบ poll นี้ HP
+            // จะเปลี่ยนหรือไม่ก็ตาม — กันเคส DEAD ค้างจากการกด death-save fail ด้วยมือ
+            // ตอนทดสอบ หรือ HP กลับมาปกติแต่ไม่เคยผ่านรอบที่ hp เปลี่ยนแบบ 0 -> บวก
+            if (typeof match.hp === 'number' && match.hp > 0 && (c.isDead || c.isDown)) {
+              c.isDead = false;
+              c.isDown = false;
+              if (c.deathSaveSource !== 'ddb') c.deathSaves = { success: 0, fail: 0 };
+              changed = true;
+            }
+          }
+        }
+      });
+      if (changed) { persistTracker(); renderInitiative(); }
+    }
+
+    function onPlayerSelectChange() {
+      const select = document.getElementById('add-player-select');
+      const initInput = document.getElementById('add-player-init');
+      const char = (window.__lastCharacters || []).find(c => String(c.id) === String(select.value));
+      if (char && typeof char.initiativeBonus === 'number' && !initInput.value) {
+        // เดา initiative ให้อัตโนมัติจาก DEX bonus จริง (DM ยังปรับเองได้ก่อนกด Add)
+        initInput.placeholder = `แนะนำ: ทอย 1d20${formatInitBonus(char.initiativeBonus)}`;
+      }
+    }
+
+    function addPlayerToTracker() {
+      const select = document.getElementById('add-player-select');
+      const initInput = document.getElementById('add-player-init');
+      const charId = select.value;
+
+      if (!charId) { showTrackerError('เลือกเพลเยอจากรายการก่อนค่ะ'); return; }
+
+      const char = (window.__lastCharacters || []).find(c => String(c.id) === String(charId));
+      if (!char) { showTrackerError('ไม่พบข้อมูลตัวละครนี้ ลองรีเฟรชหน้าเว็บ'); return; }
+
+      combatants.push({
+        id: 'p-' + charId + '-' + Date.now(),
+        refId: String(charId),
+        type: 'player',
+        name: char.name,
+        avatarUrl: char.avatarUrl,
+        initiative: parseInt(initInput.value) || 0,
+        maxHp: char.maxHp,
+        hp: char.hp,
+        conditions: char.conditions ? [...char.conditions] : [],
+        deathSaves: { success: char.deathSaves?.success || 0, fail: char.deathSaves?.fail || 0 },
+        deathSaveSource: char.deathSaves?.source || 'none',
+        isDead: false,
+        isDown: char.hp <= 0
+      });
+
+      initInput.value = '';
+      select.value = '';
+      persistTracker();
+      renderInitiative();
+      refreshPlayerSelect(window.__lastCharacters || []);
+    }
+
+    function toggleMonsterHpVisibility() {
+      const input = document.getElementById('add-monster-hp');
+      const btn = document.getElementById('monster-hp-eye-btn');
+      const hidden = input.type === 'password';
+      input.type = hidden ? 'text' : 'password';
+      btn.textContent = hidden ? '🙈' : '👁';
+    }
+
+    function addMonsterToTracker() {
+      const nameInput = document.getElementById('add-monster-name');
+      const hpInput = document.getElementById('add-monster-hp');
+      const initInput = document.getElementById('add-monster-init');
+      const name = nameInput.value.trim();
+      const maxHp = parseInt(hpInput.value);
+
+      if (!name) { showTrackerError('ใส่ชื่อมอนสเตอร์ก่อนค่ะ'); return; }
+      if (!maxHp || maxHp <= 0) { showTrackerError('ใส่ Max HP ให้ถูกต้อง (มากกว่า 0)'); return; }
+
+      combatants.push({
+        id: 'm-' + Date.now(),
+        type: 'monster',
+        name,
+        initiative: parseInt(initInput.value) || 0,
+        maxHp,
+        hp: maxHp,
+        isDead: false,
+        isDown: false,
+        hpRevealed: false,
+        conditions: []
+      });
+
+      nameInput.value = ''; hpInput.value = ''; initInput.value = '';
+      hpInput.type = 'password';
+      document.getElementById('monster-hp-eye-btn').textContent = '👁';
+      persistTracker();
+      renderInitiative();
+    }
+
+    function removeCombatant(id) {
+      combatants = combatants.filter(c => c.id !== id);
+      persistTracker();
+      renderInitiative();
+      refreshPlayerSelect(window.__lastCharacters || []);
+    }
+
+    function updateInitiative(id, value) {
+      const c = combatants.find(x => x.id === id);
+      if (c) { c.initiative = parseInt(value) || 0; persistTracker(); renderInitiative(); }
+    }
+
+    // มอนสเตอร์: HP ถูกซ่อนไว้เป็นค่าเริ่มต้น ปรับผ่านช่องกรอกลับ (masked)
+    function applyMonsterDamage(id, isHeal) {
+      const c = combatants.find(x => x.id === id);
+      if (!c) return;
+      const input = document.getElementById(`dmg-input-${id}`);
+      const amount = parseInt(input.value) || 0;
+      if (amount === 0) return;
+
+      const wasAlive = c.hp > 0;
+      c.hp = isHeal ? Math.min(c.maxHp, c.hp + amount) : Math.max(0, c.hp - amount);
+      input.value = '';
+
+      // ฮีลกลับมาเกิน 0 HP แล้ว ต้องล้างสถานะ "ล้ม"/"ตาย" (กรอบแดง) ทิ้งด้วย เหมือนฝั่งเพลเยอร์
+      if (isHeal && c.hp > 0) { c.isDown = false; c.isDead = false; }
+
+      if (wasAlive && c.hp <= 0) triggerDeathEvent(c);
+      else if (!wasAlive && c.hp > 0) playTone('revive');
+      persistTracker();
+      renderInitiative();
+    }
+
+    // เพลเยอ: HP แสดงปกติ ปรับผ่านช่องกรอกธรรมดา
+    function applyPlayerDamage(id, isHeal) {
+      const c = combatants.find(x => x.id === id);
+      if (!c) return;
+      const input = document.getElementById(`dmg-input-${id}`);
+      const amount = parseInt(input.value) || 0;
+      if (amount === 0) return;
+
+      const wasAlive = c.hp > 0;
+      if (isHeal) {
+        c.hp = Math.min(c.maxHp, c.hp + amount);
+        if (c.hp > 0) { c.isDown = false; c.deathSaves = { success: 0, fail: 0 }; }
+      } else {
+        c.hp = Math.max(0, c.hp - amount);
+      }
+      input.value = '';
+
+      if (wasAlive && c.hp <= 0) {
+        c.isDown = true;
+        triggerDeathEvent(c);
+      } else if (!wasAlive && c.hp > 0) {
+        playTone('revive');
+      }
+      persistTracker();
+      renderInitiative();
+    }
+
+    function togglePip(id, kind, index) {
+      const c = combatants.find(x => x.id === id);
+      if (!c || c.type !== 'player') return;
+      if (c.deathSaveSource === 'ddb') {
+        showTrackerError('ค่านี้ sync มาจาก D&D Beyond โดยตรง แก้จากหน้าชีทตัวละครแทนนะ');
+        return;
+      }
+      const current = c.deathSaves[kind];
+      c.deathSaves[kind] = (current === index + 1) ? index : index + 1;
+
+      if (c.deathSaves.fail >= 3) {
+        c.isDead = true;
+        playTone('dead');
+      } else if (c.deathSaves.success >= 3) {
+        c.isDown = false;
+      }
+      persistTracker();
+      renderInitiative();
+    }
+
+    function toggleHpReveal(id) {
+      const c = combatants.find(x => x.id === id);
+      if (c) { c.hpRevealed = !c.hpRevealed; renderInitiative(); }
+    }
+
+    // ============================================================
+    // Condition ของมอนสเตอร์ — DM ใส่เองได้ตรงจากรายการ condition ทั้งหมดใน D&D 5e
+    // ============================================================
+    function addMonsterCondition(id, conditionName) {
+      if (!conditionName) return;
+      const c = combatants.find(x => x.id === id);
+      if (!c) return;
+      c.conditions = c.conditions || [];
+
+      let entryText = conditionName;
+      if (conditionName === 'Exhaustion') {
+        const level = prompt('Exhaustion level เท่าไหร่? (1-6)', '1');
+        if (level === null) return;
+        const n = Math.min(Math.max(parseInt(level, 10) || 1, 1), 6);
+        entryText = `Exhaustion (Level ${n})`;
+        // มี Exhaustion อยู่แล้วให้แทนที่ตัวเก่า ไม่ใช่เพิ่มซ้ำ
+        c.conditions = c.conditions.filter(x => !x.startsWith('Exhaustion'));
+      } else if (c.conditions.includes(conditionName)) {
+        return; // มีอยู่แล้ว ไม่เพิ่มซ้ำ
+      }
+
+      c.conditions.push(entryText);
+      persistTracker();
+      renderInitiative();
+    }
+
+    function removeMonsterCondition(id, conditionText) {
+      const c = combatants.find(x => x.id === id);
+      if (!c || !c.conditions) return;
+      c.conditions = c.conditions.filter(x => x !== conditionText);
+      persistTracker();
+      renderInitiative();
+    }
+
+    function triggerDeathEvent(c) {
+      c.isDown = true;
+      playTone('down');
+      c._justDied = true;
+      setTimeout(() => { c._justDied = false; renderInitiative(); }, 1700);
+    }
+
+    // ให้ DM คลิกไอคอนมอนสเตอร์เพื่อมาร์กว่า "ตาย" เอง — เล่นอนิเมชัน/เสียงเดียวกับตอน
+    // เพลเยอร์ Death save fail ครบ 3 ครั้ง (skull-pop, flash-overlay, ป้าย DEAD, เสียง dead)
+    function toggleMonsterDead(id) {
+      const c = combatants.find(x => x.id === id);
+      if (!c || c.type !== 'monster') return;
+
+      if (c.isDead) {
+        // คลิกซ้ำ = ชุบชีวิตกลับมา
+        c.isDead = false;
+        c.isDown = c.hp <= 0;
+        playTone('revive');
+      } else {
+        c.isDead = true;
+        c.isDown = true;
+        playTone('dead');
+        c._justDied = true;
+        setTimeout(() => { c._justDied = false; renderInitiative(); }, 1700);
+      }
+      persistTracker();
+      renderInitiative();
+    }
+
+    function nextTurn() {
+      if (combatants.length === 0) return;
+      const sorted = [...combatants].sort((a, b) => b.initiative - a.initiative);
+      currentTurnIndex++;
+      if (currentTurnIndex >= sorted.length) {
+        currentTurnIndex = 0;
+        roundNumber++;
+        document.getElementById('round-counter').innerText = roundNumber;
+      }
+      persistTracker();
+      renderInitiative();
+      playCue('turn');
+      setTimeout(() => {
+        const activeEl = document.querySelector('#initiative-list .active-turn');
+        if (activeEl) activeEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }, 50);
+    }
+
+    function resetTracker() {
+      if (!confirm('รีเซ็ต Initiative Tracker ทั้งหมด? (ลบมอนสเตอร์ทั้งหมด, ล้างเลือด/Death save ของทุกคน)')) return;
+      combatants = [];
+      currentTurnIndex = 0;
+      roundNumber = 1;
+      document.getElementById('round-counter').innerText = 1;
+      persistTracker();
+      renderInitiative();
+      refreshPlayerSelect(window.__lastCharacters || []);
+    }
+
+    // ---- Web Audio: synthesized stings (ไม่ต้องพึ่งไฟล์เสียงภายนอก) ----
+    let audioCtx = null;
+    function getAudioCtx() {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      return audioCtx;
+    }
+    function playTone(kind) {
+      if (typeof isSoundEnabled === 'function' && !isSoundEnabled()) return;
+      try {
+        const ctx = getAudioCtx();
+        const now = ctx.currentTime;
+        if (kind === 'down') {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(300, now);
+          osc.frequency.exponentialRampToValueAtTime(90, now + 0.7);
+          gain.gain.setValueAtTime(0.16, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.8);
+          osc.connect(gain).connect(ctx.destination);
+          osc.start(now); osc.stop(now + 0.85);
+        } else if (kind === 'dead') {
+          [261.6, 220, 174.6].forEach((freq, i) => {
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(freq, now + i * 0.3);
+            gain.gain.setValueAtTime(0.001, now + i * 0.3);
+            gain.gain.exponentialRampToValueAtTime(0.2, now + i * 0.3 + 0.05);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.3 + 0.9);
+            osc.connect(gain).connect(ctx.destination);
+            osc.start(now + i * 0.3); osc.stop(now + i * 0.3 + 1);
+          });
+        } else if (kind === 'revive') {
+          // เสียงชุบชีวิต — ไล่โน้ตขึ้นแบบสดใส สื่อถึงการฟื้นคืนชีพ
+          [392, 523.25, 659.25, 783.99].forEach((freq, i) => {
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(freq, now + i * 0.11);
+            gain.gain.setValueAtTime(0.001, now + i * 0.11);
+            gain.gain.exponentialRampToValueAtTime(0.18, now + i * 0.11 + 0.03);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.11 + 0.5);
+            osc.connect(gain).connect(ctx.destination);
+            osc.start(now + i * 0.11); osc.stop(now + i * 0.11 + 0.55);
+          });
+        }
+      } catch (e) { /* audio not available, ignore silently */ }
+    }
+
+    // เก็บ HP ครั้งก่อนหน้าของแต่ละ combatant ใน Initiative Tracker ไว้เทียบ
+    // เพื่อเล่นแอนิเมชันโดนตี/ฮีล เหมือนกับที่การ์ด Party มี (card-hit / card-heal)
+    window.__prevInitHpMap = window.__prevInitHpMap || {};
+
+    function renderInitiative() {
+      const list = document.getElementById('initiative-list');
+
+      if (combatants.length === 0) {
+        list.innerHTML = `<div style="color:var(--ink-dim);" class="text-center py-10">The battle has not yet begun. Add your party and foes above.</div>`;
+        return;
+      }
+
+      const sorted = [...combatants].sort((a, b) => b.initiative - a.initiative);
+      if (currentTurnIndex >= sorted.length) currentTurnIndex = 0;
+
+      list.innerHTML = sorted.map((c, idx) => {
+        const isActive = idx === currentTurnIndex;
+        const rowStateClass = c.isDead ? 'is-dead' : (c.isDown ? 'is-down' : '');
+        const justDiedClass = c._justDied ? 'just-fell' : '';
+        const skullBurst = c._justDied ? `<span class="skull-pop text-2xl">💀</span>` : (c.isDead ? `<span class="text-2xl">💀</span>` : '');
+        const flashOverlay = c._justDied ? `<div class="flash-overlay"></div>` : '';
+        const downBanner = c._justDied
+          ? `<div class="down-banner absolute top-1 right-4 text-sm" style="color:var(--rose-bright);">${c.isDead ? '☠ DEAD' : '⚠ DOWN!'}</div>`
+          : '';
+
+        // เทียบ HP กับรอบก่อนหน้า เพื่อเล่นเอฟเฟกต์โดนตี/ฮีลบนแถว (ใช้ animation เดียวกับการ์ด Party)
+        const prevInitHp = window.__prevInitHpMap[c.id];
+        let rowFxClass = '';
+        if (prevInitHp !== undefined && prevInitHp !== c.hp) {
+          rowFxClass = c.hp < prevInitHp ? 'card-hit' : 'card-heal';
+        }
+        window.__prevInitHpMap[c.id] = c.hp;
+
+        let hpSection = '';
+        if (c.type === 'player') {
+          // เพลเยอ: แสดง HP ปกติ เห็นค่าเต็ม ๆ
+          const hpPercent = c.maxHp > 0 ? (c.hp / c.maxHp) * 100 : 0;
+          let fillClass = 'hp-healthy';
+          if (hpPercent <= 25) fillClass = 'hp-critical';
+          else if (hpPercent <= 50) fillClass = 'hp-hurt';
+
+          hpSection = `
+            <div class="flex items-center gap-2">
+              <div class="flex-1 min-w-[110px]">
+                <div class="flex justify-between text-xs mb-1"><span style="color:var(--ink-dim);">HP</span>
+                  <span class="mono" style="color:var(--ink);">${c.hp} / ${c.maxHp}</span></div>
+                <div class="hp-track"><div class="hp-fill ${fillClass}" style="width:${Math.max(0,hpPercent)}%"></div></div>
+              </div>
+              <input id="dmg-input-${c.id}" type="number" placeholder="0"
+                class="w-16 px-2 py-1 text-sm mono text-center" title="จำนวน HP ที่จะปรับ" />
+              <button onclick="applyPlayerDamage('${c.id}', false)" class="btn btn-rose px-2 py-1 text-xs">Damage</button>
+              <button onclick="applyPlayerDamage('${c.id}', true)" class="btn btn-emerald px-2 py-1 text-xs">Heal</button>
+            </div>
+            ${c.conditions && c.conditions.length > 0 ? `<div class="flex flex-wrap gap-1 mt-2">${renderConditionBadges(c.conditions)}</div>` : ''}`;
+        } else {
+          // มอนสเตอร์: ซ่อน HP ไว้เป็นค่าเริ่มต้น มีปุ่มตาให้ DM เปิดดูเองได้
+          const hpLabel = c.hpRevealed ? `${c.hp} / ${c.maxHp}` : '?? / ??';
+          const hpPercent = c.maxHp > 0 ? (c.hp / c.maxHp) * 100 : 0;
+          const barFillStyle = c.hpRevealed
+            ? `width:${Math.max(0,hpPercent)}%; background: linear-gradient(90deg, var(--emerald), var(--rose-bright));`
+            : `width:100%;`;
+          const barClass = c.hpRevealed ? '' : 'mystery-fill';
+
+          hpSection = `
+            <div class="flex items-center gap-2">
+              <div class="flex-1 min-w-[110px]">
+                <div class="flex justify-between text-xs mb-1">
+                  <span style="color:var(--ink-dim);">HP <button onclick="toggleHpReveal('${c.id}')" class="ml-1" title="แสดง/ซ่อน HP (DM เท่านั้น)">${c.hpRevealed ? '🙈' : '👁️'}</button></span>
+                  <span class="mono" style="color:var(--ink);">${hpLabel}</span>
+                </div>
+                <div class="hp-track"><div class="hp-fill ${barClass}" style="${barFillStyle}"></div></div>
+              </div>
+              <input id="dmg-input-${c.id}" type="password" inputmode="numeric" placeholder="●●"
+                class="w-14 px-2 py-1 text-sm mono text-center" title="ใส่จำนวน (ซ่อนไว้ขณะพิมพ์)" />
+              <button onclick="applyMonsterDamage('${c.id}', false)" class="btn btn-rose px-2 py-1 text-xs">Damage</button>
+              <button onclick="applyMonsterDamage('${c.id}', true)" class="btn btn-emerald px-2 py-1 text-xs">Heal</button>
+            </div>
+            <div class="flex flex-wrap items-center gap-1 mt-2">
+              ${renderConditionBadges(c.conditions, c.id)}
+              <select onchange="addMonsterCondition('${c.id}', this.value); this.value='';" class="px-2 py-1 text-xs" style="max-width:140px;" title="ใส่ condition ให้มอนสเตอร์">
+                <option value="">+ Condition</option>
+                ${Object.keys(CONDITION_META).map(name => `<option value="${name}">${CONDITION_META[name]} ${name}</option>`).join('')}
+              </select>
+            </div>`;
+        }
+
+        let deathSaveSection = '';
+        if (c.type === 'player' && c.hp <= 0) {
+          const successPips = [0,1,2].map(i => `<span class="death-pip ${c.deathSaves.success > i ? 'success-on' : ''}" onclick="togglePip('${c.id}','success',${i})">✓</span>`).join('');
+          const failPips = [0,1,2].map(i => `<span class="death-pip ${c.deathSaves.fail > i ? 'fail-on' : ''}" onclick="togglePip('${c.id}','fail',${i})">✕</span>`).join('');
+          const statusLabel = c.isDead ? `<span class="badge" style="background:rgba(226,112,138,0.15); color:var(--rose-bright); border-color:var(--rose);">DEAD</span>`
+            : (c.deathSaves.success >= 3 ? `<span class="badge" style="background:rgba(111,214,184,0.15); color:var(--emerald-bright); border-color:var(--emerald);">STABILIZED</span>`
+            : `<span class="badge" style="background:rgba(216,193,122,0.12); color:var(--gold); border-color:rgba(216,193,122,0.4);">DYING</span>`);
+          deathSaveSection = `
+            <div class="mt-3 pt-3 border-t flex flex-wrap items-center gap-4" style="border-color:var(--border);">
+              ${statusLabel}
+              <div class="flex items-center gap-1.5"><span class="text-xs mr-1" style="color:var(--emerald-bright);">Success</span>${successPips}</div>
+              <div class="flex items-center gap-1.5"><span class="text-xs mr-1" style="color:var(--rose-bright);">Fail</span>${failPips}</div>
+              <span class="hint-text">${c.deathSaveSource === 'ddb' ? '🔗 synced from D&D Beyond sheet' : '✍️ tracked manually by DM'}</span>
+            </div>`;
+        }
+
+        const typeTagClass = c.type === 'player' ? 'type-tag-player' : 'type-tag-monster';
+        const typeTagLabel = c.type === 'player' ? 'PLAYER' : 'MONSTER';
+        const monsterDeadToggle = c.type === 'monster'
+          ? ` onclick="toggleMonsterDead('${c.id}')" style="background:#0c1120; border:1px solid var(--violet); cursor:pointer;" title="${c.isDead ? 'คลิกเพื่อชุบชีวิต' : 'คลิกเพื่อมาร์กว่าตาย'}"`
+          : ` style="background:#0c1120; border:1px solid var(--violet);"`;
+        const avatar = (c.type === 'player' && c.avatarUrl)
+          ? `<img src="${c.avatarUrl}" class="w-10 h-10 rounded-full object-cover" style="border:1px solid var(--violet);">`
+          : `<div class="w-10 h-10 rounded-full flex items-center justify-center text-lg"${monsterDeadToggle}>${c.type === 'player' ? '🧙' : '🐉'}</div>`;
+
+        return `
+        <div class="init-row ${isActive ? 'active-turn' : ''} ${rowStateClass} ${justDiedClass} ${rowFxClass} p-4">
+          ${flashOverlay}
+          ${downBanner}
+          <div class="flex items-center gap-4 flex-wrap">
+            <div class="init-badge">
+              <input type="number" value="${c.initiative}" onchange="updateInitiative('${c.id}', this.value)"
+                class="w-full h-full bg-transparent text-center border-0 mono font-bold" style="color:var(--violet-bright);" />
+            </div>
+            ${avatar}
+            <div class="flex-1 min-w-[140px]">
+              <div class="flex items-center gap-2 flex-wrap">
+                <span class="heading font-bold" style="color:var(--ink);">${c.name}</span>
+                <span class="badge ${typeTagClass}" style="border-color:var(--border);">${typeTagLabel}</span>
+                ${skullBurst}
+                ${isActive ? '<span class="text-xs" style="color:var(--arcane-bright);">✨ current turn</span>' : ''}
+              </div>
+            </div>
+            <div class="flex-1 min-w-[260px] max-w-sm">${hpSection}</div>
+            <button onclick="removeCombatant('${c.id}')" class="icon-btn" title="Remove">✕</button>
+          </div>
+          ${deathSaveSection}
+        </div>`;
+      }).join('');
+
+      setTimeout(() => {
+        list.querySelectorAll('.card-hit, .card-heal').forEach(el => el.classList.remove('card-hit', 'card-heal'));
+      }, 1200);
+    }
+
+    // Init on load
+    renderInitiative();
+
+    // ---- "Fit all party cards on one screen" view (shrinks cards, hides nothing) ----
+    function updateFitAllColumnCount() {
+      const grid = document.getElementById('character-grid');
+      const visibleCount = grid.querySelectorAll('.char-card').length || 5;
+      grid.style.setProperty('--party-count', visibleCount);
+    }
+    function applyCompactView(isCompact) {
+      const grid = document.getElementById('character-grid');
+      const btn = document.getElementById('compact-toggle-btn');
+      if (isCompact) {
+        updateFitAllColumnCount();
+        grid.classList.add('fit-all');
+        btn.classList.add('is-on');
+        btn.innerHTML = '🔳 ดู Party ทั้งหมดในจอเดียว (เปิดอยู่)';
+      } else {
+        grid.classList.remove('fit-all');
+        btn.classList.remove('is-on');
+        btn.innerHTML = '🔳 ดู Party ทั้งหมดในจอเดียว';
+      }
+    }
+    function toggleCompactView() {
+      const grid = document.getElementById('character-grid');
+      const nowCompact = !grid.classList.contains('fit-all');
+      applyCompactView(nowCompact);
+      try { localStorage.setItem('partyCompactView', nowCompact ? '1' : '0'); } catch (e) {}
+    }
+    (function initCompactView() {
+      let saved = '0';
+      try { saved = localStorage.getItem('partyCompactView') || '0'; } catch (e) {}
+      applyCompactView(saved === '1');
+    })();
