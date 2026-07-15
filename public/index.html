@@ -1883,6 +1883,9 @@
       c.hp = isHeal ? Math.min(c.maxHp, c.hp + amount) : Math.max(0, c.hp - amount);
       input.value = '';
 
+      // ฮีลกลับมาเกิน 0 HP แล้ว ต้องล้างสถานะ "ล้ม" (กรอบแดง) ทิ้งด้วย เหมือนฝั่งเพลเยอร์
+      if (isHeal && c.hp > 0) c.isDown = false;
+
       if (wasAlive && c.hp <= 0) triggerDeathEvent(c);
       persistTracker();
       renderInitiative();
@@ -2045,6 +2048,10 @@
       } catch (e) { /* audio not available, ignore silently */ }
     }
 
+    // เก็บ HP ครั้งก่อนหน้าของแต่ละ combatant ใน Initiative Tracker ไว้เทียบ
+    // เพื่อเล่นแอนิเมชันโดนตี/ฮีล เหมือนกับที่การ์ด Party มี (card-hit / card-heal)
+    window.__prevInitHpMap = window.__prevInitHpMap || {};
+
     function renderInitiative() {
       const list = document.getElementById('initiative-list');
 
@@ -2063,6 +2070,14 @@
         const skullBurst = c._justDied ? `<span class="skull-pop text-2xl">💀</span>` : '';
         const flashOverlay = c._justDied ? `<div class="flash-overlay"></div>` : '';
         const downBanner = c._justDied ? `<div class="down-banner absolute top-1 right-4 text-sm" style="color:var(--rose-bright);">⚠ DOWN!</div>` : '';
+
+        // เทียบ HP กับรอบก่อนหน้า เพื่อเล่นเอฟเฟกต์โดนตี/ฮีลบนแถว (ใช้ animation เดียวกับการ์ด Party)
+        const prevInitHp = window.__prevInitHpMap[c.id];
+        let rowFxClass = '';
+        if (prevInitHp !== undefined && prevInitHp !== c.hp) {
+          rowFxClass = c.hp < prevInitHp ? 'card-hit' : 'card-heal';
+        }
+        window.__prevInitHpMap[c.id] = c.hp;
 
         let hpSection = '';
         if (c.type === 'player') {
@@ -2140,7 +2155,7 @@
           : `<div class="w-10 h-10 rounded-full flex items-center justify-center text-lg" style="background:#0c1120; border:1px solid var(--violet);">${c.type === 'player' ? '🧙' : '🐉'}</div>`;
 
         return `
-        <div class="init-row ${isActive ? 'active-turn' : ''} ${rowStateClass} ${justDiedClass} p-4">
+        <div class="init-row ${isActive ? 'active-turn' : ''} ${rowStateClass} ${justDiedClass} ${rowFxClass} p-4">
           ${flashOverlay}
           ${downBanner}
           <div class="flex items-center gap-4 flex-wrap">
@@ -2163,6 +2178,10 @@
           ${deathSaveSection}
         </div>`;
       }).join('');
+
+      setTimeout(() => {
+        list.querySelectorAll('.card-hit, .card-heal').forEach(el => el.classList.remove('card-hit', 'card-heal'));
+      }, 1200);
     }
 
     // Init on load
