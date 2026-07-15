@@ -399,15 +399,106 @@ const socket = io();
     })();
 
     let __audioCtx = null;
+
+    // เสียง "รับพรน้ำมนต์" — ใช้ร่วมกันทั้งการ์ด Party (playCue) และแถว Initiative (playTone)
+    // ประกอบด้วย 3 ชั้น: หยดน้ำกระเซ็น (noise ผ่าน bandpass) + ระฆังศักดิ์สิทธิ์ไล่โน้ตขึ้น + ประกายฟุ้งปิดท้าย
+    function playHolyWaterCue(ctx, now) {
+      // 1) หยดน้ำมนต์กระเซ็น
+      const bufferSize = Math.floor(ctx.sampleRate * 0.18);
+      const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+      const data = buffer.getChannelData(0);
+      for (let i = 0; i < bufferSize; i++) {
+        data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / bufferSize, 2);
+      }
+      const noise = ctx.createBufferSource();
+      noise.buffer = buffer;
+      const bandpass = ctx.createBiquadFilter();
+      bandpass.type = 'bandpass';
+      bandpass.frequency.setValueAtTime(3200, now);
+      bandpass.frequency.exponentialRampToValueAtTime(1100, now + 0.16);
+      bandpass.Q.value = 1.3;
+      const splashGain = ctx.createGain();
+      splashGain.gain.setValueAtTime(0.0001, now);
+      splashGain.gain.exponentialRampToValueAtTime(0.13, now + 0.015);
+      splashGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.18);
+      noise.connect(bandpass).connect(splashGain).connect(ctx.destination);
+      noise.start(now); noise.stop(now + 0.2);
+
+      // 2) ระฆังศักดิ์สิทธิ์ไล่โน้ตขึ้นแบบนุ่มนวล ให้ความรู้สึกเหมือนได้รับพร
+      [523.25, 659.25, 783.99, 1046.5].forEach((freq, i) => {
+        const t = now + 0.06 + i * 0.09;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, t);
+        gain.gain.setValueAtTime(0.0001, t);
+        gain.gain.exponentialRampToValueAtTime(0.13, t + 0.03);
+        gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.7);
+        osc.connect(gain).connect(ctx.destination);
+        osc.start(t); osc.stop(t + 0.75);
+      });
+
+      // 3) ประกาย/ละอองน้ำมนต์ฟุ้งปิดท้าย
+      [1568, 2093].forEach((freq, i) => {
+        const t = now + 0.28 + i * 0.1;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, t);
+        gain.gain.setValueAtTime(0.0001, t);
+        gain.gain.exponentialRampToValueAtTime(0.05, t + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.55);
+        osc.connect(gain).connect(ctx.destination);
+        osc.start(t); osc.stop(t + 0.6);
+      });
+    }
+
+    // เสียง "โดนตี" — ใช้ร่วมกันทั้งการ์ด Party (playCue) และแถว Initiative (playTone)
+    // ประกอบด้วย 2 ชั้น: แรงกระแทกทึบ (thud โน้ตต่ำดิ่งลงเร็วๆ) + เสียงกระแทก/รอยแตกสั้นๆ (noise กรอง lowpass)
+    function playHitCue(ctx, now) {
+      // 1) แรงกระแทกทึบ
+      const thud = ctx.createOscillator();
+      const thudGain = ctx.createGain();
+      thud.type = 'triangle';
+      thud.frequency.setValueAtTime(160, now);
+      thud.frequency.exponentialRampToValueAtTime(55, now + 0.12);
+      thudGain.gain.setValueAtTime(0.0001, now);
+      thudGain.gain.exponentialRampToValueAtTime(0.22, now + 0.012);
+      thudGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.16);
+      thud.connect(thudGain).connect(ctx.destination);
+      thud.start(now); thud.stop(now + 0.18);
+
+      // 2) เสียงกระแทก/รอยแตกสั้นๆ ให้ความรู้สึกหนักแน่นเหมือนโดนตี
+      const bufferSize = Math.floor(ctx.sampleRate * 0.09);
+      const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+      const data = buffer.getChannelData(0);
+      for (let i = 0; i < bufferSize; i++) {
+        data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / bufferSize, 1.5);
+      }
+      const noise = ctx.createBufferSource();
+      noise.buffer = buffer;
+      const lowpass = ctx.createBiquadFilter();
+      lowpass.type = 'lowpass';
+      lowpass.frequency.setValueAtTime(1600, now);
+      lowpass.frequency.exponentialRampToValueAtTime(400, now + 0.08);
+      const noiseGain = ctx.createGain();
+      noiseGain.gain.setValueAtTime(0.0001, now);
+      noiseGain.gain.exponentialRampToValueAtTime(0.2, now + 0.006);
+      noiseGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.09);
+      noise.connect(lowpass).connect(noiseGain).connect(ctx.destination);
+      noise.start(now); noise.stop(now + 0.1);
+    }
+
     function playCue(kind) {
       if (!isSoundEnabled()) return;
       try {
         __audioCtx = __audioCtx || new (window.AudioContext || window.webkitAudioContext)();
         const ctx = __audioCtx;
         const now = ctx.currentTime;
+        if (kind === 'heal') { playHolyWaterCue(ctx, now); return; }
+        if (kind === 'hit') { playHitCue(ctx, now); return; }
         const patterns = {
           dmg: [{ f: 180, t: 0, d: 0.15 }],
-          heal: [{ f: 660, t: 0, d: 0.1 }, { f: 880, t: 0.1, d: 0.15 }],
           condition: [{ f: 440, t: 0, d: 0.08 }, { f: 330, t: 0.08, d: 0.12 }],
           turn: [{ f: 520, t: 0, d: 0.08 }, { f: 780, t: 0.09, d: 0.12 }]
         };
@@ -494,6 +585,12 @@ const socket = io();
           hpDelta = char.hp - prevHp;
           animClass = hpDelta < 0 ? 'card-hit' : 'card-heal';
         }
+        // เล่นเสียง "รับพรน้ำมนต์" ตอนฮีลปกติ (ไม่ใช่ตอนฟื้นจาก 0 HP ซึ่งมีเสียง revive ของตัวเองอยู่แล้ว)
+        const isReviveTransition = prevHp !== undefined && prevHp <= 0 && char.hp > 0;
+        if (animClass === 'card-heal' && !isReviveTransition) playCue('heal');
+        // เล่นเสียง "โดนตี" ตอนโดนดาเมจปกติ (ไม่ใช่ตอนร่วงลง 0 ซึ่งมีเสียง dmg/down ของตัวเองอยู่แล้ว)
+        const isWentDownTransition = prevHp !== undefined && prevHp > 0 && char.hp <= 0;
+        if (animClass === 'card-hit' && !isWentDownTransition) playCue('hit');
 
         // ---- Down / Death save / Revive state (มาจาก HP กับ deathSaves ของ D&D Beyond) ----
         window.__prevFailMap = window.__prevFailMap || {};
@@ -539,6 +636,7 @@ const socket = io();
         const justWentDown = window.__justWentDownIds.has(char.id);
         const cardStateClass = `${isDead ? 'is-dead' : (isDown ? 'is-down' : '')} ${(justDied || justWentDown) ? 'just-fell' : ''} ${justRevived ? 'card-revive' : ''}`;
         const skullBurst = justDied ? `<span class="skull-pop text-2xl absolute top-3 right-12">💀</span>` : '';
+        const reviveSparkle = justRevived ? `<span class="card-revive-sparkle">✨</span>` : '';
         const flashOverlay = (justDied || justWentDown) ? `<div class="flash-overlay"></div>` : '';
         const downOrDeadBanner = justDied
           ? `<div class="down-banner absolute top-1 right-4 text-sm" style="color:var(--rose-bright);">☠ DEAD</div>`
@@ -574,6 +672,7 @@ const socket = io();
             ondragover="handleDragOver(event)" ondragleave="handleDragLeave(event)" ondrop="handleDrop(event, '${char.id}')">
             ${flashOverlay}
             ${skullBurst}
+            ${reviveSparkle}
             ${downOrDeadBanner}
             <button onclick="hideCard('${char.id}')" class="icon-btn absolute top-3 right-3" title="ซ่อนการ์ดนี้">🙈</button>
             <div class="flex items-center gap-4 mb-3 char-avatar-block">
@@ -933,6 +1032,7 @@ const socket = io();
             // (รวมถึงตอนกด Quick adjust หรือค่าจริงจาก D&D Beyond เปลี่ยน)
             if (typeof match.hp === 'number' && (c.hp !== match.hp || c.maxHp !== match.maxHp)) {
               const wasAlive = c.hp > 0;
+              const prevHpVal = c.hp;
               c.hp = match.hp;
               c.maxHp = match.maxHp;
               changed = true;
@@ -948,6 +1048,10 @@ const socket = io();
                 playTone('revive');
               } else {
                 c.isDown = c.hp <= 0;
+                // ฮีลปกติ (ยังไม่ตกลง 0 ทั้งก่อนและหลัง) — เล่นเสียง "รับพรน้ำมนต์"
+                if (c.hp > prevHpVal) playTone('heal');
+                // โดนดาเมจปกติ (ยังไม่ร่วงลง 0) — เล่นเสียงโดนตี
+                else if (c.hp < prevHpVal) playTone('hit');
               }
             }
 
@@ -1094,6 +1198,8 @@ const socket = io();
 
       if (wasAlive && c.hp <= 0) triggerDeathEvent(c);
       else if (!wasAlive && c.hp > 0) playTone('revive');
+      else if (isHeal) playTone('heal');
+      else playTone('hit');
       persistTracker();
       renderInitiative();
     }
@@ -1120,6 +1226,10 @@ const socket = io();
         triggerDeathEvent(c);
       } else if (!wasAlive && c.hp > 0) {
         playTone('revive');
+      } else if (isHeal) {
+        playTone('heal');
+      } else {
+        playTone('hit');
       }
       persistTracker();
       renderInitiative();
@@ -1288,13 +1398,22 @@ const socket = io();
             osc.connect(gain).connect(ctx.destination);
             osc.start(now + i * 0.11); osc.stop(now + i * 0.11 + 0.55);
           });
+        } else if (kind === 'heal') {
+          // เสียงฮีล — เหมือนได้รับพรน้ำมนต์ (ใช้ตัวสังเคราะห์เดียวกับการ์ด Party)
+          playHolyWaterCue(ctx, now);
+        } else if (kind === 'hit') {
+          // เสียงโดนตี — ใช้ตัวสังเคราะห์เดียวกับการ์ด Party
+          playHitCue(ctx, now);
         }
       } catch (e) { /* audio not available, ignore silently */ }
     }
 
     // เก็บ HP ครั้งก่อนหน้าของแต่ละ combatant ใน Initiative Tracker ไว้เทียบ
-    // เพื่อเล่นแอนิเมชันโดนตี/ฮีล เหมือนกับที่การ์ด Party มี (card-hit / card-heal)
+    // เพื่อเล่นแอนิเมชันโดนตี/ฮีล/ชุบชีวิต ที่ทำขึ้นมาโดยเฉพาะสำหรับแถว Initiative
+    // (init-heal-burst / init-revive-burst — ริง, แสงกวาด, สปาร์ค — ไม่ใช่แค่ glow เบาๆ แบบเดิม)
     window.__prevInitHpMap = window.__prevInitHpMap || {};
+    window.__prevInitDownMap = window.__prevInitDownMap || {};
+    window.__justRevivedInitIds = window.__justRevivedInitIds || new Set();
 
     function renderInitiative() {
       const list = document.getElementById('initiative-list');
@@ -1311,17 +1430,40 @@ const socket = io();
         const isActive = idx === currentTurnIndex;
         const rowStateClass = c.isDead ? 'is-dead' : (c.isDown ? 'is-down' : '');
         const justDiedClass = c._justDied ? 'just-fell' : '';
-        const skullBurst = c._justDied ? `<span class="skull-pop text-2xl">💀</span>` : (c.isDead ? `<span class="text-2xl">💀</span>` : '');
-        const flashOverlay = c._justDied ? `<div class="flash-overlay"></div>` : '';
-        const downBanner = c._justDied
-          ? `<div class="down-banner absolute top-1 right-4 text-sm" style="color:var(--rose-bright);">${c.isDead ? '☠ DEAD' : '⚠ DOWN!'}</div>`
-          : '';
 
-        // เทียบ HP กับรอบก่อนหน้า เพื่อเล่นเอฟเฟกต์โดนตี/ฮีลบนแถว (ใช้ animation เดียวกับการ์ด Party)
+        // ---- ตรวจจับ "เพิ่งชุบชีวิต" ของแถว Initiative (จาก down/dead -> ปกติ) ----
+        // ครอบคลุมทั้งกรณี death save success ครบ 3, ปั๊ม HP กลับมาจาก <=0, และ toggleMonsterDead()
+        const wasDownOrDead = window.__prevInitDownMap[c.id];
+        const isDownOrDeadNow = !!(c.isDead || c.isDown);
+        if (wasDownOrDead && !isDownOrDeadNow && !window.__justRevivedInitIds.has(c.id)) {
+          window.__justRevivedInitIds.add(c.id);
+          setTimeout(() => {
+            window.__justRevivedInitIds.delete(c.id);
+            renderInitiative();
+          }, 1900);
+        }
+        window.__prevInitDownMap[c.id] = isDownOrDeadNow;
+        const justRevivedInit = window.__justRevivedInitIds.has(c.id);
+
+        const skullBurst = c._justDied ? `<span class="skull-pop text-2xl">💀</span>` : (c.isDead ? `<span class="text-2xl">💀</span>` : '');
+        const reviveSparkle = justRevivedInit ? `<span class="init-revive-sparkle">✨</span>` : '';
+        const flashOverlay = c._justDied ? `<div class="flash-overlay"></div>` : '';
+        const downBanner = justRevivedInit
+          ? `<div class="init-revive-label absolute top-1 right-4 text-sm" style="color:var(--emerald-bright);">✨ REVIVED!</div>`
+          : (c._justDied
+            ? `<div class="down-banner absolute top-1 right-4 text-sm" style="color:var(--rose-bright);">${c.isDead ? '☠ DEAD' : '⚠ DOWN!'}</div>`
+            : '');
+
+        // เทียบ HP กับรอบก่อนหน้า เพื่อเล่นเอฟเฟกต์โดนตี/ฮีล/ชุบชีวิตบนแถว
+        // (revive ใช้เอฟเฟกต์แรงสุด > heal ใช้ init-heal-burst แบบใหม่ที่มีริง+แสงกวาด > hit ใช้ของเดิม)
         const prevInitHp = window.__prevInitHpMap[c.id];
         let rowFxClass = '';
-        if (prevInitHp !== undefined && prevInitHp !== c.hp) {
-          rowFxClass = c.hp < prevInitHp ? 'card-hit' : 'card-heal';
+        let hpDelta = 0;
+        if (prevInitHp !== undefined && prevInitHp !== c.hp) hpDelta = c.hp - prevInitHp;
+        if (justRevivedInit) {
+          rowFxClass = 'init-revive-burst';
+        } else if (hpDelta !== 0) {
+          rowFxClass = hpDelta < 0 ? 'card-hit' : 'init-heal-burst';
         }
         window.__prevInitHpMap[c.id] = c.hp;
 
@@ -1404,9 +1546,10 @@ const socket = io();
           : `<div class="w-10 h-10 rounded-full flex items-center justify-center text-lg"${monsterDeadToggle}>${c.type === 'player' ? '🧙' : '🐉'}</div>`;
 
         return `
-        <div class="init-row ${isActive ? 'active-turn' : ''} ${rowStateClass} ${justDiedClass} ${rowFxClass} p-4">
+        <div class="init-row ${isActive ? 'active-turn' : ''} ${rowStateClass} ${justDiedClass} ${rowFxClass} p-4" data-combatant-id="${c.id}" data-hp-delta="${hpDelta}">
           ${flashOverlay}
           ${downBanner}
+          ${reviveSparkle}
           <div class="flex items-center gap-4 flex-wrap">
             <div class="init-badge">
               <input type="number" value="${c.initiative}" onchange="updateInitiative('${c.id}', this.value)"
@@ -1428,9 +1571,22 @@ const socket = io();
         </div>`;
       }).join('');
 
+      // เลขดาเมจ/ฮีลลอยขึ้นเหนือแถว Initiative เหมือนที่การ์ด Party มี
+      list.querySelectorAll('.init-row[data-hp-delta]').forEach(rowEl => {
+        const delta = parseInt(rowEl.getAttribute('data-hp-delta'), 10) || 0;
+        if (delta === 0) return;
+        const span = document.createElement('span');
+        span.className = `float-number ${delta < 0 ? 'dmg' : 'heal'}`;
+        span.textContent = delta < 0 ? `${delta}` : `+${delta}`;
+        rowEl.appendChild(span);
+        setTimeout(() => span.remove(), 1200);
+      });
+
       setTimeout(() => {
-        list.querySelectorAll('.card-hit, .card-heal').forEach(el => el.classList.remove('card-hit', 'card-heal'));
-      }, 1200);
+        list.querySelectorAll('.card-hit, .init-heal-burst, .init-revive-burst').forEach(el => {
+          el.classList.remove('card-hit', 'init-heal-burst', 'init-revive-burst');
+        });
+      }, 2000);
     }
 
     // Init on load
