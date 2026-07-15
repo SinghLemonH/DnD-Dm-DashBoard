@@ -15,6 +15,12 @@ const socket = io();
 
     const openInventories = new Set();
 
+    // ---- Professional line-icon set for show/hide toggles (replaces 👁/🙈 emoji) ----
+    const ICON_EYE = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:block"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>';
+    const ICON_EYE_OFF = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:block"><path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-2.16 3.19"/><path d="M6.61 6.61A13.53 13.53 0 0 0 2 12s3 7 10 7a9.75 9.75 0 0 0 4.16-.91"/><line x1="2" y1="2" x2="22" y2="22"/></svg>';
+    const ICON_EDIT = '<svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:block"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg>';
+    const ICON_INVENTORY = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:block"><path d="m7.5 4.27 9 5.15"/><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4a2 2 0 0 0 1-1.73Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg>';
+
     // ---- Condition icon/animation/description metadata — shared between Party cards
     // and the Initiative tracker so both show conditions the exact same way ----
     const CONDITION_META = {
@@ -489,6 +495,66 @@ const socket = io();
       noise.start(now); noise.stop(now + 0.1);
     }
 
+    // เสียง "โดนตีหนัก" (ดาเมจ > 10) — ใช้ร่วมกันทั้งการ์ด Party, แถว Initiative, และมอนสเตอร์
+    // หนักกว่า playHitCue ปกติ: thud ลึก+ดังกว่า, มี sub-bass รัมเบิล, เสียงแตกคมกว่า, และ stinger เสียงแตกไม่ลงรอยกันสั้นๆ
+    function playHeavyHitCue(ctx, now) {
+      // 1) แรงกระแทกทึบ ลึกและดังกว่าเวอร์ชันปกติ
+      const thud = ctx.createOscillator();
+      const thudGain = ctx.createGain();
+      thud.type = 'sawtooth';
+      thud.frequency.setValueAtTime(190, now);
+      thud.frequency.exponentialRampToValueAtTime(35, now + 0.22);
+      thudGain.gain.setValueAtTime(0.0001, now);
+      thudGain.gain.exponentialRampToValueAtTime(0.38, now + 0.015);
+      thudGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.32);
+      thud.connect(thudGain).connect(ctx.destination);
+      thud.start(now); thud.stop(now + 0.34);
+
+      // 2) ซับเบสรัมเบิล ให้ความรู้สึก "หนัก" ของแรงกระแทก
+      const rumble = ctx.createOscillator();
+      const rumbleGain = ctx.createGain();
+      rumble.type = 'sine';
+      rumble.frequency.setValueAtTime(55, now);
+      rumbleGain.gain.setValueAtTime(0.0001, now);
+      rumbleGain.gain.exponentialRampToValueAtTime(0.22, now + 0.02);
+      rumbleGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.4);
+      rumble.connect(rumbleGain).connect(ctx.destination);
+      rumble.start(now); rumble.stop(now + 0.42);
+
+      // 3) เสียงกระแทก/แตกคมและดังกว่าเวอร์ชันปกติ
+      const bufferSize = Math.floor(ctx.sampleRate * 0.14);
+      const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+      const data = buffer.getChannelData(0);
+      for (let i = 0; i < bufferSize; i++) {
+        data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / bufferSize, 1.2);
+      }
+      const noise = ctx.createBufferSource();
+      noise.buffer = buffer;
+      const lowpass = ctx.createBiquadFilter();
+      lowpass.type = 'lowpass';
+      lowpass.frequency.setValueAtTime(2600, now);
+      lowpass.frequency.exponentialRampToValueAtTime(300, now + 0.12);
+      const noiseGain = ctx.createGain();
+      noiseGain.gain.setValueAtTime(0.0001, now);
+      noiseGain.gain.exponentialRampToValueAtTime(0.34, now + 0.006);
+      noiseGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.15);
+      noise.connect(lowpass).connect(noiseGain).connect(ctx.destination);
+      noise.start(now); noise.stop(now + 0.16);
+
+      // 4) Stinger เสียงเสียดสีไม่ลงรอยกันสั้นๆ ปิดท้าย ให้ความรู้สึก "โดนหนักมาก"
+      [95, 101].forEach((freq) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'square';
+        osc.frequency.setValueAtTime(freq, now + 0.02);
+        gain.gain.setValueAtTime(0.0001, now + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.09, now + 0.05);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.28);
+        osc.connect(gain).connect(ctx.destination);
+        osc.start(now + 0.02); osc.stop(now + 0.3);
+      });
+    }
+
     function playCue(kind) {
       if (!isSoundEnabled()) return;
       try {
@@ -497,6 +563,7 @@ const socket = io();
         const now = ctx.currentTime;
         if (kind === 'heal') { playHolyWaterCue(ctx, now); return; }
         if (kind === 'hit') { playHitCue(ctx, now); return; }
+        if (kind === 'heavyhit') { playHeavyHitCue(ctx, now); return; }
         const patterns = {
           dmg: [{ f: 180, t: 0, d: 0.15 }],
           condition: [{ f: 440, t: 0, d: 0.08 }, { f: 330, t: 0.08, d: 0.12 }],
@@ -589,8 +656,11 @@ const socket = io();
         const isReviveTransition = prevHp !== undefined && prevHp <= 0 && char.hp > 0;
         if (animClass === 'card-heal' && !isReviveTransition) playCue('heal');
         // เล่นเสียง "โดนตี" ตอนโดนดาเมจปกติ (ไม่ใช่ตอนร่วงลง 0 ซึ่งมีเสียง dmg/down ของตัวเองอยู่แล้ว)
+        // ถ้าดาเมจมากกว่า 10 ให้เล่นเสียง "โดนตีหนัก" ที่รุนแรงกว่าแทน
         const isWentDownTransition = prevHp !== undefined && prevHp > 0 && char.hp <= 0;
-        if (animClass === 'card-hit' && !isWentDownTransition) playCue('hit');
+        if (animClass === 'card-hit' && !isWentDownTransition) {
+          playCue(Math.abs(hpDelta) > 10 ? 'heavyhit' : 'hit');
+        }
 
         // ---- Down / Death save / Revive state (มาจาก HP กับ deathSaves ของ D&D Beyond) ----
         window.__prevFailMap = window.__prevFailMap || {};
@@ -674,7 +744,7 @@ const socket = io();
             ${skullBurst}
             ${reviveSparkle}
             ${downOrDeadBanner}
-            <button onclick="hideCard('${char.id}')" class="icon-btn absolute top-3 right-3" title="ซ่อนการ์ดนี้">🙈</button>
+            <button onclick="hideCard('${char.id}')" class="icon-btn absolute top-3 right-3" title="ซ่อนการ์ดนี้">${ICON_EYE_OFF}</button>
             <div class="flex items-center gap-4 mb-3 char-avatar-block">
                 <div class="w-12 h-12 rounded-full flex items-center justify-center font-bold text-sm overflow-hidden"
                      style="background:#0c1120; border:1px solid var(--violet); color:var(--violet-bright);">
@@ -709,7 +779,7 @@ const socket = io();
                 <div class="flex flex-col relative">
                     <div class="flex items-center justify-center gap-1">
                         <div class="mono font-bold" style="color:var(--ink);">${displayAc}</div>
-                        <button onclick="editAc('${char.id}', ${char.ac})" class="icon-btn" style="width:16px;height:16px;font-size:10px;" title="แก้ AC เอง">✏️</button>
+                        <button onclick="editAc('${char.id}', ${char.ac})" class="icon-btn" style="width:16px;height:16px;font-size:10px;" title="แก้ AC เอง">${ICON_EDIT}</button>
                     </div>
                     <div class="text-[10px] uppercase" style="color:var(--ink-dim);">AC${acOverride !== null ? ' <span title="ตั้งค่าเอง ไม่ใช้ค่าคำนวณอัตโนมัติ" style=\'color:var(--arcane-bright);\'>✍️</span>' : ''}</div>
                 </div>
@@ -720,7 +790,7 @@ const socket = io();
 
             <div class="flex flex-wrap gap-1 mb-4 min-h-[20px]">${conditionsHtml}</div>
             <button onclick="toggleInventory('${char.id}')" class="btn w-full py-2 flex items-center justify-center gap-2 text-sm">
-                🎒 <span id="btn-text-${char.id}">${btnLabel}</span>
+                ${ICON_INVENTORY} <span id="btn-text-${char.id}">${btnLabel}</span>
             </button>
             <div id="inv-${char.id}" class="${invDisplayClass} mt-4 pt-3 border-t max-h-48 overflow-y-auto" style="border-color:var(--border);">
                 ${inventoryListHtml}
@@ -885,7 +955,7 @@ const socket = io();
       const config = getSpellConfig(char.id);
 
       if (hidden) {
-        return `<div class="mb-5"><button onclick="toggleSpellSectionHidden('${char.id}')" class="btn-ghost text-xs px-2 py-1">👁️ Show spell slots</button></div>`;
+        return `<div class="mb-5"><button onclick="toggleSpellSectionHidden('${char.id}')" class="btn-ghost text-xs px-2 py-1 inline-flex items-center gap-1">${ICON_EYE} Show spell slots</button></div>`;
       }
 
       const levelsHtml = config.map((lvl, idx) => {
@@ -905,7 +975,7 @@ const socket = io();
         <div class="mb-5 p-3 rounded-lg" style="background:rgba(12,17,32,0.5); border:1px solid var(--border);">
           <div class="flex items-center justify-between mb-2">
             <span class="text-xs uppercase" style="color:var(--ink-dim);">🪄 Spell Slots (manual)</span>
-            <button onclick="toggleSpellSectionHidden('${char.id}')" class="text-xs" style="color:var(--ink-dim);" title="ซ่อนส่วนนี้">🙈</button>
+            <button onclick="toggleSpellSectionHidden('${char.id}')" class="text-xs inline-flex items-center" style="color:var(--ink-dim);" title="ซ่อนส่วนนี้">${ICON_EYE_OFF}</button>
           </div>
           ${levelsHtml || `<div class="text-xs mb-2" style="color:var(--ink-dim);">ยังไม่ได้ตั้งค่า — เพิ่มเลเวลด้านล่าง</div>`}
           <div class="flex items-center gap-1 mt-2">
@@ -1050,8 +1120,8 @@ const socket = io();
                 c.isDown = c.hp <= 0;
                 // ฮีลปกติ (ยังไม่ตกลง 0 ทั้งก่อนและหลัง) — เล่นเสียง "รับพรน้ำมนต์"
                 if (c.hp > prevHpVal) playTone('heal');
-                // โดนดาเมจปกติ (ยังไม่ร่วงลง 0) — เล่นเสียงโดนตี
-                else if (c.hp < prevHpVal) playTone('hit');
+                // โดนดาเมจปกติ (ยังไม่ร่วงลง 0) — เล่นเสียงโดนตี (หนักขึ้นถ้าดาเมจ > 10)
+                else if (c.hp < prevHpVal) playTone((prevHpVal - c.hp) > 10 ? 'heavyhit' : 'hit');
               }
             }
 
@@ -1136,7 +1206,7 @@ const socket = io();
       const btn = document.getElementById('monster-hp-eye-btn');
       const hidden = input.type === 'password';
       input.type = hidden ? 'text' : 'password';
-      btn.textContent = hidden ? '🙈' : '👁';
+      btn.innerHTML = hidden ? ICON_EYE_OFF : ICON_EYE;
     }
 
     function addMonsterToTracker() {
@@ -1164,7 +1234,7 @@ const socket = io();
 
       nameInput.value = ''; hpInput.value = ''; initInput.value = '';
       hpInput.type = 'password';
-      document.getElementById('monster-hp-eye-btn').textContent = '👁';
+      document.getElementById('monster-hp-eye-btn').innerHTML = ICON_EYE;
       persistTracker();
       renderInitiative();
     }
@@ -1199,7 +1269,7 @@ const socket = io();
       if (wasAlive && c.hp <= 0) triggerDeathEvent(c);
       else if (!wasAlive && c.hp > 0) playTone('revive');
       else if (isHeal) playTone('heal');
-      else playTone('hit');
+      else playTone(amount > 10 ? 'heavyhit' : 'hit');
       persistTracker();
       renderInitiative();
     }
@@ -1229,7 +1299,7 @@ const socket = io();
       } else if (isHeal) {
         playTone('heal');
       } else {
-        playTone('hit');
+        playTone(amount > 10 ? 'heavyhit' : 'hit');
       }
       persistTracker();
       renderInitiative();
@@ -1404,6 +1474,9 @@ const socket = io();
         } else if (kind === 'hit') {
           // เสียงโดนตี — ใช้ตัวสังเคราะห์เดียวกับการ์ด Party
           playHitCue(ctx, now);
+        } else if (kind === 'heavyhit') {
+          // เสียงโดนตีหนัก (ดาเมจ > 10) — ใช้ตัวสังเคราะห์เดียวกับการ์ด Party
+          playHeavyHitCue(ctx, now);
         }
       } catch (e) { /* audio not available, ignore silently */ }
     }
@@ -1501,7 +1574,7 @@ const socket = io();
             <div class="flex items-center gap-2">
               <div class="flex-1 min-w-[110px]">
                 <div class="flex justify-between text-xs mb-1">
-                  <span style="color:var(--ink-dim);">HP <button onclick="toggleHpReveal('${c.id}')" class="ml-1" title="แสดง/ซ่อน HP (DM เท่านั้น)">${c.hpRevealed ? '🙈' : '👁️'}</button></span>
+                  <span style="color:var(--ink-dim);">HP <button onclick="toggleHpReveal('${c.id}')" class="ml-1 inline-flex items-center" title="แสดง/ซ่อน HP (DM เท่านั้น)">${c.hpRevealed ? ICON_EYE_OFF : ICON_EYE}</button></span>
                   <span class="mono" style="color:var(--ink);">${hpLabel}</span>
                 </div>
                 <div class="hp-track"><div class="hp-fill ${barClass}" style="${barFillStyle}"></div></div>
