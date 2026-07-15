@@ -1750,10 +1750,11 @@
                 // เพิ่งร่วงลง 0 — เล่นอนิเมชัน/เสียง DOWN เหมือนกดปุ่ม damage เอง
                 triggerDeathEvent(c);
               } else if (!wasAlive && c.hp > 0) {
-                // ฟื้นจาก 0 กลับมา — เคลียร์สถานะ down/dead ทิ้ง
+                // ฟื้นจาก 0 กลับมา — เคลียร์สถานะ down/dead ทิ้ง แล้วเล่นเสียงชุบชีวิต
                 c.isDown = false;
                 c.isDead = false;
                 if (c.deathSaveSource !== 'ddb') c.deathSaves = { success: 0, fail: 0 };
+                playTone('revive');
               } else {
                 c.isDown = c.hp <= 0;
               }
@@ -1883,10 +1884,11 @@
       c.hp = isHeal ? Math.min(c.maxHp, c.hp + amount) : Math.max(0, c.hp - amount);
       input.value = '';
 
-      // ฮีลกลับมาเกิน 0 HP แล้ว ต้องล้างสถานะ "ล้ม" (กรอบแดง) ทิ้งด้วย เหมือนฝั่งเพลเยอร์
-      if (isHeal && c.hp > 0) c.isDown = false;
+      // ฮีลกลับมาเกิน 0 HP แล้ว ต้องล้างสถานะ "ล้ม"/"ตาย" (กรอบแดง) ทิ้งด้วย เหมือนฝั่งเพลเยอร์
+      if (isHeal && c.hp > 0) { c.isDown = false; c.isDead = false; }
 
       if (wasAlive && c.hp <= 0) triggerDeathEvent(c);
+      else if (!wasAlive && c.hp > 0) playTone('revive');
       persistTracker();
       renderInitiative();
     }
@@ -1911,6 +1913,8 @@
       if (wasAlive && c.hp <= 0) {
         c.isDown = true;
         triggerDeathEvent(c);
+      } else if (!wasAlive && c.hp > 0) {
+        playTone('revive');
       }
       persistTracker();
       renderInitiative();
@@ -1982,6 +1986,28 @@
       setTimeout(() => { c._justDied = false; renderInitiative(); }, 1700);
     }
 
+    // ให้ DM คลิกไอคอนมอนสเตอร์เพื่อมาร์กว่า "ตาย" เอง — เล่นอนิเมชัน/เสียงเดียวกับตอน
+    // เพลเยอร์ Death save fail ครบ 3 ครั้ง (skull-pop, flash-overlay, ป้าย DEAD, เสียง dead)
+    function toggleMonsterDead(id) {
+      const c = combatants.find(x => x.id === id);
+      if (!c || c.type !== 'monster') return;
+
+      if (c.isDead) {
+        // คลิกซ้ำ = ชุบชีวิตกลับมา
+        c.isDead = false;
+        c.isDown = c.hp <= 0;
+        playTone('revive');
+      } else {
+        c.isDead = true;
+        c.isDown = true;
+        playTone('dead');
+        c._justDied = true;
+        setTimeout(() => { c._justDied = false; renderInitiative(); }, 1700);
+      }
+      persistTracker();
+      renderInitiative();
+    }
+
     function nextTurn() {
       if (combatants.length === 0) return;
       const sorted = [...combatants].sort((a, b) => b.initiative - a.initiative);
@@ -2044,6 +2070,19 @@
             osc.connect(gain).connect(ctx.destination);
             osc.start(now + i * 0.3); osc.stop(now + i * 0.3 + 1);
           });
+        } else if (kind === 'revive') {
+          // เสียงชุบชีวิต — ไล่โน้ตขึ้นแบบสดใส สื่อถึงการฟื้นคืนชีพ
+          [392, 523.25, 659.25, 783.99].forEach((freq, i) => {
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(freq, now + i * 0.11);
+            gain.gain.setValueAtTime(0.001, now + i * 0.11);
+            gain.gain.exponentialRampToValueAtTime(0.18, now + i * 0.11 + 0.03);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.11 + 0.5);
+            osc.connect(gain).connect(ctx.destination);
+            osc.start(now + i * 0.11); osc.stop(now + i * 0.11 + 0.55);
+          });
         }
       } catch (e) { /* audio not available, ignore silently */ }
     }
@@ -2067,9 +2106,11 @@
         const isActive = idx === currentTurnIndex;
         const rowStateClass = c.isDead ? 'is-dead' : (c.isDown ? 'is-down' : '');
         const justDiedClass = c._justDied ? 'just-fell' : '';
-        const skullBurst = c._justDied ? `<span class="skull-pop text-2xl">💀</span>` : '';
+        const skullBurst = c._justDied ? `<span class="skull-pop text-2xl">💀</span>` : (c.isDead ? `<span class="text-2xl">💀</span>` : '');
         const flashOverlay = c._justDied ? `<div class="flash-overlay"></div>` : '';
-        const downBanner = c._justDied ? `<div class="down-banner absolute top-1 right-4 text-sm" style="color:var(--rose-bright);">⚠ DOWN!</div>` : '';
+        const downBanner = c._justDied
+          ? `<div class="down-banner absolute top-1 right-4 text-sm" style="color:var(--rose-bright);">${c.isDead ? '☠ DEAD' : '⚠ DOWN!'}</div>`
+          : '';
 
         // เทียบ HP กับรอบก่อนหน้า เพื่อเล่นเอฟเฟกต์โดนตี/ฮีลบนแถว (ใช้ animation เดียวกับการ์ด Party)
         const prevInitHp = window.__prevInitHpMap[c.id];
@@ -2150,9 +2191,12 @@
 
         const typeTagClass = c.type === 'player' ? 'type-tag-player' : 'type-tag-monster';
         const typeTagLabel = c.type === 'player' ? 'PLAYER' : 'MONSTER';
+        const monsterDeadToggle = c.type === 'monster'
+          ? ` onclick="toggleMonsterDead('${c.id}')" style="background:#0c1120; border:1px solid var(--violet); cursor:pointer;" title="${c.isDead ? 'คลิกเพื่อชุบชีวิต' : 'คลิกเพื่อมาร์กว่าตาย'}"`
+          : ` style="background:#0c1120; border:1px solid var(--violet);"`;
         const avatar = (c.type === 'player' && c.avatarUrl)
           ? `<img src="${c.avatarUrl}" class="w-10 h-10 rounded-full object-cover" style="border:1px solid var(--violet);">`
-          : `<div class="w-10 h-10 rounded-full flex items-center justify-center text-lg" style="background:#0c1120; border:1px solid var(--violet);">${c.type === 'player' ? '🧙' : '🐉'}</div>`;
+          : `<div class="w-10 h-10 rounded-full flex items-center justify-center text-lg"${monsterDeadToggle}>${c.type === 'player' ? '🧙' : '🐉'}</div>`;
 
         return `
         <div class="init-row ${isActive ? 'active-turn' : ''} ${rowStateClass} ${justDiedClass} ${rowFxClass} p-4">
