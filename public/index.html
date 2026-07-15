@@ -849,16 +849,19 @@
       'Stunned': "Incapacitated, can't move, can speak falteringly; auto-fail STR/DEX saves; attacks vs you have advantage.",
       'Unconscious': "Incapacitated, can't move/speak, unaware; drops items, falls prone; attacks vs you have advantage/auto-crit within 5ft."
     };
-    function renderConditionBadges(conditions) {
+    function renderConditionBadges(conditions, removableForId) {
       return conditions && conditions.length > 0
         ? conditions.map(c => {
             const key = c.split(' (')[0]; // "Exhaustion (Level 1)" -> "Exhaustion"
             const icon = CONDITION_META[key] || '⚠️';
             const animClass = CONDITION_META[key] ? `cond-icon-${key.toLowerCase()}` : 'cond-icon-default';
             const desc = CONDITION_DESC[key] || '';
-            return `<span class="badge badge-cond" title="${desc}"><span class="cond-icon ${animClass}">${icon}</span> ${c}</span>`;
+            const removeBtn = removableForId
+              ? `<span onclick="removeMonsterCondition('${removableForId}', '${c.replace(/'/g, "\\'")}')" style="cursor:pointer; margin-left:4px; opacity:0.7;" title="เอาออก">✕</span>`
+              : '';
+            return `<span class="badge badge-cond" title="${desc}"><span class="cond-icon ${animClass}">${icon}</span> ${c}${removeBtn}</span>`;
           }).join('')
-        : `<span class="badge" style="color:var(--ink-dim);">No conditions</span>`;
+        : (removableForId ? '' : `<span class="badge" style="color:var(--ink-dim);">No conditions</span>`);
     }
 
     function formatInitBonus(bonus) {
@@ -1845,7 +1848,8 @@
         hp: maxHp,
         isDead: false,
         isDown: false,
-        hpRevealed: false
+        hpRevealed: false,
+        conditions: []
       });
 
       nameInput.value = ''; hpInput.value = ''; initInput.value = '';
@@ -1932,6 +1936,40 @@
     function toggleHpReveal(id) {
       const c = combatants.find(x => x.id === id);
       if (c) { c.hpRevealed = !c.hpRevealed; renderInitiative(); }
+    }
+
+    // ============================================================
+    // Condition ของมอนสเตอร์ — DM ใส่เองได้ตรงจากรายการ condition ทั้งหมดใน D&D 5e
+    // ============================================================
+    function addMonsterCondition(id, conditionName) {
+      if (!conditionName) return;
+      const c = combatants.find(x => x.id === id);
+      if (!c) return;
+      c.conditions = c.conditions || [];
+
+      let entryText = conditionName;
+      if (conditionName === 'Exhaustion') {
+        const level = prompt('Exhaustion level เท่าไหร่? (1-6)', '1');
+        if (level === null) return;
+        const n = Math.min(Math.max(parseInt(level, 10) || 1, 1), 6);
+        entryText = `Exhaustion (Level ${n})`;
+        // มี Exhaustion อยู่แล้วให้แทนที่ตัวเก่า ไม่ใช่เพิ่มซ้ำ
+        c.conditions = c.conditions.filter(x => !x.startsWith('Exhaustion'));
+      } else if (c.conditions.includes(conditionName)) {
+        return; // มีอยู่แล้ว ไม่เพิ่มซ้ำ
+      }
+
+      c.conditions.push(entryText);
+      persistTracker();
+      renderInitiative();
+    }
+
+    function removeMonsterCondition(id, conditionText) {
+      const c = combatants.find(x => x.id === id);
+      if (!c || !c.conditions) return;
+      c.conditions = c.conditions.filter(x => x !== conditionText);
+      persistTracker();
+      renderInitiative();
     }
 
     function triggerDeathEvent(c) {
@@ -2069,6 +2107,13 @@
                 class="w-14 px-2 py-1 text-sm mono text-center" title="ใส่จำนวน (ซ่อนไว้ขณะพิมพ์)" />
               <button onclick="applyMonsterDamage('${c.id}', false)" class="btn btn-rose px-2 py-1 text-xs">Damage</button>
               <button onclick="applyMonsterDamage('${c.id}', true)" class="btn btn-emerald px-2 py-1 text-xs">Heal</button>
+            </div>
+            <div class="flex flex-wrap items-center gap-1 mt-2">
+              ${renderConditionBadges(c.conditions, c.id)}
+              <select onchange="addMonsterCondition('${c.id}', this.value); this.value='';" class="px-2 py-1 text-xs" style="max-width:140px;" title="ใส่ condition ให้มอนสเตอร์">
+                <option value="">+ Condition</option>
+                ${Object.keys(CONDITION_META).map(name => `<option value="${name}">${CONDITION_META[name]} ${name}</option>`).join('')}
+              </select>
             </div>`;
         }
 
