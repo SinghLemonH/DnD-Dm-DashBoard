@@ -1575,7 +1575,12 @@
       localStorage.setItem(getSpellKey(charId), JSON.stringify(config));
     }
     function getSpellHiddenKey(charId) { return `dm-dashboard-spellslots-hidden-${charId}`; }
-    function isSpellSectionHidden(charId) { return localStorage.getItem(getSpellHiddenKey(charId)) === '1'; }
+    function isSpellSectionHidden(charId) {
+      // ค่าเริ่มต้น (ยังไม่เคยตั้งอะไรเลย) ให้ถือว่า "ซ่อนไว้ก่อน" — ต้องกด Show เองครั้งแรกถึงจะเปิด
+      const stored = localStorage.getItem(getSpellHiddenKey(charId));
+      if (stored === null) return true;
+      return stored === '1';
+    }
     function toggleSpellSectionHidden(charId) {
       const hidden = isSpellSectionHidden(charId);
       localStorage.setItem(getSpellHiddenKey(charId), hidden ? '0' : '1');
