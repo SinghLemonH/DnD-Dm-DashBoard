@@ -34,6 +34,7 @@
       <div class="flex items-center gap-2 px-3 py-2 rounded" style="background:rgba(216,193,122,0.10); border:1px solid #4a4020;">
         <span class="text-xs" style="color:var(--ink-dim);">ห้อง:</span>
         <span id="room-code-display" class="mono text-sm" style="color:var(--gold,#d8c17a);">—</span>
+        <button onclick="toggleRoomCodeVisibility()" id="room-code-eye-btn" class="icon-btn" title="ซ่อน/แสดงรหัสห้อง (กันคนเห็นจอหลุด เช่นตอนแชร์สกรีน)" style="width:auto; padding:0 8px;"></button>
         <button onclick="copyRoomInviteLink()" class="icon-btn" title="คัดลอกลิงก์เชิญเข้าห้องนี้" style="width:auto; padding:0 8px;">🔗</button>
         <button onclick="openRoomModal()" class="icon-btn" title="เปลี่ยน/สร้างห้องใหม่" style="width:auto; padding:0 8px;">✎</button>
       </div>

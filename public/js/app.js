@@ -1,16 +1,39 @@
 const socket = io();
 
+    // ไอคอน eye/eye-off ใช้ร่วมกันหลายจุด (การ์ด, HP monster, รหัสห้อง ฯลฯ) — ย้ายมาไว้บนสุดเพราะโค้ด room-code ต้องใช้ทันทีตอนโหลดหน้า
+    const ICON_EYE = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:block"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>';
+    const ICON_EYE_OFF = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:block"><path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-2.16 3.19"/><path d="M6.61 6.61A13.53 13.53 0 0 0 2 12s3 7 10 7a9.75 9.75 0 0 0 4.16-.91"/><line x1="2" y1="2" x2="22" y2="22"/></svg>';
+
     // ============================================================
     // 🚪 Room code — แยกวงทอยเต๋ากันระหว่างกลุ่มที่เปิดเว็บ deployment เดียวกัน
     // ต้อง join_room ก่อน ถึงจะได้ dice_log_init / campaign_update และทอยเต๋าได้
     // ============================================================
     const ROOM_STORAGE_KEY = 'dm-dashboard-room';
+    const ROOM_HIDDEN_STORAGE_KEY = 'dm-dashboard-room-code-hidden';
     window.__room = null;
+    window.__roomCodeHidden = (function loadRoomHiddenPref() {
+      try { return localStorage.getItem(ROOM_HIDDEN_STORAGE_KEY) === '1'; } catch (e) { return false; }
+    })();
+
+    // แสดงรหัสห้อง หรือซ่อนเป็น ●●● ตามที่ DM เลือกไว้ (กันคนเห็นจอหลุดตอนแชร์สกรีน/ถ่ายทอดสด)
+    function renderRoomCodeDisplay() {
+      const displayEl = document.getElementById('room-code-display');
+      if (displayEl) {
+        displayEl.textContent = !window.__room ? '—' : (window.__roomCodeHidden ? '•'.repeat(Math.min(10, window.__room.length)) : window.__room);
+      }
+      const btn = document.getElementById('room-code-eye-btn');
+      if (btn) btn.innerHTML = window.__roomCodeHidden ? ICON_EYE_OFF : ICON_EYE;
+    }
+
+    function toggleRoomCodeVisibility() {
+      window.__roomCodeHidden = !window.__roomCodeHidden;
+      try { localStorage.setItem(ROOM_HIDDEN_STORAGE_KEY, window.__roomCodeHidden ? '1' : '0'); } catch (e) {}
+      renderRoomCodeDisplay();
+    }
 
     function joinRoom(room) {
       window.__room = room;
-      const displayEl = document.getElementById('room-code-display');
-      if (displayEl) displayEl.textContent = room;
+      renderRoomCodeDisplay();
       try { localStorage.setItem(ROOM_STORAGE_KEY, room); } catch (e) {}
       socket.emit('join_room', { room });
       const backdrop = document.getElementById('room-modal-backdrop');
@@ -64,6 +87,7 @@ const socket = io();
     }
 
     (function initRoom() {
+      renderRoomCodeDisplay(); // เซ็ตไอคอนตา + placeholder ตั้งแต่แรก ก่อนรู้ว่าจะ auto-join ห้องได้ไหม
       // ลำดับความสำคัญ: ?room=... ใน URL (จากลิงก์เชิญ) > รหัสที่จำไว้ในเครื่องนี้ > ต้องใส่เอง
       let room = null;
       try {
@@ -96,8 +120,6 @@ const socket = io();
     const openInventories = new Set();
 
     // ---- Professional line-icon set for show/hide toggles (replaces 👁/🙈 emoji) ----
-    const ICON_EYE = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:block"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>';
-    const ICON_EYE_OFF = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:block"><path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-2.16 3.19"/><path d="M6.61 6.61A13.53 13.53 0 0 0 2 12s3 7 10 7a9.75 9.75 0 0 0 4.16-.91"/><line x1="2" y1="2" x2="22" y2="22"/></svg>';
     const ICON_EDIT = '<svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:block"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg>';
     const ICON_INVENTORY = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:block"><path d="m7.5 4.27 9 5.15"/><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4a2 2 0 0 0 1-1.73Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg>';
 
