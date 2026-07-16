@@ -313,7 +313,7 @@ const socket = io();
     // 🎲 Dice Log — ทอยแล้วบรอดแคสต์ให้ทุกคนที่เปิดหน้านี้อยู่เห็นพร้อมกัน
     // ============================================================
     function formatDiceEntry(entry) {
-      const time = new Date(entry.time).toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+      const time = new Date(entry.time).toLocaleString('th-TH', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', second: '2-digit' });
       const labelTxt = entry.label ? ` — <em>${entry.label}</em>` : '';
       const sourceTag = entry.source === 'ddb'
         ? ' <span class="badge" style="font-size:9px; padding:1px 6px; background:rgba(216,193,122,0.12); color:var(--gold,#d8c17a); border-color:var(--gold,#d8c17a);" title="ทอยจริงจาก D&D Beyond">🔗 D&D Beyond</span>'

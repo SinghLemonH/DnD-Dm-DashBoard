@@ -791,7 +791,7 @@
     border-color: var(--rose);
   }
   .dice-entry-detail{ color: var(--ink-dim); flex: 1; }
-  .dice-entry-time{ color: var(--ink-dim); font-size: 0.7rem; font-family:'JetBrains Mono', monospace; }
+  .dice-entry-time{ color: var(--ink-dim); font-size: 0.7rem; font-family:'JetBrains Mono', monospace; white-space: nowrap; }
 
   /* ---- 3D Dice roll overlay ---- */
   .dice-3d-overlay{
