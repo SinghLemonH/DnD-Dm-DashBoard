@@ -1,6 +1,86 @@
 const socket = io();
 
     // ============================================================
+    // 🚪 Room code — แยกวงทอยเต๋ากันระหว่างกลุ่มที่เปิดเว็บ deployment เดียวกัน
+    // ต้อง join_room ก่อน ถึงจะได้ dice_log_init / campaign_update และทอยเต๋าได้
+    // ============================================================
+    const ROOM_STORAGE_KEY = 'dm-dashboard-room';
+    window.__room = null;
+
+    function joinRoom(room) {
+      window.__room = room;
+      const displayEl = document.getElementById('room-code-display');
+      if (displayEl) displayEl.textContent = room;
+      try { localStorage.setItem(ROOM_STORAGE_KEY, room); } catch (e) {}
+      socket.emit('join_room', { room });
+      const backdrop = document.getElementById('room-modal-backdrop');
+      if (backdrop) backdrop.classList.add('hidden');
+      const closeBtn = document.getElementById('room-modal-close-btn');
+      if (closeBtn) closeBtn.style.display = '';
+    }
+
+    function openRoomModal() {
+      const input = document.getElementById('room-code-input');
+      if (input) input.value = window.__room || '';
+      const errEl = document.getElementById('room-modal-error');
+      if (errEl) errEl.textContent = '';
+      document.getElementById('room-modal-backdrop').classList.remove('hidden');
+      if (input) input.focus();
+    }
+
+    function closeRoomModal() {
+      // ปิดได้เฉพาะตอนที่ join ห้องอยู่แล้วเท่านั้น (ครั้งแรกที่ยังไม่มีห้องต้องบังคับใส่ก่อน)
+      if (!window.__room) return;
+      document.getElementById('room-modal-backdrop').classList.add('hidden');
+    }
+
+    function generateRandomRoomCode() {
+      const words = ['dragon', 'goblin', 'raven', 'ember', 'shadow', 'gale', 'rune', 'thorn', 'wyvern', 'frost'];
+      const w = words[Math.floor(Math.random() * words.length)];
+      const num = Math.floor(1000 + Math.random() * 9000);
+      const code = `${w}-${num}`;
+      const input = document.getElementById('room-code-input');
+      if (input) input.value = code;
+    }
+
+    function submitRoomCode() {
+      const input = document.getElementById('room-code-input');
+      const errEl = document.getElementById('room-modal-error');
+      const raw = (input && input.value || '').trim();
+      if (!raw) {
+        if (errEl) errEl.textContent = 'กรุณาใส่รหัสห้อง หรือกด 🎲 สุ่มให้';
+        return;
+      }
+      joinRoom(raw.slice(0, 40));
+    }
+
+    function copyRoomInviteLink() {
+      if (!window.__room) return;
+      const url = new URL(window.location.href);
+      url.searchParams.set('room', window.__room);
+      navigator.clipboard.writeText(url.toString())
+        .then(() => alert('📋 คัดลอกลิงก์เชิญเข้าห้องแล้ว — ส่งให้เพื่อนที่ต้องการให้เห็นผลทอยห้องนี้ได้เลย'))
+        .catch(() => alert('ลิงก์ห้องนี้คือ: ' + url.toString()));
+    }
+
+    (function initRoom() {
+      // ลำดับความสำคัญ: ?room=... ใน URL (จากลิงก์เชิญ) > รหัสที่จำไว้ในเครื่องนี้ > ต้องใส่เอง
+      let room = null;
+      try {
+        const urlRoom = new URLSearchParams(window.location.search).get('room');
+        if (urlRoom) room = urlRoom.trim().slice(0, 40);
+      } catch (e) {}
+      if (!room) {
+        try { room = localStorage.getItem(ROOM_STORAGE_KEY) || null; } catch (e) {}
+      }
+      if (room) {
+        joinRoom(room);
+      } else {
+        openRoomModal(); // ยังไม่มีห้อง — บังคับให้ใส่ก่อนใช้งาน (ปุ่มปิดจะถูกซ่อนไว้)
+      }
+    })();
+
+    // ============================================================
     // Campaign / party loading
     // ============================================================
     fetch('/api/campaign/current')
@@ -294,6 +374,8 @@ const socket = io();
     })();
 
     function rollDice(sides, evt) {
+      if (!window.__room) { openRoomModal(); return; } // กันเผื่อ: ต้อง join ห้องก่อนถึงจะทอยได้
+
       const nameInput = document.getElementById('dice-roller-name');
       const labelInput = document.getElementById('dice-roll-label');
       const countInput = document.getElementById('dice-count');

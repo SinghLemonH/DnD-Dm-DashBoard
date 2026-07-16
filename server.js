@@ -94,17 +94,41 @@ app.use('/api/character', characterRoutes.router);
 app.use('/api/campaign', campaignRoutes.router);
 
 // ============================================================
-// 🎲 Dice Log — รวม 2 แหล่ง: (1) คนกดทอยเองในแดชบอร์ดนี้ (2) รอยทอยจริงจาก D&D Beyond
-// Game Log ของแคมเปญ (ผ่าน game-log-rest-live.dndbeyond.com ที่ reverse-engineer มา)
-// ทุกคนที่เปิดหน้าอยู่จะเห็นทั้งสองแหล่งรวมกันแบบ real-time
-const diceLog = [];
+// 🎲 Dice Log — รวม 2 แหล่ง:
+//   (1) ddbLog: รอยทอยจริงจาก D&D Beyond (เกม log เดียว ใช้ CAMPAIGN_ID ตัวเดียวทั้ง deployment)
+//       เป็นข้อมูลแคมเปญเดียวกันจริงๆ เลยเห็นเหมือนกันได้ทุกห้อง ไม่ต้องแยก
+//   (2) dashboardLogsByRoom: รอยที่กดทอยเองในแดชบอร์ด — แยกเก็บ "ต่อห้อง" (roomCode)
+//       ห้องไหนไม่รู้รหัส ก็จะไม่เห็นรอยทอยของห้องอื่นเลย (Socket.IO room ทำหน้าที่กันรั่วให้)
+const ddbLog = [];
+const dashboardLogsByRoom = new Map(); // roomCode -> array of entries
 const MAX_DICE_LOG = 50;
 const seenDdbRollIds = new Set();
 let ddbGameLogInitialized = false;
 
-function pushDiceEntry(entry, broadcast = true) {
-  diceLog.push(entry);
-  if (diceLog.length > MAX_DICE_LOG) diceLog.shift();
+function getRoomDashboardLog(room) {
+  if (!dashboardLogsByRoom.has(room)) dashboardLogsByRoom.set(room, []);
+  return dashboardLogsByRoom.get(room);
+}
+
+// รวม log ของห้อง (ที่กดทอยเอง) + log กลางจาก D&D Beyond (แคมเปญเดียวกันทุกห้อง) เรียงตามเวลา
+function combinedLogForRoom(room) {
+  const merged = [...ddbLog, ...getRoomDashboardLog(room)];
+  merged.sort((a, b) => new Date(a.time) - new Date(b.time));
+  return merged.slice(-MAX_DICE_LOG);
+}
+
+// รอยที่กดทอยเองในแดชบอร์ด — broadcast ให้เห็นเฉพาะคนที่อยู่ห้องเดียวกัน (io.to(room))
+function pushDashboardEntry(room, entry) {
+  const log = getRoomDashboardLog(room);
+  log.push(entry);
+  if (log.length > MAX_DICE_LOG) log.shift();
+  io.to(room).emit('dice_rolled', entry);
+}
+
+// รอยที่ sync มาจาก D&D Beyond — เป็นแคมเปญเดียวกันจริงๆ เลย broadcast ให้ทุกห้องเห็นเหมือนกันหมด
+function pushDdbEntry(entry, broadcast = true) {
+  ddbLog.push(entry);
+  if (ddbLog.length > MAX_DICE_LOG) ddbLog.shift();
   if (broadcast) io.emit('dice_rolled', entry);
 }
 
@@ -127,11 +151,17 @@ async function pollDdbGameLog() {
 
     // รอบแรกที่ดึงมา (ตอน server เพิ่งเปิด) แค่เติมประวัติเงียบๆ ไม่ broadcast/เล่นเสียง
     // กันไม่ให้ทุกคนได้ยินเสียงรัวๆ จากรอยทอยเก่าที่เพิ่งเจอครั้งแรก
-    freshEntries.forEach(e => pushDiceEntry(e, ddbGameLogInitialized));
+    freshEntries.forEach(e => pushDdbEntry(e, ddbGameLogInitialized));
     ddbGameLogInitialized = true;
   } catch (e) {
     console.error('Error polling D&D Beyond game log:', e.message);
   }
+}
+
+// ตรวจ/ทำความสะอาดรหัสห้องจากฝั่ง client — จำกัดความยาวและตัดอักขระที่ไม่ควรมีใน Socket.IO room name
+function sanitizeRoomCode(raw) {
+  const s = String(raw || '').trim().slice(0, 40);
+  return s || null;
 }
 
 const server = http.createServer(app);
@@ -142,14 +172,37 @@ global.io = io;
 io.on('connection', (socket) => {
   console.log(`⚡ DM Dashboard Connected: ${socket.id}`);
 
-  const currentData = campaignRoutes.getLatestState();
-  if (currentData) {
-    socket.emit('campaign_update', currentData);
-  }
-  socket.emit('dice_log_init', diceLog);
+  // ยังไม่ join ห้องใดๆ ตอนนี้ — client ต้องส่ง 'join_room' มาก่อน ถึงจะเริ่มเห็น/ทอยลูกเต๋าได้
+  // (กันไม่ให้เห็นรอยทอยของห้องอื่นแม้จะ deploy อยู่ที่เดียวกัน)
+  socket.data.room = null;
+
+  socket.on('join_room', (payload) => {
+    try {
+      const room = sanitizeRoomCode(payload?.room);
+      if (!room) return;
+
+      if (socket.data.room && socket.data.room !== room) {
+        socket.leave(socket.data.room); // สลับห้อง: ออกจากห้องเดิมก่อน
+      }
+      socket.join(room);
+      socket.data.room = room;
+      console.log(`🚪 ${socket.id} joined room: ${room}`);
+
+      const currentData = campaignRoutes.getLatestState();
+      if (currentData) {
+        socket.emit('campaign_update', currentData);
+      }
+      socket.emit('dice_log_init', combinedLogForRoom(room));
+    } catch (e) {
+      console.error('Error handling join_room:', e.message);
+    }
+  });
 
   socket.on('roll_dice', (payload) => {
     try {
+      const room = socket.data.room;
+      if (!room) return; // ยังไม่ join ห้อง ห้ามทอย (กันรั่วไปห้องอื่น/ห้องว่าง)
+
       const roller = String(payload?.roller || 'Unknown').slice(0, 40);
       const sides = parseInt(payload?.sides, 10);
       const count = Math.min(Math.max(parseInt(payload?.count, 10) || 1, 1), 20);
@@ -174,20 +227,20 @@ io.on('connection', (socket) => {
         rolls: [{ expr, total, values: rolls, isCrit, isFumble }]
       };
 
-      pushDiceEntry(entry, true);
+      pushDashboardEntry(room, entry);
     } catch (e) {
       console.error('Error handling roll_dice:', e.message);
     }
   });
 
-  // DM กด "เคลียร์" หน้าประวัติทอยเต๋า — ลบเฉพาะรอยที่ DM กดทอยเองในแดชบอร์ดนี้
-  // (source === 'dashboard') ส่วนรอยที่ sync มาจาก D&D Beyond (source === 'ddb') ต้องอยู่ครบ ห้ามลบ
+  // DM กด "เคลียร์" หน้าประวัติทอยเต๋า — ลบเฉพาะรอยที่ DM กดทอยเองในห้องนี้เท่านั้น
+  // ไม่กระทบห้องอื่น และไม่ลบรอยที่ sync จาก D&D Beyond (ddbLog แยกเก็บต่างหาก ห้ามลบ)
   socket.on('clear_dice_log', () => {
     try {
-      const kept = diceLog.filter(e => e.source === 'ddb');
-      diceLog.length = 0;
-      diceLog.push(...kept);
-      io.emit('dice_log_init', diceLog);
+      const room = socket.data.room;
+      if (!room) return;
+      dashboardLogsByRoom.set(room, []);
+      io.to(room).emit('dice_log_init', combinedLogForRoom(room));
     } catch (e) {
       console.error('Error handling clear_dice_log:', e.message);
     }

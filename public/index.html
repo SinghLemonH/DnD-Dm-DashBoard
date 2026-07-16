@@ -31,6 +31,12 @@
       <p id="sync-indicator" class="sync-indicator mt-1"><span class="sync-dot"></span> waiting for first sync…</p>
     </div>
     <div class="flex flex-wrap items-center gap-2">
+      <div class="flex items-center gap-2 px-3 py-2 rounded" style="background:rgba(216,193,122,0.10); border:1px solid #4a4020;">
+        <span class="text-xs" style="color:var(--ink-dim);">ห้อง:</span>
+        <span id="room-code-display" class="mono text-sm" style="color:var(--gold,#d8c17a);">—</span>
+        <button onclick="copyRoomInviteLink()" class="icon-btn" title="คัดลอกลิงก์เชิญเข้าห้องนี้" style="width:auto; padding:0 8px;">🔗</button>
+        <button onclick="openRoomModal()" class="icon-btn" title="เปลี่ยน/สร้างห้องใหม่" style="width:auto; padding:0 8px;">✎</button>
+      </div>
       <input id="campaign-id-input" type="text" placeholder="Campaign ID e.g. 7211170" class="px-3 py-2 text-sm w-52" />
       <button onclick="loadCampaign()" id="load-campaign-btn" class="btn btn-violet px-4 py-2 text-sm">Load campaign</button>
       <button onclick="syncNow()" id="sync-now-btn" class="btn btn-arcane px-4 py-2 text-sm">🔄 Sync now</button>
@@ -61,7 +67,7 @@
     <div class="panel-header px-5 py-4 flex flex-wrap items-center justify-between gap-3">
       <h2 class="heading text-lg text-[color:var(--arcane-bright)] flex items-center gap-2">🎲 Dice Log</h2>
       <div class="flex items-center gap-3">
-        <span class="text-xs" style="color:var(--ink-dim);">ทุกคนที่เปิดหน้านี้อยู่จะเห็นผลทอยพร้อมกันแบบเรียลไทม์</span>
+        <span class="text-xs" style="color:var(--ink-dim);">เฉพาะคนที่อยู่ห้องเดียวกัน (รหัสห้องตรงกัน) จะเห็นผลทอยพร้อมกันแบบเรียลไทม์</span>
         <button onclick="clearDiceLog()" class="icon-btn" title="เคลียร์เฉพาะรอยที่ DM ทอยเอง (ไม่ลบของที่ sync จาก D&D Beyond)" style="width:auto; padding:0 10px; gap:6px; display:inline-flex;">🧹 <span class="text-xs">เคลียร์</span></button>
       </div>
     </div>
@@ -208,6 +214,26 @@
       <div class="dice-3d-type" id="dice-3d-type">d20</div>
       <div id="dice-3d-canvas-wrap"></div>
       <div class="dice-3d-result" id="dice-3d-result"></div>
+    </div>
+  </div>
+
+  <!-- Room code gate — ต้องใส่รหัสห้องก่อนถึงจะทอยเต๋า/เห็นรอยทอยได้ -->
+  <div id="room-modal-backdrop" class="modal-backdrop hidden" onclick="if(event.target===this && window.__room) closeRoomModal()">
+    <div class="modal-box">
+      <div class="modal-header">
+        <h3 class="heading text-lg" style="color:var(--gold,#d8c17a);">🚪 เข้าห้องทอยเต๋า</h3>
+        <button onclick="closeRoomModal()" id="room-modal-close-btn" class="card-icon-btn" style="display:none;">✕</button>
+      </div>
+      <div class="px-1 py-2">
+        <p class="text-sm mb-3" style="color:var(--ink-dim);">ใส่ "รหัสห้อง" เพื่อแยกวงทอยเต๋าจากคนอื่นที่เปิดเว็บเดียวกัน — เฉพาะคนที่รู้รหัสเดียวกันเท่านั้นที่จะเห็นผลทอยของกันและกัน</p>
+        <label class="block text-xs mb-1" style="color:var(--ink-dim);">รหัสห้อง</label>
+        <input id="room-code-input" type="text" placeholder="เช่น dragon-table หรือกด 🎲 สุ่มให้" class="px-3 py-2 text-sm w-full mono" maxlength="40" onkeydown="if(event.key==='Enter') submitRoomCode()" />
+        <div class="field-error mt-2" id="room-modal-error"></div>
+        <div class="flex flex-wrap gap-2 mt-4">
+          <button onclick="submitRoomCode()" class="btn btn-arcane px-4 py-2 text-sm">เข้าห้อง</button>
+          <button onclick="generateRandomRoomCode()" class="btn btn-ghost px-4 py-2 text-sm">🎲 สุ่มรหัสห้องใหม่</button>
+        </div>
+      </div>
     </div>
   </div>
 
