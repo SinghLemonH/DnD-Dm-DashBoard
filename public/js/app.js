@@ -1695,8 +1695,43 @@ const socket = io();
     })();
 
     function persistTracker() {
-      localStorage.setItem(TRACKER_KEY, JSON.stringify({ combatants, currentTurnIndex, roundNumber }));
+      const state = { combatants, currentTurnIndex, roundNumber };
+      localStorage.setItem(TRACKER_KEY, JSON.stringify(state));
+      // ส่งสถานะขึ้นเซิร์ฟเวอร์ให้ทุกคนที่อยู่ "รหัสห้องเดียวกัน" เห็นการเปลี่ยนแปลงนี้ทันที
+      // (ถ้ายังไม่ได้ join ห้อง จะยังทำงานได้ตามปกติ แค่ไม่ sync ข้ามเครื่อง)
+      if (window.__room) {
+        socket.emit('tracker_update', state);
+      }
     }
+
+    // เอาสถานะที่ได้รับจากเซิร์ฟเวอร์ (จากคนอื่นในห้องเดียวกัน หรือตอนเพิ่ง join ห้อง) มาใช้แทนของเครื่องตัวเอง
+    // ไม่เรียก persistTracker() ต่อ เพราะไม่งั้นจะส่งกลับขึ้นเซิร์ฟเวอร์วนไปเรื่อยๆ โดยไม่จำเป็น
+    function applyRemoteTrackerState(state) {
+      if (!state || !Array.isArray(state.combatants)) return;
+      combatants = state.combatants;
+      currentTurnIndex = state.currentTurnIndex || 0;
+      roundNumber = state.roundNumber || 1;
+      try { localStorage.setItem(TRACKER_KEY, JSON.stringify(state)); } catch (e) {}
+      const roundEl = document.getElementById('round-counter');
+      if (roundEl) roundEl.innerText = roundNumber;
+      renderInitiative();
+      refreshPlayerSelect(window.__lastCharacters || []);
+    }
+
+    // ตอนเพิ่ง join ห้อง: ถ้าห้องนั้นมีสถานะอยู่แล้วในเซิร์ฟเวอร์ (คนอื่นตั้งไว้ก่อน) ให้ใช้อันนั้นแทนของเครื่องเรา
+    // แต่ถ้าห้องยังว่างเปล่า (ไม่มีใครตั้งอะไรมาก่อน) และเรามีข้อมูลอยู่ในเครื่องแล้ว ก็ดันขึ้นไปให้เป็นสถานะกลางของห้อง
+    socket.on('tracker_init', (state) => {
+      if (state && Array.isArray(state.combatants) && state.combatants.length > 0) {
+        applyRemoteTrackerState(state);
+      } else if (combatants.length > 0) {
+        persistTracker();
+      }
+    });
+
+    // คนอื่นในห้องแก้ Tracker (HP, condition, adv/disadv, เทิร์น ฯลฯ) — sync มาให้เห็นแบบ real-time
+    socket.on('tracker_update', (state) => {
+      applyRemoteTrackerState(state);
+    });
 
     function showTrackerError(msg) {
       const el = document.getElementById('tracker-form-error');
@@ -1839,7 +1874,8 @@ const socket = io();
         deathSaves: { success: char.deathSaves?.success || 0, fail: char.deathSaves?.fail || 0 },
         deathSaveSource: char.deathSaves?.source || 'none',
         isDead: false,
-        isDown: char.hp <= 0
+        isDown: char.hp <= 0,
+        advState: null // null | 'adv' | 'disadv'
       });
 
       initInput.value = '';
@@ -1877,7 +1913,8 @@ const socket = io();
         isDead: false,
         isDown: false,
         hpRevealed: false,
-        conditions: []
+        conditions: [],
+        advState: null // null | 'adv' | 'disadv'
       });
 
       nameInput.value = ''; hpInput.value = ''; initInput.value = '';
@@ -1976,6 +2013,23 @@ const socket = io();
     function toggleHpReveal(id) {
       const c = combatants.find(x => x.id === id);
       if (c) { c.hpRevealed = !c.hpRevealed; renderInitiative(); }
+    }
+
+    // ============================================================
+    // Advantage / Disadvantage — ติดที่ตัวใครก็ได้ (player หรือ monster)
+    // กดซ้ำที่ปุ่มเดิม = ปิด, กดปุ่มตรงข้าม = สลับฝั่งทันที (ไม่ใช้พร้อมกัน)
+    // ============================================================
+    function toggleAdvState(id, state) {
+      const c = combatants.find(x => x.id === id);
+      if (!c) return;
+      const turningOn = c.advState !== state;
+      c.advState = turningOn ? state : null;
+
+      if (turningOn) {
+        playTone(state === 'adv' ? 'advantage' : 'disadvantage');
+      }
+      persistTracker();
+      renderInitiative();
     }
 
     // ============================================================
@@ -2125,6 +2179,32 @@ const socket = io();
         } else if (kind === 'heavyhit') {
           // เสียงโดนตีหนัก (ดาเมจ > 10) — ใช้ตัวสังเคราะห์เดียวกับการ์ด Party
           playHeavyHitCue(ctx, now);
+        } else if (kind === 'advantage') {
+          // เสียงติด Advantage — ไล่โน้ตขึ้น 2 โน้ตแบบเบาสดใส (สื่อถึง "ได้เปรียบ")
+          [523.25, 659.25].forEach((freq, i) => {
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(freq, now + i * 0.09);
+            gain.gain.setValueAtTime(0.001, now + i * 0.09);
+            gain.gain.exponentialRampToValueAtTime(0.16, now + i * 0.09 + 0.02);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.09 + 0.3);
+            osc.connect(gain).connect(ctx.destination);
+            osc.start(now + i * 0.09); osc.stop(now + i * 0.09 + 0.32);
+          });
+        } else if (kind === 'disadvantage') {
+          // เสียงติด Disadvantage — โน้ตร่วงลง แบบหน่วงๆ (สื่อถึง "เสียเปรียบ")
+          [440, 349.2].forEach((freq, i) => {
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = 'sawtooth';
+            osc.frequency.setValueAtTime(freq, now + i * 0.12);
+            gain.gain.setValueAtTime(0.001, now + i * 0.12);
+            gain.gain.exponentialRampToValueAtTime(0.12, now + i * 0.12 + 0.02);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.12 + 0.4);
+            osc.connect(gain).connect(ctx.destination);
+            osc.start(now + i * 0.12); osc.stop(now + i * 0.12 + 0.42);
+          });
         }
       } catch (e) { /* audio not available, ignore silently */ }
     }
@@ -2167,6 +2247,15 @@ const socket = io();
         const justRevivedInit = window.__justRevivedInitIds.has(c.id);
 
         const skullBurst = c._justDied ? `<span class="skull-pop text-2xl">💀</span>` : (c.isDead ? `<span class="text-2xl">💀</span>` : '');
+        const advFxClass = c.advState === 'adv' ? 'has-advantage' : (c.advState === 'disadv' ? 'has-disadvantage' : '');
+        const advBadge = c.advState === 'adv'
+          ? `<span class="badge adv-badge-adv" title="Advantage">⬆ ADV</span>`
+          : (c.advState === 'disadv' ? `<span class="badge adv-badge-disadv" title="Disadvantage">⬇ DISADV</span>` : '');
+        const advToggle = `
+          <div class="adv-toggle-group">
+            <button onclick="toggleAdvState('${c.id}','adv')" class="adv-btn adv-btn-up ${c.advState === 'adv' ? 'is-on' : ''}" title="Toggle Advantage">⬆ ADV</button>
+            <button onclick="toggleAdvState('${c.id}','disadv')" class="adv-btn adv-btn-down ${c.advState === 'disadv' ? 'is-on' : ''}" title="Toggle Disadvantage">⬇ DISADV</button>
+          </div>`;
         const reviveSparkle = justRevivedInit ? `<span class="init-revive-sparkle">✨</span>` : '';
         const flashOverlay = c._justDied ? `<div class="flash-overlay"></div>` : '';
         const downBanner = justRevivedInit
@@ -2267,7 +2356,7 @@ const socket = io();
           : `<div class="w-10 h-10 rounded-full flex items-center justify-center text-lg"${monsterDeadToggle}>${c.type === 'player' ? '🧙' : '🐉'}</div>`;
 
         return `
-        <div class="init-row ${isActive ? 'active-turn' : ''} ${rowStateClass} ${justDiedClass} ${rowFxClass} p-4" data-combatant-id="${c.id}" data-hp-delta="${hpDelta}">
+        <div class="init-row ${isActive ? 'active-turn' : ''} ${rowStateClass} ${justDiedClass} ${rowFxClass} ${advFxClass} p-4" data-combatant-id="${c.id}" data-hp-delta="${hpDelta}" data-combatant-type="${c.type}">
           ${flashOverlay}
           ${downBanner}
           ${reviveSparkle}
@@ -2281,9 +2370,11 @@ const socket = io();
               <div class="flex items-center gap-2 flex-wrap">
                 <span class="heading font-bold" style="color:var(--ink);">${c.name}</span>
                 <span class="badge ${typeTagClass}" style="border-color:var(--border);">${typeTagLabel}</span>
+                ${advBadge}
                 ${skullBurst}
                 ${isActive ? '<span class="text-xs" style="color:var(--arcane-bright);">✨ current turn</span>' : ''}
               </div>
+              ${advToggle}
             </div>
             <div class="flex-1 min-w-[260px] max-w-sm">${hpSection}</div>
             <button onclick="removeCombatant('${c.id}')" class="icon-btn" title="Remove">✕</button>
@@ -2293,12 +2384,19 @@ const socket = io();
       }).join('');
 
       // เลขดาเมจ/ฮีลลอยขึ้นเหนือแถว Initiative เหมือนที่การ์ด Party มี
+      // (มอนสเตอร์: ไม่โชว์ตัวเลขจริง เพราะ HP ถูกซ่อนไว้เป็นความลับของ DM — โชว์แค่ "-Damage"/"+Heal" แทน)
       list.querySelectorAll('.init-row[data-hp-delta]').forEach(rowEl => {
         const delta = parseInt(rowEl.getAttribute('data-hp-delta'), 10) || 0;
         if (delta === 0) return;
+        const isMonster = rowEl.getAttribute('data-combatant-type') === 'monster';
         const span = document.createElement('span');
         span.className = `float-number ${delta < 0 ? 'dmg' : 'heal'}`;
-        span.textContent = delta < 0 ? `${delta}` : `+${delta}`;
+        if (isMonster) {
+          span.textContent = delta < 0 ? '-Damage' : '+Heal';
+          span.classList.add('float-number-masked');
+        } else {
+          span.textContent = delta < 0 ? `${delta}` : `+${delta}`;
+        }
         rowEl.appendChild(span);
         setTimeout(() => span.remove(), 1200);
       });

@@ -164,6 +164,27 @@ function sanitizeRoomCode(raw) {
   return s || null;
 }
 
+// ============================================================
+// 🛡️ Initiative Tracker state — sync กันแบบ real-time ระหว่างทุกคนที่รู้รหัสห้องเดียวกัน
+// เซิร์ฟเวอร์เป็นแหล่งความจริงกลาง (source of truth) ต่อห้อง: ใครแก้ HP/condition/adv-disadv/
+// ลำดับเทิร์น ฯลฯ จะถูกเก็บไว้ที่นี่แล้วอัปเดตให้ทุกคนในห้องเห็นเหมือนกันทันที ไม่ใช่แค่ localStorage
+// ของเครื่องตัวเองอีกต่อไป
+const trackerStateByRoom = new Map(); // roomCode -> { combatants, currentTurnIndex, roundNumber }
+const MAX_TRACKER_COMBATANTS = 60;
+
+function getRoomTrackerState(room) {
+  return trackerStateByRoom.get(room) || { combatants: [], currentTurnIndex: 0, roundNumber: 1 };
+}
+
+function sanitizeTrackerState(payload) {
+  if (!payload || !Array.isArray(payload.combatants)) return null;
+  return {
+    combatants: payload.combatants.slice(0, MAX_TRACKER_COMBATANTS),
+    currentTurnIndex: parseInt(payload.currentTurnIndex, 10) || 0,
+    roundNumber: parseInt(payload.roundNumber, 10) || 1
+  };
+}
+
 const server = http.createServer(app);
 const io = new Server(server);
 
@@ -193,6 +214,8 @@ io.on('connection', (socket) => {
         socket.emit('campaign_update', currentData);
       }
       socket.emit('dice_log_init', combinedLogForRoom(room));
+      // ส่งสถานะ Initiative Tracker ล่าสุดของห้องนี้ให้คนที่เพิ่งเข้ามา (หรือ [] ถ้ายังไม่มีใครตั้งอะไรไว้)
+      socket.emit('tracker_init', getRoomTrackerState(room));
     } catch (e) {
       console.error('Error handling join_room:', e.message);
     }
@@ -243,6 +266,22 @@ io.on('connection', (socket) => {
       io.to(room).emit('dice_log_init', combinedLogForRoom(room));
     } catch (e) {
       console.error('Error handling clear_dice_log:', e.message);
+    }
+  });
+
+  // ทุกครั้งที่ DM ในห้องแก้ Initiative Tracker (HP, condition, adv/disadv, ลำดับเทิร์น, เพิ่ม/ลบตัวละคร ฯลฯ)
+  // client จะส่งสถานะทั้งก้อนมาที่นี่ — เก็บเป็นสถานะกลางของห้อง แล้ว broadcast ให้ทุกคนอื่นในห้องเดียวกันเห็นทันที
+  // (ไม่ส่งกลับไปหาคนที่ส่งมาเอง เพราะฝั่งนั้น apply การเปลี่ยนแปลงไปแล้วในเครื่องตัวเอง)
+  socket.on('tracker_update', (payload) => {
+    try {
+      const room = socket.data.room;
+      if (!room) return;
+      const state = sanitizeTrackerState(payload);
+      if (!state) return;
+      trackerStateByRoom.set(room, state);
+      socket.to(room).emit('tracker_update', state);
+    } catch (e) {
+      console.error('Error handling tracker_update:', e.message);
     }
   });
 
