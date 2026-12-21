@@ -8,7 +8,8 @@
 <script src="/socket.io/socket.io.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/css/style.css">
 </head>
 <body class="p-4 md:p-8">
@@ -23,25 +24,26 @@
 
   <header class="mb-8 flex flex-col md:flex-row md:items-center justify-between gap-4">
     <div>
-      <h1 class="display arcane-title text-3xl md:text-4xl text-[color:var(--arcane-bright)] flex items-center gap-3">
-        🔮 DM DnD Dashboard
-        <span class="badge" style="background:rgba(111,214,184,0.12); color:var(--emerald-bright); border-color:#245b4c;">LIVE</span>
+      <h1 class="display arcane-title text-2xl md:text-3xl flex items-center gap-3">
+        ⚔️ DM DnD Dashboard
+        <span class="badge badge-live">LIVE</span>
       </h1>
       <p class="text-sm mt-1" style="color:var(--ink-dim);">Campaign ID: <span id="camp-id" class="mono" style="color:var(--violet-bright);">—</span></p>
       <p id="sync-indicator" class="sync-indicator mt-1"><span class="sync-dot"></span> waiting for first sync…</p>
     </div>
     <div class="flex flex-wrap items-center gap-2">
-      <div class="flex items-center gap-2 px-3 py-2 rounded" style="background:rgba(216,193,122,0.10); border:1px solid #4a4020;">
+      <div class="room-pill flex items-center gap-2 px-3 py-1.5 rounded">
         <span class="text-xs" style="color:var(--ink-dim);">ห้อง:</span>
-        <span id="room-code-display" class="mono text-sm" style="color:var(--gold,#d8c17a);">—</span>
+        <span id="room-code-display" class="mono text-sm font-semibold" style="color:var(--gold);">—</span>
         <button onclick="toggleRoomCodeVisibility()" id="room-code-eye-btn" class="icon-btn" title="ซ่อน/แสดงรหัสห้อง (กันคนเห็นจอหลุด เช่นตอนแชร์สกรีน)" style="width:auto; padding:0 8px;"></button>
         <button onclick="copyRoomInviteLink()" class="icon-btn" title="คัดลอกลิงก์เชิญเข้าห้องนี้" style="width:auto; padding:0 8px;">🔗</button>
         <button onclick="openRoomModal()" class="icon-btn" title="เปลี่ยน/สร้างห้องใหม่" style="width:auto; padding:0 8px;">✎</button>
       </div>
-      <input id="campaign-id-input" type="text" placeholder="Campaign ID e.g. 7211170" class="px-3 py-2 text-sm w-52" />
-      <button onclick="loadCampaign()" id="load-campaign-btn" class="btn btn-violet px-4 py-2 text-sm">Load campaign</button>
-      <button onclick="syncNow()" id="sync-now-btn" class="btn btn-arcane px-4 py-2 text-sm">🔄 Sync now</button>
-      <button onclick="openApiSetup()" class="btn px-4 py-2 text-sm">API setup ⚙️</button>
+      <input id="campaign-id-input" type="text" placeholder="Campaign ID e.g. 7211170" class="px-3 py-2 text-sm w-48" />
+      <button onclick="loadCampaign()" id="load-campaign-btn" class="btn btn-violet px-3.5 py-2 text-sm">Load</button>
+      <button onclick="syncNow()" id="sync-now-btn" class="btn btn-arcane px-3.5 py-2 text-sm">🔄 Sync</button>
+      <button onclick="openApiSetup()" class="btn px-3.5 py-2 text-sm">API ⚙️</button>
+      <button id="theme-toggle-btn" onclick="toggleTheme()" class="btn px-3 py-2 text-sm" title="สลับธีม 2D (Dark Grimoire / Light Parchment)">📜</button>
       <button id="sound-toggle-btn" onclick="toggleSound()" class="btn px-3 py-2 text-sm" title="เปิด/ปิดเสียงแจ้งเตือน">🔊</button>
     </div>
   </header>
@@ -56,7 +58,7 @@
         <button id="compact-toggle-btn" onclick="toggleCompactView()" class="btn btn-ghost px-3 py-1.5 text-xs whitespace-nowrap" title="ย่อการ์ดทั้งหมดให้พอดีจอเดียว โดยไม่ซ่อนข้อมูล">🔳 ดู Party ทั้งหมดในจอเดียว</button>
       </div>
     </div>
-    <div id="character-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6"
+    <div id="character-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
       <div class="text-center py-10 col-span-full" style="color:var(--ink-dim);">Awaiting word from D&D Beyond…</div>
     </div>
   </section>
@@ -163,9 +165,10 @@
 
         <span class="mx-2 hidden md:inline self-center" style="color:var(--border);">|</span>
 
-        <div>
-          <label class="block text-xs mb-1" style="color:var(--ink-dim);">Monster name</label>
-          <input id="add-monster-name" type="text" placeholder="e.g. Goblin Boss" class="px-3 py-2 text-sm w-40" />
+        <div class="relative">
+          <label class="block text-xs mb-1" style="color:var(--ink-dim);">Monster name <span style="opacity:0.7;">(ค้นหา SRD 5e ได้)</span></label>
+          <input id="add-monster-name" type="text" placeholder="e.g. Goblin, Mimic, Dragon" autocomplete="off" oninput="onMonsterSearchInput(this.value)" onfocus="if(this.value.trim().length>=2) onMonsterSearchInput(this.value)" class="px-3 py-2 text-sm w-48" />
+          <div id="monster-search-dropdown" class="monster-dropdown hidden"></div>
         </div>
         <div>
           <label class="block text-xs mb-1" style="color:var(--ink-dim);">Max HP</label>

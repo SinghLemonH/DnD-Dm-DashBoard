@@ -1,5 +1,30 @@
 const socket = io();
 
+    // ============================================================
+    // 🎨 2D Minimal D&D Theme Toggle (Dark Grimoire / Light Parchment)
+    // ============================================================
+    const THEME_STORAGE_KEY = 'dm-dashboard-theme';
+    function applyTheme(theme) {
+      const isLight = theme === 'parchment';
+      document.documentElement.setAttribute('data-theme', isLight ? 'parchment' : 'obsidian');
+      const btn = document.getElementById('theme-toggle-btn');
+      if (btn) {
+        btn.textContent = isLight ? '🌙' : '📜';
+        btn.title = isLight ? 'สลับเป็นธีมมืด (Obsidian Grimoire)' : 'สลับเป็นธีมกระดาษ (Minimal Parchment)';
+      }
+    }
+    function toggleTheme() {
+      const current = document.documentElement.getAttribute('data-theme');
+      const next = current === 'parchment' ? 'obsidian' : 'parchment';
+      try { localStorage.setItem(THEME_STORAGE_KEY, next); } catch (e) {}
+      applyTheme(next);
+    }
+    (function initTheme() {
+      let saved = 'obsidian';
+      try { saved = localStorage.getItem(THEME_STORAGE_KEY) || 'obsidian'; } catch (e) {}
+      applyTheme(saved);
+    })();
+
     // ไอคอน eye/eye-off ใช้ร่วมกันหลายจุด (การ์ด, HP monster, รหัสห้อง ฯลฯ) — ย้ายมาไว้บนสุดเพราะโค้ด room-code ต้องใช้ทันทีตอนโหลดหน้า
     const ICON_EYE = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:block"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>';
     const ICON_EYE_OFF = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:block"><path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-2.16 3.19"/><path d="M6.61 6.61A13.53 13.53 0 0 0 2 12s3 7 10 7a9.75 9.75 0 0 0 4.16-.91"/><line x1="2" y1="2" x2="22" y2="22"/></svg>';
@@ -1423,7 +1448,7 @@ const socket = io();
                 <button onclick="quickHpAdjust('${char.id}', 5)" class="btn btn-emerald px-2 py-0.5 text-xs">+5</button>
             </div>
             ${deathSaveSection}
-            <div class="grid grid-cols-2 gap-2 text-center mb-5">
+            <div class="grid grid-cols-2 gap-2 text-center mb-3 stat-strip">
                 <div class="flex flex-col relative">
                     <div class="flex items-center justify-center gap-1">
                         <div class="mono font-bold" style="color:var(--ink);">${displayAc}</div>
@@ -1433,6 +1458,12 @@ const socket = io();
                 </div>
                 <div class="flex flex-col"><div class="mono font-bold" style="color:var(--ink);">${char.gold}</div><div class="text-[10px] uppercase" style="color:var(--ink-dim);">GOLD</div></div>
             </div>
+            ${char.passives ? `
+            <div class="grid grid-cols-3 gap-1.5 text-center mb-4 passive-strip">
+                <div class="passive-pill" title="Passive Perception"><span class="passive-label">PER</span><span class="mono font-bold">${char.passives.perception}</span></div>
+                <div class="passive-pill" title="Passive Investigation"><span class="passive-label">INV</span><span class="mono font-bold">${char.passives.investigation}</span></div>
+                <div class="passive-pill" title="Passive Insight"><span class="passive-label">INS</span><span class="mono font-bold">${char.passives.insight}</span></div>
+            </div>` : ''}
 
             <div>${spellSectionHtml}</div>
 
@@ -1600,29 +1631,36 @@ const socket = io();
 
     function renderSpellSlotSection(char) {
       const hidden = isSpellSectionHidden(char.id);
-      const config = getSpellConfig(char.id);
+      const manualConfig = getSpellConfig(char.id);
+      const ddbSlots = Array.isArray(char.ddbSpellSlots) ? char.ddbSpellSlots : [];
+      const usingDdb = manualConfig.length === 0 && ddbSlots.length > 0;
+      const config = usingDdb ? ddbSlots : manualConfig;
 
       if (hidden) {
-        return `<div class="mb-5"><button onclick="toggleSpellSectionHidden('${char.id}')" class="btn-ghost text-xs px-2 py-1 inline-flex items-center gap-1">${ICON_EYE} Show spell slots</button></div>`;
+        const badgeHint = ddbSlots.length > 0 ? ` (${ddbSlots.reduce((s, l) => s + Math.max(0, l.max - l.used), 0)} left)` : '';
+        return `<div class="mb-4"><button onclick="toggleSpellSectionHidden('${char.id}')" class="btn-ghost text-xs px-2.5 py-1 inline-flex items-center gap-1.5">${ICON_EYE} Spell slots${badgeHint}</button></div>`;
       }
 
       const levelsHtml = config.map((lvl, idx) => {
         const boxes = Array.from({ length: lvl.max }, (_, i) => {
           const used = i < lvl.used;
-          return `<span class="spell-checkbox ${used ? 'used' : ''}" onclick="toggleSpellBox('${char.id}', ${idx}, ${i})">${used ? '✦' : ''}</span>`;
+          const clickAttr = usingDdb ? '' : `onclick="toggleSpellBox('${char.id}', ${idx}, ${i})"`;
+          return `<span class="spell-checkbox ${used ? 'used' : ''}" ${clickAttr} title="${usingDdb ? 'Synced from D&D Beyond' : 'คลิกเพื่อสลับใช้/คืนสล็อต'}">${used ? '✦' : ''}</span>`;
         }).join('');
+        const tag = lvl.isPact ? `Pact ${lvl.level}` : `Lv ${lvl.level}`;
+        const delBtn = usingDdb ? '' : `<button onclick="removeSpellLevel('${char.id}', ${idx})" class="text-xs ml-1" style="color:var(--rose-bright);" title="ลบเลเวลนี้">✕</button>`;
         return `
           <div class="spell-box-row mb-2">
-            <span class="text-xs mono w-14" style="color:var(--ink-dim);">Lv ${lvl.level}</span>
+            <span class="text-xs mono w-14" style="color:var(--ink-dim);">${tag}</span>
             ${boxes}
-            <button onclick="removeSpellLevel('${char.id}', ${idx})" class="text-xs ml-1" style="color:var(--rose-bright);" title="ลบเลเวลนี้">✕</button>
+            ${delBtn}
           </div>`;
       }).join('');
 
       return `
-        <div class="mb-5 p-3 rounded-lg" style="background:rgba(12,17,32,0.5); border:1px solid var(--border);">
+        <div class="mb-4 p-3 rounded-lg spell-panel">
           <div class="flex items-center justify-between mb-2">
-            <span class="text-xs uppercase" style="color:var(--ink-dim);">🪄 Spell Slots (manual)</span>
+            <span class="text-xs uppercase font-semibold" style="color:var(--ink-dim);">🪄 Spell Slots ${usingDdb ? '<span class="badge" style="font-size:9px;padding:1px 5px;margin-left:4px;">DDB</span>' : '(manual)'}</span>
             <button onclick="toggleSpellSectionHidden('${char.id}')" class="text-xs inline-flex items-center" style="color:var(--ink-dim);" title="ซ่อนส่วนนี้">${ICON_EYE_OFF}</button>
           </div>
           ${levelsHtml || `<div class="text-xs mb-2" style="color:var(--ink-dim);">ยังไม่ได้ตั้งค่า — เพิ่มเลเวลด้านล่าง</div>`}
@@ -1892,6 +1930,68 @@ const socket = io();
       input.type = hidden ? 'text' : 'password';
       btn.innerHTML = hidden ? ICON_EYE_OFF : ICON_EYE;
     }
+
+    // ============================================================
+    // 🐉 Open5e SRD Monster Quick-Search
+    // ============================================================
+    let __monsterSearchTimer = null;
+    let __monsterSearchCache = [];
+
+    function hideMonsterDropdown() {
+      const dd = document.getElementById('monster-search-dropdown');
+      if (dd) dd.classList.add('hidden');
+    }
+
+    function onMonsterSearchInput(query) {
+      const q = String(query || '').trim();
+      const dd = document.getElementById('monster-search-dropdown');
+      if (!dd) return;
+      if (__monsterSearchTimer) clearTimeout(__monsterSearchTimer);
+      if (q.length < 2) {
+        dd.classList.add('hidden');
+        return;
+      }
+      __monsterSearchTimer = setTimeout(async () => {
+        try {
+          dd.innerHTML = `<div class="monster-dd-item" style="color:var(--ink-dim);">กำลังค้นหา "${q}"…</div>`;
+          dd.classList.remove('hidden');
+          const res = await fetch(`/api/monsters?q=${encodeURIComponent(q)}`);
+          const data = await res.json();
+          __monsterSearchCache = data.results || [];
+          if (__monsterSearchCache.length === 0) {
+            dd.innerHTML = `<div class="monster-dd-item" style="color:var(--ink-dim);">ไม่พบใน SRD 5e (พิมพ์ชื่อและ HP เองได้เลย)</div>`;
+            return;
+          }
+          dd.innerHTML = __monsterSearchCache.map((m, idx) => `
+            <button type="button" class="monster-dd-item" onclick="pickOpen5eMonster(${idx})">
+              <span class="font-semibold" style="color:var(--ink);">${m.name}</span>
+              <span class="mono text-[11px]" style="color:var(--ink-dim);">CR ${m.cr} · HP ${m.hp} · AC ${m.ac} · DEX ${m.dexMod >= 0 ? '+' : ''}${m.dexMod}</span>
+            </button>
+          `).join('');
+        } catch (err) {
+          dd.classList.add('hidden');
+        }
+      }, 280);
+    }
+
+    function pickOpen5eMonster(idx) {
+      const m = __monsterSearchCache[idx];
+      if (!m) return;
+      const nameInput = document.getElementById('add-monster-name');
+      const hpInput = document.getElementById('add-monster-hp');
+      const initInput = document.getElementById('add-monster-init');
+      if (nameInput) nameInput.value = m.name;
+      if (hpInput) hpInput.value = m.hp;
+      // สุ่มทอย 1d20 + DEX mod ให้เลยอัตโนมัติ (DM แก้ตัวเลขเองทีหลังได้)
+      if (initInput) initInput.value = (1 + Math.floor(Math.random() * 20)) + m.dexMod;
+      hideMonsterDropdown();
+    }
+
+    document.addEventListener('click', (e) => {
+      if (!e.target.closest('#monster-search-dropdown') && e.target.id !== 'add-monster-name') {
+        hideMonsterDropdown();
+      }
+    });
 
     function addMonsterToTracker() {
       const nameInput = document.getElementById('add-monster-name');

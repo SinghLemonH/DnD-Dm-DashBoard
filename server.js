@@ -8,6 +8,7 @@ const fs = require('fs'); // เพิ่มเพื่อใช้จัดก
 
 const campaignRoutes = require('./routes/campaign');
 const characterRoutes = require('./routes/character');
+const axios = require('axios');
 
 const app = express();
 app.use(cors());
@@ -15,6 +16,79 @@ app.use(express.json());
 
 // Serve static files from public directory
 app.use(express.static(path.join(__dirname, 'public')));
+
+// Helper: อัปเดตไฟล์ .env เฉพาะเมื่อมีไฟล์อยู่จริง (บน Cloud Hosting เช่น Render/HF Spaces จะไม่มีไฟล์ .env บน disk)
+function tryPersistEnv(updates) {
+  const envPath = path.join(__dirname, '.env');
+  try {
+    if (!fs.existsSync(envPath)) {
+      return false;
+    }
+    let envFile = fs.readFileSync(envPath, 'utf8');
+    for (const [key, value] of Object.entries(updates)) {
+      if (value === undefined || value === null) continue;
+      const regex = new RegExp(`^${key}=.*$`, 'm');
+      if (regex.test(envFile)) {
+        envFile = envFile.replace(regex, `${key}=${value}`);
+      } else {
+        envFile += `\n${key}=${value}`;
+      }
+    }
+    fs.writeFileSync(envPath, envFile);
+    return true;
+  } catch (err) {
+    console.warn('⚠️ [System] Could not write to .env (ephemeral/cloud disk):', err.message);
+    return false;
+  }
+}
+
+// Health check endpoint สำหรับ Render / Hugging Face Spaces / Uptime monitor
+app.get('/health', (req, res) => {
+  res.json({
+    status: 'ok',
+    clients: global.io ? global.io.engine.clientsCount : 0,
+    uptime: Math.floor(process.uptime())
+  });
+});
+
+// Open5e Monster Search Proxy (ฟรี ไม่ต้องใช้ API Key) สำหรับค้นหามอนสเตอร์ลง Initiative Tracker
+app.get('/api/monsters', async (req, res) => {
+  const q = String(req.query.q || '').trim();
+  if (q.length < 2) return res.json({ results: [] });
+  try {
+    const response = await axios.get('https://api.open5e.com/v1/monsters/', {
+      params: { name__icontains: q, limit: 15 },
+      timeout: 6000
+    });
+    const list = (response.data && response.data.results) || [];
+    const ql = q.toLowerCase();
+    // เรียงให้ชื่อที่ตรง/ขึ้นต้นด้วยคำค้นอยู่บนสุด
+    list.sort((a, b) => {
+      const an = (a.name || '').toLowerCase();
+      const bn = (b.name || '').toLowerCase();
+      const aScore = an === ql ? 0 : (an.startsWith(ql) ? 1 : 2);
+      const bScore = bn === ql ? 0 : (bn.startsWith(ql) ? 1 : 2);
+      return aScore - bScore || an.localeCompare(bn);
+    });
+    const results = list.slice(0, 8).map(m => {
+      const dex = typeof m.dexterity === 'number' ? m.dexterity : 10;
+      return {
+        slug: m.slug,
+        name: m.name,
+        size: m.size || '',
+        type: m.type || '',
+        cr: m.challenge_rating || '?',
+        ac: m.armor_class || 10,
+        hp: m.hit_points || 10,
+        dexMod: Math.floor((dex - 10) / 2)
+      };
+    });
+    res.json({ results });
+  } catch (err) {
+    console.error('❌ [Open5e] Monster search failed:', err.message);
+    res.status(502).json({ error: 'ค้นหามอนสเตอร์จาก Open5e ไม่สำเร็จ', results: [] });
+  }
+});
 
 // API สำหรับรับค่า Cookie และ Auth ใหม่จากหน้า Dashboard
 app.post('/api/settings', (req, res) => {
@@ -27,28 +101,28 @@ app.post('/api/settings', (req, res) => {
   try {
     // 1. อัปเดตค่าใน Runtime Memory ทันที เพื่อให้ระบบ Polling ดึงข้อมูลต่อได้เลยโดยไม่ต้องรีสตาร์ทเซิร์ฟเวอร์
     process.env.DDB_COOKIE = cookie;
-    process.env.DDB_AUTH = auth || process.env.DDB_AUTH;
+    if (auth) process.env.DDB_AUTH = auth;
 
-    // 2. เขียนทับลงไฟล์ .env เพื่อบันทึกค่าไว้ถาวร (สำหรับตอนปิด-เปิดโปรเจกต์ใหม่ครั้งหน้า)
-    const envPath = path.join(__dirname, '.env');
-    let envFile = fs.readFileSync(envPath, 'utf8');
-    
-    // ใช้ Regular Expression ในการหาบรรทัดของ Cookie และ Auth แล้วเขียนทับ
-    envFile = envFile.replace(/^DDB_COOKIE=.*$/m, `DDB_COOKIE=${cookie}`);
-    if (auth) {
-      envFile = envFile.replace(/^DDB_AUTH=.*$/m, `DDB_AUTH=${auth}`);
-    }
-    
-    fs.writeFileSync(envPath, envFile);
+    // 2. เขียนทับลงไฟล์ .env ถ้ามีไฟล์อยู่ (ถ้ารันบน Cloud จะอัปเดตเฉพาะใน memory ไม่ให้ crash 500)
+    const persisted = tryPersistEnv({
+      DDB_COOKIE: cookie,
+      ...(auth ? { DDB_AUTH: auth } : {})
+    });
 
-    console.log('✅ [System] DDB Cookie & Auth updated successfully via Dashboard!');
-    res.json({ success: true, message: 'Settings updated successfully!' });
+    console.log(`✅ [System] DDB Cookie & Auth updated (persisted to .env: ${persisted})`);
+    res.json({
+      success: true,
+      persisted,
+      message: persisted
+        ? 'Settings updated and saved to .env!'
+        : 'Settings updated in memory (cloud mode — set env vars in hosting dashboard to persist across restarts).'
+    });
 
-    // อัปเดต Cookie ใหม่แล้ว ลอง refresh cobalt-token ทันที (ไม่ต้องรอรอบถัดไป)
+    // อัปเดต Cookie ใหม่แล้ว ลอง refresh cobalt-token ทันที
     characterRoutes.refreshAuthToken();
   } catch (error) {
-    console.error('❌ Error updating .env file:', error.message);
-    res.status(500).json({ error: 'Failed to update settings file' });
+    console.error('❌ Error updating settings:', error.message);
+    res.status(500).json({ error: 'Failed to update settings' });
   }
 });
 
@@ -61,25 +135,25 @@ app.post('/api/campaign/load', async (req, res) => {
   }
 
   try {
-    const ids = await campaignRoutes.fetchCampaignCharacterIds(String(campaignId).trim());
+    const cleanId = String(campaignId).trim();
+    const ids = await campaignRoutes.fetchCampaignCharacterIds(cleanId);
 
     if (!ids || ids.length === 0) {
       return res.status(404).json({ error: 'ไม่พบตัวละครในแคมเปญนี้ กรุณาตรวจสอบ Campaign ID หรืออัปเดต Cookie ก่อน' });
     }
 
     // 1. อัปเดต Runtime Memory ทันที
-    process.env.CAMPAIGN_ID = String(campaignId).trim();
+    process.env.CAMPAIGN_ID = cleanId;
     process.env.CHARACTER_IDS = ids.join(',');
 
-    // 2. เขียนทับลงไฟล์ .env เพื่อบันทึกค่าไว้ถาวร
-    const envPath = path.join(__dirname, '.env');
-    let envFile = fs.readFileSync(envPath, 'utf8');
-    envFile = envFile.replace(/^CAMPAIGN_ID=.*$/m, `CAMPAIGN_ID=${campaignId}`);
-    envFile = envFile.replace(/^CHARACTER_IDS=.*$/m, `CHARACTER_IDS=${ids.join(',')}`);
-    fs.writeFileSync(envPath, envFile);
+    // 2. เขียนทับลงไฟล์ .env ถ้ามีไฟล์อยู่ (ถ้ารันบน Cloud จะอัปเดตเฉพาะใน memory ไม่ให้ crash 500)
+    const persisted = tryPersistEnv({
+      CAMPAIGN_ID: cleanId,
+      CHARACTER_IDS: ids.join(',')
+    });
 
-    console.log(`✅ [System] Loaded campaign ${campaignId} with ${ids.length} characters:`, ids);
-    res.json({ success: true, campaignId, characterIds: ids });
+    console.log(`✅ [System] Loaded campaign ${cleanId} with ${ids.length} characters (persisted: ${persisted}):`, ids);
+    res.json({ success: true, campaignId: cleanId, characterIds: ids, persisted });
   } catch (error) {
     console.error('❌ Error loading campaign:', error.message);
     res.status(500).json({ error: 'ดึงข้อมูลแคมเปญไม่สำเร็จ: ' + error.message });
@@ -141,9 +215,11 @@ function rollExpression(count, sides, modifier) {
   return { rolls, total };
 }
 
-async function pollDdbGameLog() {
+async function pollDdbGameLog(force = false) {
   const gameId = process.env.CAMPAIGN_ID;
   if (!gameId) return;
+  // Smart Polling: ไม่ยิง D&D Beyond ถ้าไม่มีใครเปิดเว็บอยู่
+  if (!force && (!global.io || global.io.engine.clientsCount === 0)) return;
   try {
     const entries = await characterRoutes.fetchGameLog(gameId);
     const freshEntries = entries.filter(e => !seenDdbRollIds.has(e.id));
@@ -210,10 +286,16 @@ io.on('connection', (socket) => {
       console.log(`🚪 ${socket.id} joined room: ${room}`);
 
       const currentData = campaignRoutes.getLatestState();
-      if (currentData) {
+      if (currentData && currentData.characters && currentData.characters.length > 0) {
         socket.emit('campaign_update', currentData);
+      } else if (process.env.CHARACTER_IDS) {
+        // Smart Polling: ถ้ายังไม่มีข้อมูลแคชและเพิ่งมีคนเข้าห้อง ให้ดึงทันทีไม่ต้องรอรอบ
+        campaignRoutes.pollOnce().catch(() => {});
       }
       socket.emit('dice_log_init', combinedLogForRoom(room));
+      if (!ddbGameLogInitialized && process.env.CAMPAIGN_ID) {
+        pollDdbGameLog(true).catch(() => {});
+      }
       // ส่งสถานะ Initiative Tracker ล่าสุดของห้องนี้ให้คนที่เพิ่งเข้ามา (หรือ [] ถ้ายังไม่มีใครตั้งอะไรไว้)
       socket.emit('tracker_init', getRoomTrackerState(room));
     } catch (e) {

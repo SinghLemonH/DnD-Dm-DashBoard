@@ -413,6 +413,42 @@ function extractOrigin(rawData) {
   };
 }
 
+function extractPassives(abilityChecks) {
+  const getSkillMod = (key) => {
+    const found = (abilityChecks || []).find(s => s.key === key);
+    return found ? found.modifier : 0;
+  };
+  return {
+    perception: 10 + getSkillMod('perception'),
+    investigation: 10 + getSkillMod('investigation'),
+    insight: 10 + getSkillMod('insight')
+  };
+}
+
+// ดึง Spell Slots & Pact Magic ที่ D&D Beyond ส่งมา (ถ้ามี)
+function extractSpellSlots(rawData) {
+  const slots = [];
+  if (Array.isArray(rawData.spellSlots)) {
+    rawData.spellSlots.forEach(s => {
+      const max = s.available || 0;
+      const used = s.used || 0;
+      if (max > 0) {
+        slots.push({ level: s.level, max, used, isPact: false });
+      }
+    });
+  }
+  if (Array.isArray(rawData.pactMagic)) {
+    rawData.pactMagic.forEach(p => {
+      const max = p.available || 0;
+      const used = p.used || 0;
+      if (max > 0) {
+        slots.push({ level: p.level, max, used, isPact: true });
+      }
+    });
+  }
+  return slots.sort((a, b) => a.level - b.level);
+}
+
 function transformCharacterData(rawData) {
   if (!rawData) return null;
 
@@ -446,6 +482,8 @@ function transformCharacterData(rawData) {
   const deathSaves = extractDeathSaves(rawData);
   const savingThrows = calculateSavingThrows(abilityMods, modifiers, profBonus);
   const abilityChecks = calculateAbilityChecks(abilityMods, modifiers, profBonus);
+  const passives = extractPassives(abilityChecks);
+  const ddbSpellSlots = extractSpellSlots(rawData);
   const origin = extractOrigin(rawData);
 
   const gold = rawData.currencies && rawData.currencies.gp ? rawData.currencies.gp : 0;
@@ -485,6 +523,8 @@ function transformCharacterData(rawData) {
     abilityModifiers: abilityMods,
     savingThrows: savingThrows,
     abilityChecks: abilityChecks,
+    passives: passives,
+    ddbSpellSlots: ddbSpellSlots,
     deathSaves: deathSaves,
     origin: origin,
     gold: `${gold}g`,

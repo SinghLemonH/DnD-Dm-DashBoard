@@ -96,10 +96,12 @@ async function pollOnce() {
 
 async function startPolling() {
   const interval = parseInt(process.env.POLLING_INTERVAL_MS) || 8000;
-  console.log(`🔄 Polling engine configured to sync every ${interval}ms`);
+  console.log(`🔄 Smart Polling engine configured (every ${interval}ms when clients are connected)`);
 
   setInterval(async () => {
     try {
+      // Smart Polling: ข้ามการยิง D&D Beyond ถ้าไม่มีคนเปิดแดชบอร์ดอยู่
+      if (!global.io || global.io.engine.clientsCount === 0) return;
       await pollOnce();
     } catch (err) {
       console.error('Error occurred during polling loop:', err.message);
