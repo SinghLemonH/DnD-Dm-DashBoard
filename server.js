@@ -288,7 +288,7 @@ io.on('connection', (socket) => {
       const currentData = campaignRoutes.getLatestState();
       if (currentData && currentData.characters && currentData.characters.length > 0) {
         socket.emit('campaign_update', currentData);
-      } else if (process.env.CHARACTER_IDS) {
+      } else if (process.env.CHARACTER_IDS || process.env.CAMPAIGN_ID) {
         // Smart Polling: ถ้ายังไม่มีข้อมูลแคชและเพิ่งมีคนเข้าห้อง ให้ดึงทันทีไม่ต้องรอรอบ
         campaignRoutes.pollOnce().catch(() => {});
       }

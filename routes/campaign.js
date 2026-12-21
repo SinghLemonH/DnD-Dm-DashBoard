@@ -70,8 +70,22 @@ function addCombatLogEntry(text) {
 }
 
 async function pollOnce() {
-  const idsString = process.env.CHARACTER_IDS || '';
-  const characterIds = idsString.split(',').map(id => id.trim()).filter(id => id);
+  let idsString = (process.env.CHARACTER_IDS || '').trim();
+  if ((!idsString || idsString === '-') && /^\d+$/.test((process.env.CAMPAIGN_ID || '').trim()) && process.env.DDB_COOKIE) {
+    try {
+      const campId = process.env.CAMPAIGN_ID.trim();
+      const fetchedIds = await fetchCampaignCharacterIds(campId);
+      if (fetchedIds && fetchedIds.length > 0) {
+        idsString = fetchedIds.join(',');
+        process.env.CHARACTER_IDS = idsString;
+        console.log(`✅ [Auto-Load] Fetched ${fetchedIds.length} characters from campaign ${campId}`);
+      }
+    } catch (err) {
+      console.warn('⚠️ [Auto-Load] Failed to fetch campaign characters:', err.message);
+    }
+  }
+
+  const characterIds = idsString.split(',').map(id => id.trim()).filter(id => id && id !== '-');
 
   if (characterIds.length === 0) {
     console.warn('⚠️ No CHARACTER_IDS configured in .env file!');
