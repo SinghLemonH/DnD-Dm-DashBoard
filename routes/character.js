@@ -506,11 +506,19 @@ function transformCharacterData(rawData) {
   const classesList = Array.isArray(rawData.classes)
     ? rawData.classes
         .filter(c => c && c.definition && c.definition.name)
-        .map(c => ({
-          name: c.definition.name,
-          level: c.level || 1,
-          subclass: c.subclassDefinition?.name || c.subclass?.definition?.name || ''
-        }))
+        .map(c => {
+          const clsName = c.definition.name;
+          let sub = c.subclassDefinition?.name || c.subclass?.definition?.name || '';
+          // ตัดคำซ้ำหน้าชื่อ subclass เช่น "Wizard: School of Divination" -> "School of Divination"
+          if (sub) {
+            sub = sub.replace(new RegExp(`^${clsName}\\s*[:\\-]\\s*`, 'i'), '').trim();
+          }
+          return {
+            name: clsName,
+            level: c.level || 1,
+            subclass: sub
+          };
+        })
         .sort((a, b) => b.level - a.level)
     : [];
   const primaryClass = classesList[0] ? classesList[0].name : 'Unknown';

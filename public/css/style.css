@@ -79,6 +79,17 @@
 
 * { box-sizing: border-box; }
 
+.dnd-ico {
+  display: inline-block;
+  vertical-align: -0.15em;
+  flex-shrink: 0;
+}
+.ico-wrap {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
 body {
   position: relative;
   background-color: var(--desk-bg);

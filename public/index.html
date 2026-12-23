@@ -7,6 +7,7 @@
 <script src="https://cdn.tailwindcss.com"></script>
 <script src="/socket.io/socket.io.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="/js/icons.js"></script>
 <script src="/js/crit3d.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -16,13 +17,13 @@
 <body class="p-4 md:p-8">
 
   <nav id="floating-nav" class="floating-nav">
-    <a href="#party-section" class="floating-nav-link" onclick="return jumpTo(event,'party-section')"><span>🛡️</span> Party</a>
-    <a href="#owlbear-section" class="floating-nav-link" onclick="return jumpTo(event,'owlbear-section')"><span>🦉</span> Owlbear</a>
-    <a href="#treasury-section" class="floating-nav-link" onclick="return jumpTo(event,'treasury-section')"><span>🪙</span> Treasury</a>
-    <a href="#dice-log-section" class="floating-nav-link" onclick="return jumpTo(event,'dice-log-section')"><span>🎲</span> Dice</a>
-    <a href="#combat-log-section" class="floating-nav-link" onclick="return jumpTo(event,'combat-log-section')"><span>📜</span> Log</a>
-    <a href="#initiative-section" class="floating-nav-link" onclick="return jumpTo(event,'initiative-section')"><span>⚔️</span> Initiative</a>
-    <button onclick="jumpToTop()" class="floating-nav-link floating-nav-top" title="กลับขึ้นบนสุด">⬆️</button>
+    <a href="#party-section" class="floating-nav-link" onclick="return jumpTo(event,'party-section')"><span class="ico-wrap" data-ico="shield" data-ico-size="14"></span> Party</a>
+    <a href="#owlbear-section" class="floating-nav-link" onclick="return jumpTo(event,'owlbear-section')"><span class="ico-wrap" data-ico="owl" data-ico-size="14"></span> Owlbear</a>
+    <a href="#treasury-section" class="floating-nav-link" onclick="return jumpTo(event,'treasury-section')"><span class="ico-wrap" data-ico="coins" data-ico-size="14"></span> Treasury</a>
+    <a href="#dice-log-section" class="floating-nav-link" onclick="return jumpTo(event,'dice-log-section')"><span class="ico-wrap" data-ico="d20" data-ico-size="14"></span> Dice</a>
+    <a href="#combat-log-section" class="floating-nav-link" onclick="return jumpTo(event,'combat-log-section')"><span class="ico-wrap" data-ico="scroll" data-ico-size="14"></span> Log</a>
+    <a href="#initiative-section" class="floating-nav-link" onclick="return jumpTo(event,'initiative-section')"><span class="ico-wrap" data-ico="swords" data-ico-size="14"></span> Initiative</a>
+    <button onclick="jumpToTop()" class="floating-nav-link floating-nav-top" title="กลับขึ้นบนสุด"><span class="ico-wrap" data-ico="up" data-ico-size="14"></span></button>
   </nav>
 
   <header class="tiamat-hero mb-8 p-5 md:p-6 flex flex-col gap-4">
@@ -30,7 +31,7 @@
       <div class="min-w-0">
         <div class="text-[11px] uppercase tracking-[0.22em] font-bold mb-1" style="color:#f0b854;">Hoard of the Dragon Queen · The Rise of Tiamat</div>
         <h1 class="display arcane-title text-2xl md:text-3xl flex flex-wrap items-center gap-3 whitespace-nowrap">
-          🐉 Tyranny of Dragons
+          <span class="ico-wrap" data-ico="dragon" data-ico-size="28" style="color:#f0b854;"></span> Tyranny of Dragons
           <span class="badge badge-live">LIVE</span>
         </h1>
         <div class="flex flex-wrap items-center gap-3 mt-1.5 text-xs">
@@ -44,20 +45,20 @@
           <span class="text-xs">ห้อง:</span>
           <span id="room-code-display" class="mono text-sm font-semibold">-</span>
           <button onclick="toggleRoomCodeVisibility()" id="room-code-eye-btn" class="icon-btn" title="ซ่อน/แสดงรหัสห้อง" style="width:auto; padding:0 8px;"></button>
-          <button onclick="copyRoomInviteLink()" class="icon-btn" title="คัดลอกลิงก์เชิญเข้าห้องนี้" style="width:auto; padding:0 8px;">🔗</button>
-          <button onclick="openRoomModal()" class="icon-btn" title="เปลี่ยน/สร้างห้องใหม่" style="width:auto; padding:0 8px;">✎</button>
+          <button onclick="copyRoomInviteLink()" class="icon-btn" title="คัดลอกลิงก์เชิญเข้าห้องนี้" style="width:auto; padding:0 8px;"><span class="ico-wrap" data-ico="link" data-ico-size="14"></span></button>
+          <button onclick="openRoomModal()" class="icon-btn" title="เปลี่ยน/สร้างห้องใหม่" style="width:auto; padding:0 8px;"><span class="ico-wrap" data-ico="edit" data-ico-size="13"></span></button>
         </div>
-        <button onclick="openMapViewer()" class="btn px-3 py-2 text-xs" title="เปิดดูแผนที่แคมเปญแบบชัดเต็มจอ (Neverwinter / Neverwinter Wood / Greenest)">🗺️ Maps</button>
-        <button onclick="copyObsOverlayLink()" class="btn px-3 py-2 text-xs" title="คัดลอกลิงก์ OBS Browser Source">📺 OBS</button>
-        <button id="theme-toggle-btn" onclick="toggleTheme()" class="btn px-2.5 py-2 text-xs" title="สลับธีม (Adventure Parchment / Midnight Tavern)">🌙</button>
-        <button id="sound-toggle-btn" onclick="toggleSound()" class="btn px-2.5 py-2 text-xs" title="เปิด/ปิดเสียงแจ้งเตือน">🔊</button>
+        <button onclick="openMapViewer()" class="btn px-3 py-2 text-xs inline-flex items-center gap-1.5" title="เปิดดูแผนที่แคมเปญแบบชัดเต็มจอ"><span class="ico-wrap" data-ico="map" data-ico-size="14"></span> Maps</button>
+        <button onclick="copyObsOverlayLink()" class="btn px-3 py-2 text-xs inline-flex items-center gap-1.5" title="คัดลอกลิงก์ OBS Browser Source"><span class="ico-wrap" data-ico="broadcast" data-ico-size="14"></span> OBS</button>
+        <button id="theme-toggle-btn" onclick="toggleTheme()" class="btn px-2.5 py-2 text-xs inline-flex items-center" title="สลับธีม (Adventure Parchment / Midnight Tavern)"><span class="ico-wrap" data-ico="moon" data-ico-size="14"></span></button>
+        <button id="sound-toggle-btn" onclick="toggleSound()" class="btn px-2.5 py-2 text-xs inline-flex items-center" title="เปิด/ปิดเสียงแจ้งเตือน"><span class="ico-wrap" data-ico="volume" data-ico-size="14"></span></button>
       </div>
     </div>
     <div class="relative z-10 flex flex-wrap items-center gap-2 pt-3 border-t" style="border-color:rgba(240,184,84,0.22);">
       <input id="campaign-id-input" type="text" placeholder="Campaign ID e.g. 7211170" class="px-3 py-1.5 text-xs w-44" />
       <button onclick="loadCampaign()" id="load-campaign-btn" class="btn btn-violet px-3 py-1.5 text-xs">Load</button>
-      <button onclick="syncNow()" id="sync-now-btn" class="btn btn-arcane px-3 py-1.5 text-xs">🔄 Sync</button>
-      <button onclick="openApiSetup()" class="btn px-3 py-1.5 text-xs">API ⚙️</button>
+      <button onclick="syncNow()" id="sync-now-btn" class="btn btn-arcane px-3 py-1.5 text-xs inline-flex items-center gap-1.5"><span class="ico-wrap" data-ico="sync" data-ico-size="13"></span> Sync</button>
+      <button onclick="openApiSetup()" class="btn px-3 py-1.5 text-xs inline-flex items-center gap-1.5"><span class="ico-wrap" data-ico="gear" data-ico-size="13"></span> API</button>
     </div>
   </header>
 
@@ -65,10 +66,10 @@
 
   <section id="party-section" class="mb-4">
     <div class="flex items-center justify-between mb-3">
-      <h2 class="heading text-lg text-[color:var(--violet-bright)] flex items-center gap-2">🛡️ The Party</h2>
+      <h2 class="heading text-lg flex items-center gap-2"><span class="ico-wrap" data-ico="shield" data-ico-size="18"></span> The Party</h2>
       <div class="flex items-center gap-3 flex-wrap">
         <div id="hidden-players-tray" class="flex flex-wrap gap-2"></div>
-        <button id="compact-toggle-btn" onclick="toggleCompactView()" class="btn btn-ghost px-3 py-1.5 text-xs whitespace-nowrap" title="ย่อการ์ดทั้งหมดให้พอดีจอเดียว โดยไม่ซ่อนข้อมูล">🔳 ดู Party ทั้งหมดในจอเดียว</button>
+        <button id="compact-toggle-btn" onclick="toggleCompactView()" class="btn btn-ghost px-3 py-1.5 text-xs whitespace-nowrap inline-flex items-center gap-1.5" title="ย่อการ์ดทั้งหมดให้พอดีจอเดียว โดยไม่ซ่อนข้อมูล"><span class="ico-wrap" data-ico="grid" data-ico-size="13"></span> ดู Party ทั้งหมดในจอเดียว</button>
       </div>
     </div>
     <div id="character-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
@@ -83,7 +84,7 @@
     <div class="panel-header px-5 py-4 flex flex-wrap items-center justify-between gap-3">
       <div>
         <h2 class="heading text-lg flex items-center gap-2" style="color:var(--arcane);">
-          🦉 น้อง Owlbear ออกศึก
+          <span class="ico-wrap" data-ico="owl" data-ico-size="20"></span> น้อง Owlbear ออกศึก
           <span class="badge" style="background:var(--gold); color:#241508; border-color:var(--border-strong);">SHARED COMMAND</span>
         </h2>
         <p class="text-xs mt-1" style="color:var(--ink-dim);">
@@ -91,8 +92,8 @@
         </p>
       </div>
       <div class="flex items-center gap-2">
-        <button id="owlbear-status-btn" onclick="toggleOwlbearUsed()" class="btn btn-emerald px-3.5 py-2 text-xs whitespace-nowrap" title="คลิกเพื่อสลับสถานะการใช้สิทธิ์รอบนี้ (รีเซ็ตอัตโนมัติเมื่อขึ้น Round ใหม่)">
-          ✅ พร้อมออกศึก (รอบนี้)
+        <button id="owlbear-status-btn" onclick="toggleOwlbearUsed()" class="btn btn-emerald px-3.5 py-2 text-xs whitespace-nowrap inline-flex items-center gap-1.5" title="คลิกเพื่อสลับสถานะการใช้สิทธิ์รอบนี้ (รีเซ็ตอัตโนมัติเมื่อขึ้น Round ใหม่)">
+          <span class="ico-wrap" data-ico="check" data-ico-size="13"></span> พร้อมออกศึก (รอบนี้)
         </button>
       </div>
     </div>
@@ -109,8 +110,8 @@
           </p>
         </div>
         <div class="flex flex-wrap gap-1.5 pt-2 border-t" style="border-color:var(--border);">
-          <button onclick="rollOwlbear(20, 1, 6, 'Cub Charge (Attack)')" class="btn btn-arcane px-2.5 py-1 text-xs">🎲 Hit +6</button>
-          <button onclick="rollOwlbear(8, 2, 3, 'Cub Charge (Dmg)')" class="btn btn-rose px-2.5 py-1 text-xs">💥 2d8+3</button>
+          <button onclick="rollOwlbear(20, 1, 6, 'Cub Charge (Attack)')" class="btn btn-arcane px-2.5 py-1 text-xs inline-flex items-center gap-1"><span class="ico-wrap" data-ico="d20" data-ico-size="13"></span> Hit +6</button>
+          <button onclick="rollOwlbear(8, 2, 3, 'Cub Charge (Dmg)')" class="btn btn-rose px-2.5 py-1 text-xs inline-flex items-center gap-1"><span class="ico-wrap" data-ico="swords" data-ico-size="13"></span> 2d8+3</button>
         </div>
       </div>
 
@@ -165,16 +166,16 @@
     <div class="panel-header px-5 py-4 flex flex-wrap items-center justify-between gap-3">
       <div>
         <h2 class="heading text-lg flex items-center gap-2" style="color:var(--arcane);">
-          🪙 คลังปาร์ตี้ &amp; กองกลาง
+          <span class="ico-wrap" data-ico="coins" data-ico-size="19"></span> คลังปาร์ตี้ &amp; กองกลาง
           <span class="badge" style="background:var(--gold); color:#241508; border-color:var(--border-strong);">LIVE D&amp;D BEYOND</span>
         </h2>
         <p class="text-xs mt-1" style="color:var(--ink-dim);">รวมเงินและไอเท็มจริงทั้งหมดของปาร์ตี้จาก D&amp;D Beyond อัตโนมัติ พร้อมช่องกองกลางเสริม</p>
       </div>
       <div class="flex flex-wrap items-center gap-2">
-        <button id="treasury-tab-ddb" onclick="switchTreasuryTab('ddb')" class="btn btn-arcane px-3 py-1.5 text-xs">🔗 คลังจริง D&amp;D Beyond</button>
-        <button id="treasury-tab-manual" onclick="switchTreasuryTab('manual')" class="btn px-3 py-1.5 text-xs">📦 กองกลางเสริม</button>
-        <div id="treasury-grand-total" class="badge mono text-xs" style="background:var(--surface-inset); color:var(--arcane); border-color:var(--gold); padding:5px 10px;">
-          💰 รวมทั้งตี้: 0 gp
+        <button id="treasury-tab-ddb" onclick="switchTreasuryTab('ddb')" class="btn btn-arcane px-3 py-1.5 text-xs inline-flex items-center gap-1.5"><span class="ico-wrap" data-ico="link" data-ico-size="13"></span> คลังจริง D&amp;D Beyond</button>
+        <button id="treasury-tab-manual" onclick="switchTreasuryTab('manual')" class="btn px-3 py-1.5 text-xs inline-flex items-center gap-1.5"><span class="ico-wrap" data-ico="bag" data-ico-size="13"></span> กองกลางเสริม</button>
+        <div id="treasury-grand-total" class="badge mono text-xs inline-flex items-center gap-1.5" style="background:var(--surface-inset); color:var(--arcane); border-color:var(--gold); padding:5px 10px;">
+          รวมทั้งตี้: 0 gp
         </div>
       </div>
     </div>
@@ -182,7 +183,7 @@
     <!-- TAB 1: LIVE D&D BEYOND AGGREGATED PARTY TREASURY -->
     <div id="treasury-pane-ddb" class="p-5 grid grid-cols-1 lg:grid-cols-12 gap-5">
       <div class="lg:col-span-5 space-y-3">
-        <div class="text-xs uppercase font-bold tracking-wider" style="color:var(--ink-dim);">💰 เงินรวมจริงของปาร์ตี้ (Synced from D&amp;D Beyond)</div>
+        <div class="text-xs uppercase font-bold tracking-wider flex items-center gap-1.5" style="color:var(--ink-dim);"><span class="ico-wrap" data-ico="coins" data-ico-size="13"></span> เงินรวมจริงของปาร์ตี้ (D&amp;D Beyond)</div>
         <div id="ddb-party-coins-grid" class="grid grid-cols-5 gap-2 text-center">
           <div class="coin-box"><span class="coin-tag coin-pp">PP</span><div id="ddb-sum-pp" class="mono font-bold text-base mt-1">0</div></div>
           <div class="coin-box"><span class="coin-tag coin-gp">GP</span><div id="ddb-sum-gp" class="mono font-bold text-base mt-1">0</div></div>
@@ -190,7 +191,7 @@
           <div class="coin-box"><span class="coin-tag coin-sp">SP</span><div id="ddb-sum-sp" class="mono font-bold text-base mt-1">0</div></div>
           <div class="coin-box"><span class="coin-tag coin-cp">CP</span><div id="ddb-sum-cp" class="mono font-bold text-base mt-1">0</div></div>
         </div>
-        <div class="text-xs uppercase font-bold tracking-wider pt-2" style="color:var(--ink-dim);">👤 เงินแยกตามสมาชิก</div>
+        <div class="text-xs uppercase font-bold tracking-wider pt-2 flex items-center gap-1.5" style="color:var(--ink-dim);"><span class="ico-wrap" data-ico="users" data-ico-size="13"></span> เงินแยกตามสมาชิก</div>
         <div id="ddb-member-coins-list" class="space-y-1.5 max-h-52 overflow-y-auto scrollbar-fantasy pr-1">
           <div class="text-xs py-4 text-center" style="color:var(--ink-dim);">รอ sync ข้อมูลจาก D&amp;D Beyond…</div>
         </div>
@@ -198,15 +199,15 @@
 
       <div class="lg:col-span-7 flex flex-col">
         <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
-          <div class="text-xs uppercase font-bold tracking-wider" style="color:var(--ink-dim);">🎒 ไอเท็มรวมของทั้งปาร์ตี้ (Live D&amp;D Beyond)</div>
+          <div class="text-xs uppercase font-bold tracking-wider flex items-center gap-1.5" style="color:var(--ink-dim);"><span class="ico-wrap" data-ico="bag" data-ico-size="13"></span> ไอเท็มรวมของทั้งปาร์ตี้ (Live D&amp;D Beyond)</div>
           <div class="flex flex-wrap items-center gap-1">
             <button onclick="setDdbInvFilter('all')" data-inv-filter="all" class="btn btn-arcane px-2 py-0.5 text-[11px]">ทั้งหมด</button>
-            <button onclick="setDdbInvFilter('consumable')" data-inv-filter="consumable" class="btn px-2 py-0.5 text-[11px]">🧪 Potion/Scroll</button>
-            <button onclick="setDdbInvFilter('magic')" data-inv-filter="magic" class="btn px-2 py-0.5 text-[11px]">✨ Magic</button>
-            <button onclick="setDdbInvFilter('gear')" data-inv-filter="gear" class="btn px-2 py-0.5 text-[11px]">⚔️ อาวุธ/เกราะ</button>
+            <button onclick="setDdbInvFilter('consumable')" data-inv-filter="consumable" class="btn px-2 py-0.5 text-[11px] inline-flex items-center gap-1"><span class="ico-wrap" data-ico="potion" data-ico-size="12"></span> Potion/Scroll</button>
+            <button onclick="setDdbInvFilter('magic')" data-inv-filter="magic" class="btn px-2 py-0.5 text-[11px] inline-flex items-center gap-1"><span class="ico-wrap" data-ico="sparkle" data-ico-size="12"></span> Magic</button>
+            <button onclick="setDdbInvFilter('gear')" data-inv-filter="gear" class="btn px-2 py-0.5 text-[11px] inline-flex items-center gap-1"><span class="ico-wrap" data-ico="swords" data-ico-size="12"></span> อาวุธ/เกราะ</button>
           </div>
         </div>
-        <input id="ddb-inv-search" type="text" placeholder="🔍 ค้นหาไอเท็มหรือชื่อเจ้าของ เช่น Potion, Holy Water, Calder…" oninput="renderDdbPartyInventory()" class="px-3 py-1.5 text-xs w-full mb-3" />
+        <input id="ddb-inv-search" type="text" placeholder="ค้นหาไอเท็มหรือชื่อเจ้าของ เช่น Potion, Holy Water, Calder…" oninput="renderDdbPartyInventory()" class="px-3 py-1.5 text-xs w-full mb-3" />
         <div id="ddb-party-items-list" class="space-y-1.5 max-h-64 overflow-y-auto scrollbar-fantasy pr-1">
           <div class="text-xs py-6 text-center" style="color:var(--ink-dim);">รอ sync ข้อมูลไอเท็มจาก D&amp;D Beyond…</div>
         </div>
@@ -304,10 +305,10 @@
   <!-- ============ DICE LOG ============ -->
   <section id="dice-log-section" class="panel overflow-hidden mb-8">
     <div class="panel-header px-5 py-4 flex flex-wrap items-center justify-between gap-3">
-      <h2 class="heading text-lg text-[color:var(--arcane-bright)] flex items-center gap-2">🎲 Dice Log</h2>
+      <h2 class="heading text-lg flex items-center gap-2" style="color:var(--arcane);"><span class="ico-wrap" data-ico="d20" data-ico-size="19"></span> Dice Log</h2>
       <div class="flex flex-wrap items-center gap-2">
         <span class="text-xs" style="color:var(--ink-dim);">เฉพาะคนที่อยู่ห้องเดียวกันจะเห็นพร้อมกัน</span>
-        <button onclick="clearDiceLog()" class="icon-btn" title="เคลียร์เฉพาะรอยที่ DM ทอยเอง (ไม่ลบของที่ sync จาก D&D Beyond)" style="width:auto; padding:0 10px; gap:6px; display:inline-flex;">🧹 <span class="text-xs">เคลียร์</span></button>
+        <button onclick="clearDiceLog()" class="icon-btn" title="เคลียร์เฉพาะรอยที่ DM ทอยเอง (ไม่ลบของที่ sync จาก D&D Beyond)" style="width:auto; padding:0 10px; gap:6px; display:inline-flex;"><span class="ico-wrap" data-ico="broom" data-ico-size="13"></span> <span class="text-xs">เคลียร์</span></button>
       </div>
     </div>
 
@@ -361,7 +362,7 @@
   <!-- ============ COMBAT LOG ============ -->
   <section id="combat-log-section" class="panel overflow-hidden mb-8">
     <div class="panel-header px-5 py-4 flex items-center justify-between">
-      <h2 class="heading text-lg text-[color:var(--gold,#d8c17a)] flex items-center gap-2">📜 Combat Log</h2>
+      <h2 class="heading text-lg flex items-center gap-2" style="color:var(--arcane);"><span class="ico-wrap" data-ico="scroll" data-ico-size="18"></span> Combat Log</h2>
       <span class="text-xs" style="color:var(--ink-dim);">อัปเดตอัตโนมัติทุกครั้งที่ sync</span>
     </div>
     <div id="combat-log-list" class="px-5 py-3">
@@ -374,8 +375,8 @@
   <!-- ============ INITIATIVE TRACKER ============ -->
   <section id="initiative-section" class="panel overflow-hidden">
     <div class="panel-header px-5 py-4 flex flex-wrap items-center justify-between gap-3">
-      <h2 class="heading text-lg text-[color:var(--arcane-bright)] flex items-center gap-2">
-        ⚔️ Initiative Order
+      <h2 class="heading text-lg flex items-center gap-2" style="color:var(--arcane);">
+        <span class="ico-wrap" data-ico="swords" data-ico-size="19"></span> Initiative Order
         <span class="mono text-sm" style="color:var(--ink-dim);">· Round <span id="round-counter">1</span></span>
       </h2>
       <div class="flex flex-wrap items-center gap-2">
@@ -417,7 +418,7 @@
           <label class="block text-xs mb-1" style="color:var(--ink-dim);">Initiative</label>
           <input id="add-monster-init" type="number" placeholder="0" class="px-3 py-2 text-sm w-20 mono" />
         </div>
-        <button onclick="addMonsterToTracker()" class="btn btn-ghost px-4 py-2 text-sm whitespace-nowrap">+ Add monster 🐉</button>
+        <button onclick="addMonsterToTracker()" class="btn btn-ghost px-4 py-2 text-sm whitespace-nowrap inline-flex items-center gap-1.5">+ Add monster <span class="ico-wrap" data-ico="dragon" data-ico-size="14"></span></button>
       </div>
       <div id="tracker-form-error" class="field-error mt-2"></div>
     </div>
@@ -441,7 +442,7 @@
   <div id="origin-backdrop" class="origin-sidebar-backdrop" onclick="closeOriginSidebar()"></div>
   <div id="origin-sidebar" class="origin-sidebar p-6">
     <div class="flex items-center justify-between mb-6">
-      <h3 class="heading text-lg" style="color:var(--violet-bright);">📜 Where Are You From</h3>
+      <h3 class="heading text-lg flex items-center gap-2" style="color:var(--arcane);"><span class="ico-wrap" data-ico="scroll" data-ico-size="18"></span> Where Are You From</h3>
       <button onclick="closeOriginSidebar()" class="card-icon-btn">✕</button>
     </div>
     <div id="origin-sidebar-body"></div>
@@ -462,7 +463,7 @@
     <div class="modal-box" style="max-width: 960px; max-height: 90vh;">
       <div class="modal-header flex-wrap gap-2">
         <div class="flex flex-wrap items-center gap-2">
-          <h3 class="heading text-base" style="color:var(--arcane);">🗺️ Campaign Atlas</h3>
+          <h3 class="heading text-base flex items-center gap-1.5" style="color:var(--arcane);"><span class="ico-wrap" data-ico="map" data-ico-size="16"></span> Campaign Atlas</h3>
           <button onclick="selectAtlasMap('neverwinter')" data-map-tab="neverwinter" class="btn px-2.5 py-1 text-xs">Neverwinter</button>
           <button onclick="selectAtlasMap('swordcoast')" data-map-tab="swordcoast" class="btn px-2.5 py-1 text-xs">Neverwinter Wood</button>
           <button onclick="selectAtlasMap('greenest')" data-map-tab="greenest" class="btn px-2.5 py-1 text-xs">Greenest</button>
@@ -479,7 +480,7 @@
   <div id="room-modal-backdrop" class="modal-backdrop hidden" onclick="if(event.target===this && window.__room) closeRoomModal()">
     <div class="modal-box">
       <div class="modal-header">
-        <h3 class="heading text-lg" style="color:var(--gold,#d8c17a);">🚪 เข้าห้องทอยเต๋า</h3>
+        <h3 class="heading text-lg flex items-center gap-2" style="color:var(--arcane);"><span class="ico-wrap" data-ico="door" data-ico-size="18"></span> เข้าห้องทอยเต๋า</h3>
         <button onclick="closeRoomModal()" id="room-modal-close-btn" class="card-icon-btn" style="display:none;">✕</button>
       </div>
       <div class="px-1 py-2">
@@ -489,7 +490,7 @@
         <div class="field-error mt-2" id="room-modal-error"></div>
         <div class="flex flex-wrap gap-2 mt-4">
           <button onclick="submitRoomCode()" class="btn btn-arcane px-4 py-2 text-sm">เข้าห้อง</button>
-          <button onclick="generateRandomRoomCode()" class="btn btn-ghost px-4 py-2 text-sm">🎲 สุ่มรหัสห้องใหม่</button>
+          <button onclick="generateRandomRoomCode()" class="btn btn-ghost px-4 py-2 text-sm inline-flex items-center gap-1.5"><span class="ico-wrap" data-ico="d20" data-ico-size="14"></span> สุ่มรหัสห้องใหม่</button>
         </div>
       </div>
     </div>

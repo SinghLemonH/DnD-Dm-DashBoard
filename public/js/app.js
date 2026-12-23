@@ -4,13 +4,16 @@ const socket = io();
     // 🎨 Adventure Tabletop Theme Toggle (Vanirym Wood & Parchment / Midnight Tavern)
     // ============================================================
     const THEME_STORAGE_KEY = 'dm-dashboard-theme-v2';
+    function dndIco(name, size = 14) {
+      return window.DnDIcons ? window.DnDIcons.icon(name, size) : '';
+    }
     function applyTheme(theme) {
       const isMidnight = theme === 'midnight';
       document.documentElement.setAttribute('data-theme', isMidnight ? 'midnight' : 'adventure');
       const btn = document.getElementById('theme-toggle-btn');
       if (btn) {
-        btn.textContent = isMidnight ? '📜' : '🌙';
-        btn.title = isMidnight ? 'สลับเป็นธีมโต๊ะผจญภัย (Vanirym Parchment)' : 'สลับเป็นธีมโรงเตี๊ยมกลางคืน (Midnight Tavern)';
+        btn.innerHTML = dndIco(isMidnight ? 'sun' : 'moon', 14);
+        btn.title = isMidnight ? 'สลับเป็นธีมโต๊ะผจญภัย (Adventure Parchment)' : 'สลับเป็นธีมโรงเตี๊ยมกลางคืน (Midnight Tavern)';
       }
     }
     function toggleTheme() {
@@ -73,11 +76,11 @@ const socket = io();
       const btn = document.getElementById('owlbear-status-btn');
       if (!btn) return;
       if (window.__owlbearUsed) {
-        btn.className = 'btn btn-rose px-3.5 py-2 text-xs whitespace-nowrap';
-        btn.textContent = '⏳ ใช้สิทธิ์รอบนี้แล้ว (คลิกเพื่อรีเซ็ต)';
+        btn.className = 'btn btn-rose px-3.5 py-2 text-xs whitespace-nowrap inline-flex items-center gap-1.5';
+        btn.innerHTML = `${dndIco('hourglass', 13)} ใช้สิทธิ์รอบนี้แล้ว (คลิกเพื่อรีเซ็ต)`;
       } else {
-        btn.className = 'btn btn-emerald px-3.5 py-2 text-xs whitespace-nowrap';
-        btn.textContent = '✅ พร้อมออกศึก (1 ครั้ง/รอบ)';
+        btn.className = 'btn btn-emerald px-3.5 py-2 text-xs whitespace-nowrap inline-flex items-center gap-1.5';
+        btn.innerHTML = `${dndIco('check', 13)} พร้อมออกศึก (1 ครั้ง/รอบ)`;
       }
     }
     function toggleOwlbearUsed() {
@@ -271,7 +274,7 @@ const socket = io();
       const c = partyStash.coins || {};
       const stashGpEq = (c.pp || 0) * 10 + (c.gp || 0) + (c.sp || 0) * 0.1 + (c.cp || 0) * 0.01;
       const total = Math.round((partyGp + stashGpEq) * 100) / 100;
-      el.textContent = `💰 รวมทั้งตี้: ${total.toLocaleString()} gp`;
+      el.innerHTML = `${dndIco('coins', 13)} รวมทั้งตี้: ${total.toLocaleString()} gp`;
     }
     function renderPartyStash() {
       const c = partyStash.coins || { pp: 0, gp: 0, sp: 0, cp: 0 };
@@ -463,15 +466,15 @@ const socket = io();
         document.body.appendChild(wrap);
       }
       const desc = hands.mode === '2h'
-        ? `🤲 สองมือ: ${hands.twoHand || 'มือเปล่า'}`
-        : `🤚 ซ้าย: ${hands.left || 'ว่าง'} · ✋ ขวา: ${hands.right || 'ว่าง'}`;
+        ? `สองมือ (2H): ${hands.twoHand || 'มือเปล่า'}`
+        : `ซ้าย: ${hands.left || 'ว่าง'} · ขวา: ${hands.right || 'ว่าง'}`;
       const esc = (s) => String(s || '').replace(/[&<>"']/g, ch => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[ch]));
       const toast = document.createElement('div');
       toast.className = 'swap-alert-toast';
       toast.innerHTML = `
         <div class="swap-alert-badge">-1 ACTION</div>
         <div class="min-w-0 flex-1">
-          <div class="text-sm font-bold" style="color:var(--ink);">⚔️ ${esc(charName)} สลับของในมือ!</div>
+          <div class="text-sm font-bold flex items-center gap-1.5" style="color:var(--ink);">${dndIco('swords', 14)} ${esc(charName)} สลับของในมือ!</div>
           <div class="text-xs mt-0.5" style="color:var(--ink-dim);">${esc(desc)}</div>
         </div>
       `;
@@ -548,18 +551,18 @@ const socket = io();
       const esc = (s) => String(s || '').replace(/[&<>"']/g, ch => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[ch]));
 
       const summaryHtml = h.mode === '2h'
-        ? `<div class="hands-pill hands-pill-2h"><span>🤲 สองมือ (2H)</span><strong class="truncate">${esc(h.twoHand || 'มือเปล่า')}</strong></div>`
+        ? `<div class="hands-pill hands-pill-2h"><span class="inline-flex items-center gap-1">${dndIco('hands', 11)} สองมือ (2H)</span><strong class="truncate">${esc(h.twoHand || 'มือเปล่า')}</strong></div>`
         : `<div class="grid grid-cols-2 gap-1.5">
-             <div class="hands-pill"><span>🤚 ซ้าย</span><strong class="truncate">${esc(h.left || 'ว่าง')}</strong></div>
-             <div class="hands-pill"><span>✋ ขวา</span><strong class="truncate">${esc(h.right || 'ว่าง')}</strong></div>
+             <div class="hands-pill"><span class="inline-flex items-center gap-1">${dndIco('handLeft', 11)} ซ้าย</span><strong class="truncate">${esc(h.left || 'ว่าง')}</strong></div>
+             <div class="hands-pill"><span class="inline-flex items-center gap-1">${dndIco('handRight', 11)} ขวา</span><strong class="truncate">${esc(h.right || 'ว่าง')}</strong></div>
            </div>`;
 
       if (!isEditing) {
         return `
           <div class="hands-box mb-4 p-2.5">
             <div class="flex items-center justify-between mb-1.5">
-              <span class="text-[10px] uppercase font-bold tracking-wider" style="color:var(--ink-dim);">🤲 ของที่ถือในมือ</span>
-              <button onclick="toggleHandsEditor('${id}')" class="btn-ghost text-[10px] px-2 py-0.5" title="สลับของในมือ (แจ้งเตือน -1 Action)">✎ สลับของ</button>
+              <span class="text-[10px] uppercase font-bold tracking-wider inline-flex items-center gap-1" style="color:var(--ink-dim);">${dndIco('swords', 12)} ของที่ถือในมือ</span>
+              <button onclick="toggleHandsEditor('${id}')" class="btn-ghost text-[10px] px-2 py-0.5 inline-flex items-center gap-1" title="สลับของในมือ (แจ้งเตือน -1 Action)">${dndIco('edit', 10)} สลับของ</button>
             </div>
             ${summaryHtml}
           </div>`;
@@ -582,16 +585,16 @@ const socket = io();
 
       const editorFields = h.mode === '2h'
         ? `<div class="mb-2">
-             <label class="block text-[10px] mb-1" style="color:var(--ink-dim);">🤲 อาวุธสองมือ (2H)</label>
+             <label class="block text-[10px] mb-1" style="color:var(--ink-dim);">อาวุธสองมือ (2H)</label>
              <select id="hands-2h-${id}" class="w-full px-2 py-1 text-xs">${makeOpts(h.twoHand, true)}</select>
            </div>`
         : `<div class="grid grid-cols-2 gap-1.5 mb-2">
              <div>
-               <label class="block text-[10px] mb-1" style="color:var(--ink-dim);">🤚 มือซ้าย</label>
+               <label class="block text-[10px] mb-1" style="color:var(--ink-dim);">มือซ้าย</label>
                <select id="hands-left-${id}" class="w-full px-1.5 py-1 text-xs">${makeOpts(h.left, false)}</select>
              </div>
              <div>
-               <label class="block text-[10px] mb-1" style="color:var(--ink-dim);">✋ มือขวา</label>
+               <label class="block text-[10px] mb-1" style="color:var(--ink-dim);">มือขวา</label>
                <select id="hands-right-${id}" class="w-full px-1.5 py-1 text-xs">${makeOpts(h.right, false)}</select>
              </div>
            </div>`;
@@ -599,16 +602,16 @@ const socket = io();
       return `
         <div class="hands-box mb-4 p-2.5">
           <div class="flex items-center justify-between mb-2">
-            <span class="text-[10px] uppercase font-bold tracking-wider" style="color:var(--arcane);">🤲 เลือกของที่ถือ</span>
+            <span class="text-[10px] uppercase font-bold tracking-wider inline-flex items-center gap-1" style="color:var(--arcane);">${dndIco('swords', 12)} เลือกของที่ถือ</span>
             <button onclick="toggleHandsEditor('${id}')" class="text-xs" style="color:var(--ink-dim);" title="ยกเลิก">✕</button>
           </div>
           <input type="hidden" id="hands-mode-${id}" value="${h.mode}" />
           <div class="grid grid-cols-2 gap-1 mb-2">
-            <button type="button" onclick="onHandsModeSwitch('${id}', '1h')" class="btn ${h.mode === '1h' ? 'btn-arcane' : ''} py-1 text-[11px]">🤚✋ แยกซ้าย-ขวา</button>
-            <button type="button" onclick="onHandsModeSwitch('${id}', '2h')" class="btn ${h.mode === '2h' ? 'btn-arcane' : ''} py-1 text-[11px]">🤲 จับสองมือ (2H)</button>
+            <button type="button" onclick="onHandsModeSwitch('${id}', '1h')" class="btn ${h.mode === '1h' ? 'btn-arcane' : ''} py-1 text-[11px]">แยกซ้าย-ขวา</button>
+            <button type="button" onclick="onHandsModeSwitch('${id}', '2h')" class="btn ${h.mode === '2h' ? 'btn-arcane' : ''} py-1 text-[11px]">จับสองมือ (2H)</button>
           </div>
           ${editorFields}
-          <button type="button" onclick="saveCharHands('${id}', '${esc(char.name).replace(/'/g, "\\'")}')" class="btn btn-rose w-full py-1.5 text-xs">⚔️ ยืนยันสลับของ (-1 Action)</button>
+          <button type="button" onclick="saveCharHands('${id}', '${esc(char.name).replace(/'/g, "\\'")}')" class="btn btn-rose w-full py-1.5 text-xs inline-flex items-center justify-center gap-1.5">${dndIco('swords', 12)} ยืนยันสลับของ (-1 Action)</button>
         </div>`;
     }
 
@@ -1692,14 +1695,14 @@ const socket = io();
       const enabled = isSoundEnabled();
       localStorage.setItem('dm-dashboard-sound', enabled ? 'off' : 'on');
       const btn = document.getElementById('sound-toggle-btn');
-      btn.textContent = enabled ? '🔇' : '🔊';
+      btn.innerHTML = dndIco(enabled ? 'mute' : 'volume', 14);
       btn.classList.toggle('is-muted', enabled);
     }
     (function initSoundBtn() {
       const btn = document.getElementById('sound-toggle-btn');
       if (!btn) return;
       const enabled = isSoundEnabled();
-      btn.textContent = enabled ? '🔊' : '🔇';
+      btn.innerHTML = dndIco(enabled ? 'volume' : 'mute', 14);
       btn.classList.toggle('is-muted', !enabled);
     })();
 
@@ -2044,26 +2047,28 @@ const socket = io();
             ${skullBurst}
             ${reviveSparkle}
             ${downOrDeadBanner}
-            <button onclick="hideCard('${char.id}')" class="icon-btn absolute top-3 right-3" title="ซ่อนการ์ดนี้">${ICON_EYE_OFF}</button>
-            <div class="flex items-center gap-4 mb-3 char-avatar-block">
-                <div class="w-12 h-12 rounded-full flex items-center justify-center font-bold text-sm overflow-hidden"
-                     style="background:#0c1120; border:1px solid var(--violet); color:var(--violet-bright);">
-                    ${avatar}
+            <div class="flex items-start justify-between gap-2 mb-3 char-avatar-block">
+                <div class="flex items-center gap-3 min-w-0 flex-1">
+                    <div class="w-12 h-12 rounded-full flex items-center justify-center font-bold text-sm overflow-hidden shrink-0"
+                         style="background:#1c120a; border:2px solid var(--gold); color:var(--gold);">
+                        ${avatar}
+                    </div>
+                    <div class="min-w-0 flex-1">
+                        <h2 class="heading font-bold text-base leading-tight truncate" title="${char.name}" style="color:var(--ink);">${char.name}</h2>
+                        <p class="text-xs mt-0.5 leading-snug break-words" style="color:var(--ink-dim);">${char.classSummary || `${char.class} · Lv ${char.level}`}</p>
+                    </div>
                 </div>
-                <div>
-                    <h2 class="heading font-bold text-base leading-tight" style="color:var(--ink);">${char.name}</h2>
-                    <p class="text-xs mt-0.5" style="color:var(--ink-dim);">${char.classSummary || `${char.class} · Lv ${char.level}`}</p>
-                </div>
+                <button onclick="hideCard('${char.id}')" class="icon-btn shrink-0" title="ซ่อนการ์ดนี้">${ICON_EYE_OFF}</button>
             </div>
 
             <div class="flex items-center gap-2 mb-4">
-                <button onclick='openStatModal("savingThrows", ${JSON.stringify(char).replace(/'/g, "&apos;")})' class="card-icon-btn" title="Saving Throws">🛡️</button>
-                <button onclick='openStatModal("abilityChecks", ${JSON.stringify(char).replace(/'/g, "&apos;")})' class="card-icon-btn" title="Ability Checks">🎯</button>
-                <button onclick='openOriginSidebar(${JSON.stringify(char).replace(/'/g, "&apos;")})' class="card-icon-btn" title="Where are you from">📜</button>
+                <button onclick='openStatModal("savingThrows", ${JSON.stringify(char).replace(/'/g, "&apos;")})' class="card-icon-btn" title="Saving Throws">${dndIco('shield', 15)}</button>
+                <button onclick='openStatModal("abilityChecks", ${JSON.stringify(char).replace(/'/g, "&apos;")})' class="card-icon-btn" title="Ability Checks">${dndIco('target', 15)}</button>
+                <button onclick='openOriginSidebar(${JSON.stringify(char).replace(/'/g, "&apos;")})' class="card-icon-btn" title="Where are you from">${dndIco('scroll', 15)}</button>
             </div>
 
             <div class="flex justify-between items-end mb-1.5">
-                <span class="text-xs flex items-center gap-1" style="color:var(--ink-dim);">❤ HP</span>
+                <span class="text-xs flex items-center gap-1" style="color:var(--ink-dim);">${dndIco('heart', 13)} HP</span>
                 <span class="mono font-bold text-base" style="color:var(--ink);">${char.hp} <span class="text-xs font-normal" style="color:var(--ink-dim);">/ ${char.maxHp}</span></span>
             </div>
             <div class="hp-track mb-4"><div class="hp-fill ${fillClass}" style="width:${Math.max(0, hpPercent)}%"></div></div>
@@ -2282,7 +2287,7 @@ const socket = io();
       return `
         <div class="mb-4 p-3 rounded-lg spell-panel">
           <div class="flex items-center justify-between mb-2">
-            <span class="text-xs uppercase font-semibold" style="color:var(--ink-dim);">🪄 Spell Slots ${usingDdb ? '<span class="badge" style="font-size:9px;padding:1px 5px;margin-left:4px;">DDB</span>' : '(manual)'}</span>
+            <span class="text-xs uppercase font-semibold inline-flex items-center gap-1" style="color:var(--ink-dim);">${dndIco('wand', 13)} Spell Slots ${usingDdb ? '<span class="badge" style="font-size:9px;padding:1px 5px;margin-left:4px;">DDB</span>' : '(manual)'}</span>
             <button onclick="toggleSpellSectionHidden('${char.id}')" class="text-xs inline-flex items-center" style="color:var(--ink-dim);" title="ซ่อนส่วนนี้">${ICON_EYE_OFF}</button>
           </div>
           ${levelsHtml || `<div class="text-xs mb-2" style="color:var(--ink-dim);">ยังไม่ได้ตั้งค่า — เพิ่มเลเวลด้านล่าง</div>`}
@@ -3146,11 +3151,11 @@ const socket = io();
         updateFitAllColumnCount();
         grid.classList.add('fit-all');
         btn.classList.add('is-on');
-        btn.innerHTML = '🔳 ดู Party ทั้งหมดในจอเดียว (เปิดอยู่)';
+        btn.innerHTML = `${dndIco('grid', 13)} ดู Party ทั้งหมดในจอเดียว (เปิดอยู่)`;
       } else {
         grid.classList.remove('fit-all');
         btn.classList.remove('is-on');
-        btn.innerHTML = '🔳 ดู Party ทั้งหมดในจอเดียว';
+        btn.innerHTML = `${dndIco('grid', 13)} ดู Party ทั้งหมดในจอเดียว`;
       }
     }
     function toggleCompactView() {
