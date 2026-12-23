@@ -459,28 +459,101 @@ function extractPassives(abilityChecks) {
   };
 }
 
-// ดึง Spell Slots & Pact Magic ที่ D&D Beyond ส่งมา (ถ้ามี)
+// ตาราง Spell Slots มาตรฐาน D&D 5e (Caster Level 1–20)
+const MULTICLASS_SLOT_TABLE = [
+  [], // 0
+  [2],
+  [3],
+  [4, 2],
+  [4, 3],
+  [4, 3, 2],
+  [4, 3, 3],
+  [4, 3, 3, 1],
+  [4, 3, 3, 2],
+  [4, 3, 3, 3, 1],
+  [4, 3, 3, 3, 2],
+  [4, 3, 3, 3, 2, 1],
+  [4, 3, 3, 3, 2, 1],
+  [4, 3, 3, 3, 2, 1, 1],
+  [4, 3, 3, 3, 2, 1, 1],
+  [4, 3, 3, 3, 2, 1, 1, 1],
+  [4, 3, 3, 3, 2, 1, 1, 1],
+  [4, 3, 3, 3, 2, 1, 1, 1, 1],
+  [4, 3, 3, 3, 3, 1, 1, 1, 1],
+  [4, 3, 3, 3, 3, 2, 1, 1, 1],
+  [4, 3, 3, 3, 3, 2, 2, 1, 1]
+];
+
+// ตาราง Pact Magic ของ Warlock (level 1–20 -> { slots, slotLevel })
+const WARLOCK_PACT_TABLE = [
+  null,
+  { slots: 1, slotLevel: 1 }, { slots: 2, slotLevel: 1 }, { slots: 2, slotLevel: 2 }, { slots: 2, slotLevel: 2 },
+  { slots: 2, slotLevel: 3 }, { slots: 2, slotLevel: 3 }, { slots: 2, slotLevel: 4 }, { slots: 2, slotLevel: 4 },
+  { slots: 2, slotLevel: 5 }, { slots: 2, slotLevel: 5 }, { slots: 3, slotLevel: 5 }, { slots: 3, slotLevel: 5 },
+  { slots: 3, slotLevel: 5 }, { slots: 3, slotLevel: 5 }, { slots: 3, slotLevel: 5 }, { slots: 3, slotLevel: 5 },
+  { slots: 4, slotLevel: 5 }, { slots: 4, slotLevel: 5 }, { slots: 4, slotLevel: 5 }, { slots: 4, slotLevel: 5 }
+];
+
+// คำนวณ Max Spell Slots จริงตามกฎ D&D 5e แล้วจับคู่กับจำนวนช่องที่ใช้ไปแล้วจริง (`used`) จาก D&D Beyond
 function extractSpellSlots(rawData) {
-  const slots = [];
+  const classes = Array.isArray(rawData.classes) ? rawData.classes : [];
+  let effectiveCasterLevel = 0;
+  let warlockLevel = 0;
+
+  classes.forEach(cls => {
+    const name = String(cls?.definition?.name || '').toLowerCase();
+    const sub = String(cls?.subclassDefinition?.name || cls?.subclass?.definition?.name || '').toLowerCase();
+    const lvl = parseInt(cls?.level, 10) || 0;
+    if (lvl <= 0) return;
+
+    if (name === 'warlock') {
+      warlockLevel += lvl;
+    } else if (['bard', 'cleric', 'druid', 'sorcerer', 'wizard'].includes(name)) {
+      effectiveCasterLevel += lvl;
+    } else if (name === 'artificer') {
+      // กฎ 5e: Artificer ปัดขึ้น (ceil) ทั้ง single-class และ multiclass
+      effectiveCasterLevel += Math.ceil(lvl / 2);
+    } else if (['paladin', 'ranger'].includes(name)) {
+      if (classes.length === 1) {
+        if (lvl >= 2) effectiveCasterLevel += Math.ceil(lvl / 2);
+      } else {
+        effectiveCasterLevel += Math.floor(lvl / 2);
+      }
+    } else if (sub.includes('eldritch knight') || sub.includes('arcane trickster')) {
+      if (lvl >= 3) effectiveCasterLevel += Math.floor(lvl / 3);
+    }
+  });
+
+  const usedByLevel = {};
   if (Array.isArray(rawData.spellSlots)) {
     rawData.spellSlots.forEach(s => {
-      const max = s.available || 0;
-      const used = s.used || 0;
-      if (max > 0) {
-        slots.push({ level: s.level, max, used, isPact: false });
-      }
+      if (s && s.level) usedByLevel[s.level] = Math.max(0, parseInt(s.used, 10) || 0);
     });
   }
-  if (Array.isArray(rawData.pactMagic)) {
-    rawData.pactMagic.forEach(p => {
-      const max = p.available || 0;
-      const used = p.used || 0;
-      if (max > 0) {
-        slots.push({ level: p.level, max, used, isPact: true });
-      }
-    });
+
+  const slots = [];
+  const clampedLv = Math.min(20, Math.max(0, effectiveCasterLevel));
+  const maxList = MULTICLASS_SLOT_TABLE[clampedLv] || [];
+  maxList.forEach((max, idx) => {
+    const level = idx + 1;
+    if (max > 0) {
+      const used = Math.min(max, usedByLevel[level] || 0);
+      slots.push({ level, max, used, remaining: Math.max(0, max - used), isPact: false });
+    }
+  });
+
+  if (warlockLevel > 0) {
+    const pact = WARLOCK_PACT_TABLE[Math.min(20, warlockLevel)];
+    if (pact) {
+      const rawPact = Array.isArray(rawData.pactMagic)
+        ? rawData.pactMagic.find(p => p && p.level === pact.slotLevel)
+        : null;
+      const used = Math.min(pact.slots, Math.max(0, parseInt(rawPact?.used, 10) || 0));
+      slots.push({ level: pact.slotLevel, max: pact.slots, used, remaining: Math.max(0, pact.slots - used), isPact: true });
+    }
   }
-  return slots.sort((a, b) => a.level - b.level);
+
+  return slots.sort((a, b) => a.level - b.level || (a.isPact ? 1 : -1));
 }
 
 function transformCharacterData(rawData) {

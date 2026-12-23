@@ -2404,58 +2404,71 @@ const socket = io();
       localStorage.setItem(getSpellKey(charId), JSON.stringify(config));
     }
     function getSpellHiddenKey(charId) { return `dm-dashboard-spellslots-hidden-${charId}`; }
-    function isSpellSectionHidden(charId) {
-      // ค่าเริ่มต้น (ยังไม่เคยตั้งอะไรเลย) ให้ถือว่า "ซ่อนไว้ก่อน" — ต้องกด Show เองครั้งแรกถึงจะเปิด
+    function isSpellSectionHidden(charId, hasDdbSlots) {
       const stored = localStorage.getItem(getSpellHiddenKey(charId));
-      if (stored === null) return true;
+      // ถ้ามี Spell Slots จริงจาก D&D Beyond ให้เปิดแสดงให้อัตโนมัติเป็นค่าเริ่มต้น
+      if (stored === null) return !hasDdbSlots;
       return stored === '1';
     }
-    function toggleSpellSectionHidden(charId) {
-      const hidden = isSpellSectionHidden(charId);
+    function toggleSpellSectionHidden(charId, hasDdbSlots) {
+      const hidden = isSpellSectionHidden(charId, hasDdbSlots);
       localStorage.setItem(getSpellHiddenKey(charId), hidden ? '0' : '1');
       if (window.__lastCharacters) renderCharacters(window.__lastCharacters);
     }
 
     function renderSpellSlotSection(char) {
-      const hidden = isSpellSectionHidden(char.id);
       const manualConfig = getSpellConfig(char.id);
       const ddbSlots = Array.isArray(char.ddbSpellSlots) ? char.ddbSpellSlots : [];
-      const usingDdb = manualConfig.length === 0 && ddbSlots.length > 0;
+      const hasDdbSlots = ddbSlots.length > 0;
+      const usingDdb = manualConfig.length === 0 && hasDdbSlots;
       const config = usingDdb ? ddbSlots : manualConfig;
 
+      // ตัวละครที่ไม่มี Spell Slot (เช่น Barbarian / Fighter Champion) และไม่ได้ตั้ง manual ไว้
+      if (!hasDdbSlots && manualConfig.length === 0) {
+        return `
+          <div class="mb-4 px-2.5 py-1.5 rounded flex items-center justify-between text-[11px]" style="background:var(--surface-inset); border:1px dashed var(--border); color:var(--ink-dim);">
+            <span class="inline-flex items-center gap-1">${dndIco('wand', 12)} ไม่มี Spell Slot</span>
+          </div>`;
+      }
+
+      const hidden = isSpellSectionHidden(char.id, hasDdbSlots);
+      const totalLeft = config.reduce((s, l) => s + Math.max(0, l.max - l.used), 0);
+      const totalMax = config.reduce((s, l) => s + l.max, 0);
+
       if (hidden) {
-        const badgeHint = ddbSlots.length > 0 ? ` (${ddbSlots.reduce((s, l) => s + Math.max(0, l.max - l.used), 0)} left)` : '';
-        return `<div class="mb-4"><button onclick="toggleSpellSectionHidden('${char.id}')" class="btn-ghost text-xs px-2.5 py-1 inline-flex items-center gap-1.5">${ICON_EYE} Spell slots${badgeHint}</button></div>`;
+        return `<div class="mb-4"><button onclick="toggleSpellSectionHidden('${char.id}', ${hasDdbSlots})" class="btn-ghost text-xs px-2.5 py-1 inline-flex items-center gap-1.5">${ICON_EYE} Spell slots (${totalLeft}/${totalMax})</button></div>`;
       }
 
       const levelsHtml = config.map((lvl, idx) => {
+        const remaining = Math.max(0, lvl.max - lvl.used);
         const boxes = Array.from({ length: lvl.max }, (_, i) => {
-          const used = i < lvl.used;
+          // ช่องที่ยังเหลืออยู่ = แสดงเป็นเม็ดสว่าง (available), ช่องที่ใช้ไปแล้ว = จาง/ขีดฆ่า (used)
+          const isRemaining = i < remaining;
           const clickAttr = usingDdb ? '' : `onclick="toggleSpellBox('${char.id}', ${idx}, ${i})"`;
-          return `<span class="spell-checkbox ${used ? 'used' : ''}" ${clickAttr} title="${usingDdb ? 'Synced from D&D Beyond' : 'คลิกเพื่อสลับใช้/คืนสล็อต'}">${used ? '✦' : ''}</span>`;
+          return `<span class="spell-checkbox ${isRemaining ? 'used' : ''}" ${clickAttr} title="${usingDdb ? `เหลือ ${remaining}/${lvl.max} (Live D&D Beyond)` : 'คลิกเพื่อสลับใช้/คืนสล็อต'}">${isRemaining ? '✦' : ''}</span>`;
         }).join('');
         const tag = lvl.isPact ? `Pact ${lvl.level}` : `Lv ${lvl.level}`;
         const delBtn = usingDdb ? '' : `<button onclick="removeSpellLevel('${char.id}', ${idx})" class="text-xs ml-1" style="color:var(--rose-bright);" title="ลบเลเวลนี้">✕</button>`;
         return `
-          <div class="spell-box-row mb-2">
-            <span class="text-xs mono w-14" style="color:var(--ink-dim);">${tag}</span>
-            ${boxes}
-            ${delBtn}
+          <div class="spell-box-row mb-1.5 justify-between">
+            <div class="flex items-center gap-1.5 flex-wrap">
+              <span class="text-xs mono w-11 font-semibold" style="color:var(--ink-dim);">${tag}</span>
+              ${boxes}
+            </div>
+            <div class="flex items-center gap-1">
+              <span class="mono text-[11px] font-bold" style="color:${remaining === 0 ? 'var(--rose)' : 'var(--violet)'};">${remaining}/${lvl.max}</span>
+              ${delBtn}
+            </div>
           </div>`;
       }).join('');
 
       return `
-        <div class="mb-4 p-3 rounded-lg spell-panel">
+        <div class="mb-4 p-2.5 rounded-lg spell-panel">
           <div class="flex items-center justify-between mb-2">
-            <span class="text-xs uppercase font-semibold inline-flex items-center gap-1" style="color:var(--ink-dim);">${dndIco('wand', 13)} Spell Slots ${usingDdb ? '<span class="badge" style="font-size:9px;padding:1px 5px;margin-left:4px;">DDB</span>' : '(manual)'}</span>
-            <button onclick="toggleSpellSectionHidden('${char.id}')" class="text-xs inline-flex items-center" style="color:var(--ink-dim);" title="ซ่อนส่วนนี้">${ICON_EYE_OFF}</button>
+            <span class="text-[11px] uppercase font-bold inline-flex items-center gap-1" style="color:var(--ink-dim);">${dndIco('wand', 12)} Spell Slots ${usingDdb ? '<span class="badge" style="font-size:9px;padding:1px 5px;margin-left:3px;color:var(--emerald);border-color:var(--emerald);">LIVE</span>' : '(manual)'}</span>
+            <button onclick="toggleSpellSectionHidden('${char.id}', ${hasDdbSlots})" class="text-xs inline-flex items-center" style="color:var(--ink-dim);" title="ซ่อนส่วนนี้">${ICON_EYE_OFF}</button>
           </div>
-          ${levelsHtml || `<div class="text-xs mb-2" style="color:var(--ink-dim);">ยังไม่ได้ตั้งค่า — เพิ่มเลเวลด้านล่าง</div>`}
-          <div class="flex items-center gap-1 mt-2">
-            <input id="spell-level-input-${char.id}" type="number" min="1" max="9" placeholder="Lv" class="w-12 px-1 py-1 text-xs mono text-center" />
-            <input id="spell-max-input-${char.id}" type="number" min="1" max="20" placeholder="Slots" class="w-14 px-1 py-1 text-xs mono text-center" />
-            <button onclick="addSpellLevel('${char.id}')" class="btn-ghost text-xs px-2 py-1">+ Add</button>
-          </div>
+          ${levelsHtml}
         </div>`;
     }
 
