@@ -1271,6 +1271,7 @@
 
     critHideTimer = setTimeout(() => {
       stage.classList.remove('active');
+      setRageFireBorder(false);
       setTimeout(() => {
         if (critAnimId) { cancelAnimationFrame(critAnimId); critAnimId = null; }
       }, 300);

@@ -682,15 +682,7 @@ const socket = io();
       return { used: Math.min(max, Math.max(0, cur.used || 0)), max, active: !!cur.active };
     }
     function syncFireBorderFromRageMap() {
-      if (!window.Crit3D || !window.Crit3D.setRageFireBorder) return;
-      const chars = window.__lastCharacters || [];
-      const activeEntry = Object.entries(rageStateMap).find(([, st]) => st && st.active);
-      if (activeEntry) {
-        const foundChar = chars.find(c => String(c.id) === String(activeEntry[0]));
-        window.Crit3D.setRageFireBorder(true, foundChar ? foundChar.name : 'Barbarian');
-      } else {
-        window.Crit3D.setRageFireBorder(false);
-      }
+      // กรอบไฟรอบจอจะขึ้นเฉพาะช่วงเอฟเฟกต์ 3D RAGE แล้วดับเองอัตโนมัติ (ส่วนการ์ด CharV ยังโชว์สถานะ RAGING ให้ DM เห็น)
     }
     function emitRageChange(charId, charName, nextState, action) {
       rageStateMap[String(charId)] = nextState;
