@@ -556,6 +556,29 @@ function extractSpellSlots(rawData) {
   return slots.sort((a, b) => a.level - b.level || (a.isPact ? 1 : -1));
 }
 
+// ดึง Barbarian Rage Slots จริงจาก D&D Beyond (actions.class -> "Rage" -> limitedUse.numberUsed / maxUses)
+function extractRageSlots(rawData) {
+  const classes = Array.isArray(rawData.classes) ? rawData.classes : [];
+  const barb = classes.find(c => /barbarian/i.test(c?.definition?.name || ''));
+  const barbLv = barb ? (parseInt(barb.level, 10) || 0) : 0;
+
+  let rageAction = null;
+  if (rawData.actions && typeof rawData.actions === 'object') {
+    for (const list of Object.values(rawData.actions)) {
+      if (!Array.isArray(list)) continue;
+      const found = list.find(a => a && String(a.name || '').trim().toLowerCase() === 'rage' && a.limitedUse);
+      if (found) { rageAction = found; break; }
+    }
+  }
+
+  if (barbLv <= 0 && !rageAction) return null;
+
+  const fallbackMax = barbLv <= 2 ? 2 : (barbLv <= 5 ? 3 : (barbLv <= 11 ? 4 : (barbLv <= 16 ? 5 : 6)));
+  const max = (rageAction && rageAction.limitedUse && parseInt(rageAction.limitedUse.maxUses, 10)) || fallbackMax;
+  const used = Math.min(max, Math.max(0, (rageAction && rageAction.limitedUse && parseInt(rageAction.limitedUse.numberUsed, 10)) || 0));
+  return { used, max, remaining: Math.max(0, max - used) };
+}
+
 function transformCharacterData(rawData) {
   if (!rawData) return null;
 
@@ -614,6 +637,7 @@ function transformCharacterData(rawData) {
   const abilityChecks = calculateAbilityChecks(abilityMods, modifiers, profBonus);
   const passives = extractPassives(abilityChecks);
   const ddbSpellSlots = extractSpellSlots(rawData);
+  const ddbRage = extractRageSlots(rawData);
   const origin = extractOrigin(rawData);
 
   const rawCurr = rawData.currencies || {};
@@ -688,6 +712,7 @@ function transformCharacterData(rawData) {
     abilityChecks: abilityChecks,
     passives: passives,
     ddbSpellSlots: ddbSpellSlots,
+    ddbRage: ddbRage,
     deathSaves: deathSaves,
     origin: origin,
     gold: `${gold}g`,

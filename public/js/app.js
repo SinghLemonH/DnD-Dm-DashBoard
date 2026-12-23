@@ -677,9 +677,18 @@ const socket = io();
     }
     function getCharRage(char) {
       const id = String(char.id);
+      const local = rageStateMap[id];
+      if (char.ddbRage && typeof char.ddbRage.max === 'number') {
+        return {
+          used: char.ddbRage.used,
+          max: char.ddbRage.max,
+          active: !!(local && local.active),
+          isLiveDdb: true
+        };
+      }
       const max = getBarbarianMaxRages(char) || 3;
-      const cur = rageStateMap[id] || { used: 0, max, active: false };
-      return { used: Math.min(max, Math.max(0, cur.used || 0)), max, active: !!cur.active };
+      const cur = local || { used: 0, max, active: false };
+      return { used: Math.min(max, Math.max(0, cur.used || 0)), max, active: !!cur.active, isLiveDdb: false };
     }
     function syncFireBorderFromRageMap() {
       // กรอบไฟรอบจอจะขึ้นเฉพาะช่วงเอฟเฟกต์ 3D RAGE แล้วดับเองอัตโนมัติ (ส่วนการ์ด CharV ยังโชว์สถานะ RAGING ให้ DM เห็น)
@@ -2569,7 +2578,7 @@ const socket = io();
         return `
           <div class="mb-4 p-2.5 rounded-lg rage-panel ${r.active ? 'is-raging' : ''}">
             <div class="flex items-center justify-between mb-2">
-              <span class="text-[11px] uppercase font-bold inline-flex items-center gap-1" style="color:${r.active ? '#ff6a00' : 'var(--rose)'};">${dndIco('swords', 12)} RAGE SLOTS ${r.active ? '<span class="badge" style="font-size:9px;padding:1px 5px;background:#b91c1c;color:#fff3c4;border-color:#ff9442;">RAGING</span>' : ''}</span>
+              <span class="text-[11px] uppercase font-bold inline-flex items-center gap-1" style="color:${r.active ? '#ff6a00' : 'var(--rose)'};">${dndIco('swords', 12)} RAGE SLOTS ${r.isLiveDdb ? '<span class="badge" style="font-size:9px;padding:1px 5px;color:var(--emerald);border-color:var(--emerald);">LIVE</span>' : ''} ${r.active ? '<span class="badge" style="font-size:9px;padding:1px 5px;background:#b91c1c;color:#fff3c4;border-color:#ff9442;">RAGING</span>' : ''}</span>
               <span class="mono text-xs font-bold" style="color:var(--rose);">${rem}/${r.max}</span>
             </div>
             <div class="flex items-center justify-between gap-2 mb-2">

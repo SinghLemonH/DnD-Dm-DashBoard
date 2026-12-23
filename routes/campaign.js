@@ -104,6 +104,39 @@ function processStateDiff(oldState, newState) {
           });
         }
       }
+
+      // ตรวจจับ Barbarian Rage Slot จริงจาก D&D Beyond (กดติ๊กใช้ Rage หรือเอาติ๊กออก/Long Rest)
+      if (oldChar.ddbRage && newChar.ddbRage) {
+        if (newChar.ddbRage.used > oldChar.ddbRage.used) {
+          addCombatLogEntry(`🔥 ${newChar.name} entered RAGE! (${newChar.ddbRage.remaining}/${newChar.ddbRage.max} left)`);
+          if (global.io) {
+            global.io.emit('rage_update', {
+              charId: String(newChar.id),
+              charName: newChar.name,
+              used: newChar.ddbRage.used,
+              max: newChar.ddbRage.max,
+              remaining: newChar.ddbRage.remaining,
+              active: true,
+              action: 'rage',
+              source: 'ddb'
+            });
+          }
+        } else if (newChar.ddbRage.used < oldChar.ddbRage.used) {
+          addCombatLogEntry(`🌿 ${newChar.name} restored Rage slot(s) (${newChar.ddbRage.remaining}/${newChar.ddbRage.max})`);
+          if (global.io) {
+            global.io.emit('rage_update', {
+              charId: String(newChar.id),
+              charName: newChar.name,
+              used: newChar.ddbRage.used,
+              max: newChar.ddbRage.max,
+              remaining: newChar.ddbRage.remaining,
+              active: false,
+              action: 'restore',
+              source: 'ddb'
+            });
+          }
+        }
+      }
     }
   });
 }
