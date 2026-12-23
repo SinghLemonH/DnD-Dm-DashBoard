@@ -484,8 +484,10 @@ const socket = io();
       const pending = window.__pendingDiceRoll;
       let triggeredSpecial3D = false;
 
-      // ป๊อป 3D Alert บนหน้าเว็บหลักด้วยเมื่อได้ Nat 20, Champion 19 (Attack), Nat 1, หรือแต้มสูงสุดของลูกเต๋าใดๆ
+      // ป๊อป 2D Banner มุมขวาล่างบนหน้าเว็บหลักทุกครั้งที่มีคนทอย (จะได้เห็นแม้เลื่อนดู Party อยู่ด้านบน)
+      // และป๊อป 3D Alert กลางจอเมื่อได้ Nat 20, Champion 19 (Attack), Nat 1, หรือแต้มสูงสุดของเต๋าใดๆ
       if (window.Crit3D) {
+        window.Crit3D.show2DToast(entry);
         triggeredSpecial3D = window.Crit3D.triggerFromEntry(entry, { soundEnabled: isSoundEnabled() });
       }
 

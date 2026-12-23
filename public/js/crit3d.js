@@ -168,6 +168,86 @@
           font-size: 12px;
           opacity: 0.82;
         }
+        /* ---- Shared 2D Bottom-Right Roll Toast (for Main Web Dashboard) ---- */
+        #web-dice-toast-stack {
+          position: fixed;
+          bottom: 20px;
+          right: 20px;
+          z-index: 9000;
+          display: flex;
+          flex-direction: column;
+          gap: 9px;
+          width: 320px;
+          max-width: calc(100vw - 28px);
+          pointer-events: none;
+        }
+        @keyframes webToastIn {
+          0%   { opacity: 0; transform: translateX(28px) scale(0.95); }
+          100% { opacity: 1; transform: translateX(0) scale(1); }
+        }
+        @keyframes webToastOut {
+          0%   { opacity: 1; transform: translateY(0) scale(1); }
+          100% { opacity: 0; transform: translateY(-8px) scale(0.96); }
+        }
+        @keyframes webSpinDie2d {
+          0%   { transform: rotate(-180deg) scale(0.72); }
+          65%  { transform: rotate(20deg) scale(1.08); }
+          100% { transform: rotate(0deg) scale(1); }
+        }
+        .web-roll-toast {
+          display: flex;
+          align-items: center;
+          gap: 11px;
+          padding: 10px 13px;
+          border-radius: 8px;
+          background: #f4e6c8;
+          color: #26180d;
+          border: 2.5px solid #4a2e16;
+          border-left: 6px solid #c58f2b;
+          box-shadow: 4px 4px 0 rgba(14, 8, 4, 0.72), 0 8px 20px rgba(0, 0, 0, 0.4);
+          animation: webToastIn 0.26s cubic-bezier(.22,1,.36,1) forwards;
+        }
+        html[data-theme="midnight"] .web-roll-toast {
+          background: #231810;
+          color: #f4e7cf;
+          border-color: #7c5832;
+          border-left-color: #e0ad48;
+        }
+        .web-roll-toast.is-crit { border-color: #d9a028; border-left-color: #f2be42; background: linear-gradient(135deg, #fbf0cf, #f3dc9b); }
+        html[data-theme="midnight"] .web-roll-toast.is-crit { background: linear-gradient(135deg, #322410, #23180c); }
+        .web-roll-toast.is-maxroll { border-color: #2d88c4; border-left-color: #4ec3ff; background: linear-gradient(135deg, #e1f4ff, #c2e7fc); }
+        html[data-theme="midnight"] .web-roll-toast.is-maxroll { background: linear-gradient(135deg, #102a40, #0a1b2b); }
+        .web-roll-toast.is-fumble { border-color: #9e2626; border-left-color: #d43838; background: linear-gradient(135deg, #f5d8d4, #ecc0ba); }
+        html[data-theme="midnight"] .web-roll-toast.is-fumble { background: linear-gradient(135deg, #331414, #210d0d); }
+        .web-roll-toast.leaving { animation: webToastOut 0.42s ease-in forwards; }
+        .web-toast-die {
+          width: 42px; height: 42px;
+          border-radius: 7px;
+          border: 2px solid #5c3a1e;
+          background: #2b1a0e;
+          color: #f0c05a;
+          display: flex; align-items: center; justify-content: center;
+          flex-shrink: 0;
+          animation: webSpinDie2d 0.5s cubic-bezier(.22,1,.36,1);
+        }
+        .web-roll-toast.is-crit .web-toast-die { background: #52340b; border-color: #f2be42; color: #ffe082; }
+        .web-roll-toast.is-maxroll .web-toast-die { background: #0f3859; border-color: #4ec3ff; color: #b8ebff; }
+        .web-roll-toast.is-fumble .web-toast-die { background: #4a1212; border-color: #e04f4f; color: #ff9e9e; }
+        .web-toast-meta { flex: 1; min-width: 0; }
+        .web-toast-head { display: flex; align-items: center; gap: 6px; margin-bottom: 2px; }
+        .web-toast-name { font-family: 'Cinzel', Georgia, serif; font-weight: 800; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .web-toast-tag { font-family: 'JetBrains Mono', monospace; font-size: 9px; font-weight: 700; padding: 1px 5px; border-radius: 3px; background: rgba(74, 46, 22, 0.14); color: #6b4423; text-transform: uppercase; }
+        html[data-theme="midnight"] .web-toast-tag { background: rgba(240, 192, 90, 0.16); color: #e0ad48; }
+        .web-toast-sub { font-size: 11px; opacity: 0.84; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .web-toast-expr { font-family: 'JetBrains Mono', monospace; font-size: 10.5px; opacity: 0.72; margin-top: 2px; }
+        .web-toast-total { font-family: 'JetBrains Mono', monospace; font-weight: 800; font-size: 26px; line-height: 1; min-width: 40px; text-align: right; color: #3a200c; }
+        html[data-theme="midnight"] .web-toast-total { color: #f5c969; }
+        .web-roll-toast.is-crit .web-toast-total { color: #a66900; }
+        html[data-theme="midnight"] .web-roll-toast.is-crit .web-toast-total { color: #ffe07d; }
+        .web-roll-toast.is-maxroll .web-toast-total { color: #0e5f96; }
+        html[data-theme="midnight"] .web-roll-toast.is-maxroll .web-toast-total { color: #7cd8ff; }
+        .web-roll-toast.is-fumble .web-toast-total { color: #9e1b1b; }
+        html[data-theme="midnight"] .web-roll-toast.is-fumble .web-toast-total { color: #ff7a7a; }
       `;
       document.head.appendChild(style);
     }
@@ -484,5 +564,60 @@
     return false;
   }
 
-  window.Crit3D = { show, triggerFromEntry };
+  const SVG_D20 = '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M12 2 21 8 21 16 12 22 3 16 3 8Z"/><path d="M12 2 12 9"/><path d="M3 8 12 9 21 8"/><path d="M3 16 12 9 21 16"/><path d="M12 9 12 22"/></svg>';
+
+  function escapeHtml(s) {
+    return String(s || '').replace(/[&<>"']/g, ch => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[ch]));
+  }
+
+  function show2DToast(entry) {
+    if (!entry) return;
+    ensureStylesAndDom();
+    let stack = document.getElementById('web-dice-toast-stack');
+    if (!stack) {
+      stack = document.createElement('div');
+      stack.id = 'web-dice-toast-stack';
+      document.body.appendChild(stack);
+    }
+
+    const first = (entry.rolls && entry.rolls[0]) || { expr: 'd20', total: 0, values: [] };
+    const total = entry.rolls && entry.rolls.length > 1
+      ? entry.rolls.map(r => r.total).join(' / ')
+      : first.total;
+    const exprText = (entry.rolls || [first]).map(r => {
+      const vals = r.values && r.values.length ? ` [${r.values.join(', ')}]` : '';
+      return `${r.expr}${vals}`;
+    }).join(' · ');
+
+    const isMax = !!entry.isMaxRoll && !entry.isCrit && !entry.isFumble;
+    const badgeTag = entry.isChampionCrit ? '⚔️ CRIT 19'
+      : (entry.isCrit ? '✨ NAT 20'
+      : (entry.isFumble ? '💀 NAT 1'
+      : (isMax ? '🔥 MAX' : (entry.source === 'ddb' ? 'D&D Beyond' : 'DM'))));
+
+    const card = document.createElement('div');
+    card.className = `web-roll-toast ${entry.isCrit ? 'is-crit' : ''} ${entry.isFumble ? 'is-fumble' : ''} ${isMax ? 'is-maxroll' : ''}`;
+    card.innerHTML = `
+      <div class="web-toast-die">${SVG_D20}</div>
+      <div class="web-toast-meta">
+        <div class="web-toast-head">
+          <span class="web-toast-name">${escapeHtml(entry.roller || 'Adventurer')}</span>
+          <span class="web-toast-tag">${badgeTag}</span>
+        </div>
+        ${entry.label ? `<div class="web-toast-sub">${escapeHtml(entry.label)}</div>` : ''}
+        <div class="web-toast-expr">${escapeHtml(exprText)}</div>
+      </div>
+      <div class="web-toast-total">${escapeHtml(String(total))}</div>
+    `;
+
+    stack.appendChild(card);
+    while (stack.children.length > 3) stack.firstElementChild.remove();
+
+    setTimeout(() => {
+      card.classList.add('leaving');
+      setTimeout(() => card.remove(), 440);
+    }, 5200);
+  }
+
+  window.Crit3D = { show, triggerFromEntry, show2DToast };
 })();
