@@ -172,11 +172,15 @@
 <body>
 
   <div id="test-toolbar">
-    <button class="test-btn" onclick="simRoll('normal')">🎲 Normal (2D)</button>
-    <button class="test-btn" onclick="simRoll('crit')">✨ Nat 20 (3D)</button>
-    <button class="test-btn" onclick="simRoll('champion')">⚔️ Xin Zhao 19 (3D)</button>
-    <button class="test-btn" onclick="simRoll('max')">🔥 Max d12 (3D)</button>
-    <button class="test-btn" onclick="simRoll('fumble')">💀 Nat 1 (3D)</button>
+    <button class="test-btn" onclick="simRoll('normal')">Normal (2D)</button>
+    <button class="test-btn" onclick="simRoll('crit')">Nat 20 (3D)</button>
+    <button class="test-btn" onclick="simRoll('champion')">Xin Zhao 19 (3D)</button>
+    <button class="test-btn" onclick="simRoll('max')">Max d12 (3D)</button>
+    <button class="test-btn" onclick="simRoll('fumble')">Nat 1 (3D)</button>
+    <button class="test-btn" onclick="simSpell(1)">Spell Lv.1</button>
+    <button class="test-btn" onclick="simSpell(3)">Spell Lv.3</button>
+    <button class="test-btn" onclick="simSpell(5)">Spell Lv.5</button>
+    <button class="test-btn" onclick="simSpell(9)">Spell Lv.9</button>
   </div>
 
   <div id="banner-stack" class="pos-bottom-right"></div>
@@ -275,6 +279,22 @@
     if (room) socket.emit('join_room', { room });
   });
   socket.on('dice_rolled', handleIncomingRoll);
+  socket.on('spell_cast', (ev) => {
+    if (!ev || !window.Crit3D || !window.Crit3D.showSpellCast) return;
+    window.Crit3D.showSpellCast({ ...ev, soundEnabled });
+  });
+
+  window.simSpell = function (lv) {
+    if (!window.Crit3D || !window.Crit3D.showSpellCast) return;
+    window.Crit3D.showSpellCast({
+      charName: lv >= 5 ? 'Chara' : 'Calder',
+      level: lv,
+      isPact: false,
+      remaining: Math.max(0, 3 - Math.min(3, lv)),
+      max: lv >= 7 ? 1 : (lv >= 3 ? 2 : 4),
+      soundEnabled
+    });
+  };
 
   window.simRoll = function (kind) {
     if (kind === 'normal') {

@@ -638,6 +638,12 @@ const socket = io();
       if (window.__lastCharacters) renderCharacters(window.__lastCharacters);
     });
 
+    // เมื่อมีคนใช้ Spell Slot ใน D&D Beyond -> เล่นอนิเมชั่น 3D + เสียงตาม Spell Level บนหน้าเว็บหลัก
+    socket.on('spell_cast', (ev) => {
+      if (!ev || !window.Crit3D || !window.Crit3D.showSpellCast) return;
+      window.Crit3D.showSpellCast({ ...ev, soundEnabled: isSoundEnabled() });
+    });
+
     // ไอคอน eye/eye-off ใช้ร่วมกันหลายจุด (การ์ด, HP monster, รหัสห้อง ฯลฯ) — ย้ายมาไว้บนสุดเพราะโค้ด room-code ต้องใช้ทันทีตอนโหลดหน้า
     const ICON_EYE = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:block"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>';
     const ICON_EYE_OFF = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:block"><path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-2.16 3.19"/><path d="M6.61 6.61A13.53 13.53 0 0 0 2 12s3 7 10 7a9.75 9.75 0 0 0 4.16-.91"/><line x1="2" y1="2" x2="22" y2="22"/></svg>';

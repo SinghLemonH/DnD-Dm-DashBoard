@@ -92,6 +92,30 @@
           -webkit-mask-image: radial-gradient(circle, black 25%, transparent 72%);
           mask-image: radial-gradient(circle, black 25%, transparent 72%);
         }
+        #crit-alert-stage.mode-spell-t1 .crit-rays {
+          opacity: 0.78;
+          background: repeating-conic-gradient(from 0deg, rgba(94, 234, 212, 0.34) 0deg 15deg, transparent 15deg 36deg);
+          -webkit-mask-image: radial-gradient(circle, black 22%, transparent 68%);
+          mask-image: radial-gradient(circle, black 22%, transparent 68%);
+        }
+        #crit-alert-stage.mode-spell-t2 .crit-rays {
+          opacity: 0.9;
+          background: repeating-conic-gradient(from 0deg, rgba(167, 139, 250, 0.44) 0deg 12deg, rgba(56, 189, 248, 0.28) 12deg 18deg, transparent 18deg 30deg);
+          -webkit-mask-image: radial-gradient(circle, black 25%, transparent 72%);
+          mask-image: radial-gradient(circle, black 25%, transparent 72%);
+        }
+        #crit-alert-stage.mode-spell-t3 .crit-rays {
+          opacity: 0.95;
+          background: repeating-conic-gradient(from 0deg, rgba(251, 146, 60, 0.48) 0deg 10deg, rgba(250, 204, 21, 0.34) 10deg 16deg, transparent 16deg 26deg);
+          -webkit-mask-image: radial-gradient(circle, black 26%, transparent 76%);
+          mask-image: radial-gradient(circle, black 26%, transparent 76%);
+        }
+        #crit-alert-stage.mode-spell-t4 .crit-rays {
+          opacity: 1;
+          background: repeating-conic-gradient(from 0deg, rgba(255, 245, 200, 0.56) 0deg 8deg, rgba(244, 63, 94, 0.38) 8deg 14deg, rgba(56, 189, 248, 0.36) 14deg 18deg, transparent 18deg 24deg);
+          -webkit-mask-image: radial-gradient(circle, black 30%, transparent 80%);
+          mask-image: radial-gradient(circle, black 30%, transparent 80%);
+        }
         #crit-alert-stage.mode-fumble .crit-rays {
           opacity: 0.88;
           background: radial-gradient(circle, rgba(190, 24, 24, 0.5) 0%, rgba(45, 5, 5, 0.25) 55%, transparent 74%);
@@ -107,6 +131,10 @@
         #crit-alert-stage.active .crit-ring { animation: critRingBlast 0.95s cubic-bezier(.16,1,.3,1) forwards; }
         #crit-alert-stage.mode-champion .crit-ring { border-color: #ff7b3b; }
         #crit-alert-stage.mode-maxroll .crit-ring { border-color: #4ec3ff; }
+        #crit-alert-stage.mode-spell-t1 .crit-ring { border-color: #5eead4; }
+        #crit-alert-stage.mode-spell-t2 .crit-ring { border-color: #a78bfa; }
+        #crit-alert-stage.mode-spell-t3 .crit-ring { border-color: #fb923c; }
+        #crit-alert-stage.mode-spell-t4 .crit-ring { border-color: #fef08a; border-width: 6px; }
         #crit-alert-stage.mode-fumble .crit-ring { border-color: #e03c3c; }
         #crit-3d-wrap {
           position: relative;
@@ -142,6 +170,27 @@
           border-color: #54c5ff;
           background: linear-gradient(180deg, #0d263d, #071422);
           color: #d6f1ff;
+        }
+        #crit-alert-stage.mode-spell-t1 .crit-ribbon {
+          border-color: #5eead4;
+          background: linear-gradient(180deg, #0d2b2a, #071918);
+          color: #ccfbf1;
+        }
+        #crit-alert-stage.mode-spell-t2 .crit-ribbon {
+          border-color: #a78bfa;
+          background: linear-gradient(180deg, #21143d, #110924);
+          color: #ede9fe;
+        }
+        #crit-alert-stage.mode-spell-t3 .crit-ribbon {
+          border-color: #fb923c;
+          background: linear-gradient(180deg, #3d180a, #1f0a04);
+          color: #ffedd5;
+        }
+        #crit-alert-stage.mode-spell-t4 .crit-ribbon {
+          border-color: #fef08a;
+          background: linear-gradient(180deg, #3b1025, #14081c);
+          color: #fef9c3;
+          box-shadow: 0 0 36px rgba(254, 240, 138, 0.45), 0 14px 36px rgba(0, 0, 0, 0.8);
         }
         #crit-alert-stage.mode-fumble .crit-ribbon {
           border-color: #d93838;
@@ -619,5 +668,177 @@
     }, 5200);
   }
 
-  window.Crit3D = { show, triggerFromEntry, show2DToast };
+  function playSpellCastSound(level, enabled) {
+    const ctx = getAudio(enabled); if (!ctx) return;
+    const now = ctx.currentTime;
+    const lv = Math.min(9, Math.max(1, parseInt(level, 10) || 1));
+
+    // เสียงร่ายเวทไล่ระดับความอลังการตาม Spell Level (1 -> 9)
+    const arpeggios = {
+      1: [523.25, 659.25, 783.99],
+      2: [523.25, 659.25, 783.99, 987.77],
+      3: [392.00, 493.88, 587.33, 783.99, 987.77],
+      4: [329.63, 440.00, 523.25, 659.25, 880.00],
+      5: [261.63, 329.63, 392.00, 523.25, 659.25, 1046.50],
+      6: [220.00, 277.18, 329.63, 440.00, 554.37, 880.00, 1108.73],
+      7: [196.00, 246.94, 293.66, 392.00, 587.33, 783.99, 1174.66],
+      8: [164.81, 207.65, 246.94, 329.63, 493.88, 659.25, 987.77, 1318.51],
+      9: [130.81, 196.00, 261.63, 329.63, 392.00, 523.25, 659.25, 1046.50, 1567.98]
+    };
+    const notes = arpeggios[lv] || arpeggios[1];
+    const step = lv >= 7 ? 0.055 : 0.07;
+    const sustain = 0.65 + lv * 0.14;
+
+    notes.forEach((freq, i) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      const filter = ctx.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.frequency.setValueAtTime(1400 + lv * 220, now + i * step);
+      osc.type = lv >= 5 ? 'sawtooth' : (lv >= 3 ? 'triangle' : 'sine');
+      osc.frequency.setValueAtTime(freq, now + i * step);
+      gain.gain.setValueAtTime(0.001, now + i * step);
+      gain.gain.linearRampToValueAtTime(Math.min(0.14, 0.07 + lv * 0.008), now + i * step + 0.03);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + i * step + sustain);
+      osc.connect(filter); filter.connect(gain); gain.connect(ctx.destination);
+      osc.start(now + i * step); osc.stop(now + i * step + sustain + 0.06);
+    });
+
+    // Lv.3+ เพิ่มแรงกระแทกพลังเวท (Sub-bass arcane boom) ยิ่งเวลสูงยิ่งทุ้มก้อง
+    if (lv >= 3) {
+      const sub = ctx.createOscillator();
+      const subGain = ctx.createGain();
+      sub.type = 'sine';
+      sub.frequency.setValueAtTime(110 + lv * 5, now + 0.08);
+      sub.frequency.exponentialRampToValueAtTime(Math.max(32, 62 - lv * 3), now + 0.55 + lv * 0.08);
+      subGain.gain.setValueAtTime(Math.min(0.28, 0.10 + lv * 0.022), now + 0.08);
+      subGain.gain.exponentialRampToValueAtTime(0.001, now + 0.65 + lv * 0.1);
+      sub.connect(subGain); subGain.connect(ctx.destination);
+      sub.start(now + 0.08); sub.stop(now + 0.7 + lv * 0.1);
+    }
+  }
+
+  function showSpellCast({ charName = 'Spellcaster', level = 1, isPact = false, remaining = 0, max = 1, soundEnabled = true }) {
+    ensureStylesAndDom();
+    ensureThree();
+    if (!threeRenderer) return;
+    if (critAnimId) cancelAnimationFrame(critAnimId);
+    if (critHideTimer) clearTimeout(critHideTimer);
+
+    if (dieGroup) {
+      threeScene.remove(dieGroup);
+      dieGroup = null;
+    }
+
+    const lv = Math.min(9, Math.max(1, parseInt(level, 10) || 1));
+    const tier = lv >= 7 ? 4 : (lv >= 5 ? 3 : (lv >= 3 ? 2 : 1));
+    const tierThemes = {
+      1: { mode: 'spell-t1', core: 0x0f766e, edge: 0x5eead4, ring: 0x2dd4bf, text: '#ccfbf1', rings: 1, shards: 0, title: `SPELL CAST · LEVEL ${lv}` },
+      2: { mode: 'spell-t2', core: 0x5b21b6, edge: 0xc4b5fd, ring: 0x38bdf8, text: '#ede9fe', rings: 2, shards: 4, title: `ARCANE SURGE · LEVEL ${lv}` },
+      3: { mode: 'spell-t3', core: 0xb45309, edge: 0xfde047, ring: 0xf97316, text: '#fef3c7', rings: 3, shards: 6, title: `GRAND INVOCATION · LEVEL ${lv}` },
+      4: { mode: 'spell-t4', core: 0x9f1239, edge: 0xfef08a, ring: 0x38bdf8, text: '#fef9c3', rings: 3, shards: 10, title: `MYTHIC SPELL · LEVEL ${lv}` }
+    };
+    const cfg = tierThemes[tier];
+
+    dieGroup = new THREE.Group();
+    const coreGeo = tier >= 4
+      ? new THREE.IcosahedronGeometry(0.95, 1)
+      : (tier === 3 ? new THREE.IcosahedronGeometry(0.92, 0) : (tier === 2 ? new THREE.DodecahedronGeometry(0.88, 0) : new THREE.OctahedronGeometry(0.85, 0)));
+    const coreMat = new THREE.MeshStandardMaterial({
+      color: cfg.core,
+      emissive: cfg.core,
+      emissiveIntensity: 0.35 + tier * 0.14,
+      roughness: 0.2,
+      metalness: 0.72,
+      flatShading: true
+    });
+    const coreMesh = new THREE.Mesh(coreGeo, coreMat);
+    const coreEdges = new THREE.LineSegments(
+      new THREE.EdgesGeometry(coreGeo),
+      new THREE.LineBasicMaterial({ color: cfg.edge })
+    );
+    const coreHolder = new THREE.Group();
+    coreHolder.add(coreMesh, coreEdges);
+    dieGroup.add(coreHolder);
+
+    // วงแหวนเวท 3D หมุนสวนทางกัน (1 -> 3 วงตามระดับเลเวลเวท)
+    const ringMeshes = [];
+    for (let i = 0; i < cfg.rings; i++) {
+      const rGeo = new THREE.TorusGeometry(1.18 + i * 0.2, 0.032 + tier * 0.005, 8, 40);
+      const rMat = new THREE.MeshBasicMaterial({ color: i % 2 === 0 ? cfg.edge : cfg.ring, transparent: true, opacity: 0.9 });
+      const rMesh = new THREE.Mesh(rGeo, rMat);
+      rMesh.rotation.x = Math.PI / 2 + i * 0.55;
+      rMesh.rotation.y = i * 0.7;
+      dieGroup.add(rMesh);
+      ringMeshes.push(rMesh);
+    }
+
+    // ผลึกพลังเวทโคจรรอบแกน (สำหรับเวท Lv.3+)
+    const shardOrbit = new THREE.Group();
+    if (cfg.shards > 0) {
+      const sGeo = new THREE.OctahedronGeometry(0.11 + tier * 0.02, 0);
+      const sMat = new THREE.MeshBasicMaterial({ color: cfg.edge });
+      for (let i = 0; i < cfg.shards; i++) {
+        const angle = (i / cfg.shards) * Math.PI * 2;
+        const shard = new THREE.Mesh(sGeo, sMat);
+        const radius = 1.48 + (i % 2) * 0.22;
+        shard.position.set(Math.cos(angle) * radius, Math.sin(angle * 2) * 0.35, Math.sin(angle) * radius);
+        shardOrbit.add(shard);
+      }
+      dieGroup.add(shardOrbit);
+    }
+
+    const spriteMat = new THREE.SpriteMaterial({
+      map: makeNumberTexture(`Lv.${lv}`, cfg.text),
+      transparent: true,
+      depthTest: false
+    });
+    faceSprite = new THREE.Sprite(spriteMat);
+    faceSprite.scale.set(1.12, 1.12, 1);
+    faceSprite.position.set(0, 0, 1.38);
+    dieGroup.add(faceSprite);
+    threeScene.add(dieGroup);
+
+    const stage = document.getElementById('crit-alert-stage');
+    stage.className = `active mode-${cfg.mode}`;
+    document.getElementById('crit-title').textContent = isPact ? `PACT MAGIC · LEVEL ${lv}` : cfg.title;
+    document.getElementById('crit-subtitle').textContent = charName;
+    document.getElementById('crit-formula').textContent = `Spell Slot Lv.${lv} · เหลือ ${remaining}/${max} ช่อง`;
+
+    playSpellCastSound(lv, soundEnabled);
+
+    const start = performance.now();
+    const durationMs = 3400 + tier * 450;
+    function tick(now) {
+      const elapsed = (now - start) / 1000;
+      const speedBoost = 1 + tier * 0.32;
+      coreHolder.rotation.x += 0.025 * speedBoost;
+      coreHolder.rotation.y += 0.036 * speedBoost;
+      ringMeshes.forEach((rm, idx) => {
+        const dir = idx % 2 === 0 ? 1 : -1;
+        rm.rotation.z += dir * (0.03 + idx * 0.012) * speedBoost;
+        rm.rotation.x += dir * 0.014 * speedBoost;
+      });
+      shardOrbit.rotation.y -= 0.045 * speedBoost;
+      shardOrbit.rotation.x = Math.sin(elapsed * 2.5) * 0.22;
+
+      const popScale = elapsed < 0.32
+        ? 0.22 + 0.85 * Math.sin((elapsed / 0.32) * (Math.PI / 2))
+        : (0.92 + tier * 0.04) + Math.sin(elapsed * (3 + tier)) * 0.04;
+      dieGroup.scale.setScalar(popScale);
+      faceSprite.material.opacity = elapsed > 0.25 ? Math.min(1, (elapsed - 0.25) * 3.5) : 0;
+      threeRenderer.render(threeScene, threeCam);
+      critAnimId = requestAnimationFrame(tick);
+    }
+    critAnimId = requestAnimationFrame(tick);
+
+    critHideTimer = setTimeout(() => {
+      stage.classList.remove('active');
+      setTimeout(() => {
+        if (critAnimId) { cancelAnimationFrame(critAnimId); critAnimId = null; }
+      }, 300);
+    }, durationMs);
+  }
+
+  window.Crit3D = { show, triggerFromEntry, show2DToast, showSpellCast };
 })();

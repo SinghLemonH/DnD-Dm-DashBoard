@@ -58,6 +58,30 @@ function processStateDiff(oldState, newState) {
           addCombatLogEntry(`⚠️ ${newChar.name} is now affected by [${added.join(', ')}]`);
         }
       }
+
+      // ตรวจจับการใช้ Spell Slot จริงจาก D&D Beyond (used เพิ่มขึ้น) -> ยิงเอฟเฟกต์ 3D + เสียงไปทั้ง Web & OBS
+      const oldSlots = Array.isArray(oldChar.ddbSpellSlots) ? oldChar.ddbSpellSlots : [];
+      const newSlots = Array.isArray(newChar.ddbSpellSlots) ? newChar.ddbSpellSlots : [];
+      newSlots.forEach(ns => {
+        const os = oldSlots.find(s => s.level === ns.level && !!s.isPact === !!ns.isPact);
+        if (os && ns.used > os.used) {
+          const slotLabel = ns.isPact ? `Pact Lv.${ns.level}` : `Level ${ns.level}`;
+          addCombatLogEntry(`✨ ${newChar.name} cast a ${slotLabel} spell! (${ns.remaining}/${ns.max} left)`);
+          if (global.io) {
+            global.io.emit('spell_cast', {
+              id: `spell-${Date.now()}-${newChar.id}-${ns.level}`,
+              charId: newChar.id,
+              charName: newChar.name,
+              className: newChar.class || '',
+              level: ns.level,
+              isPact: !!ns.isPact,
+              remaining: ns.remaining,
+              max: ns.max,
+              time: new Date().toISOString()
+            });
+          }
+        }
+      });
     }
   });
 }
