@@ -475,6 +475,34 @@
         body.stomp-quake .roll-card:nth-child(even) {
           animation: uiStompDropR 0.96s cubic-bezier(.22, 1.25, .36, 1) 0.03s both;
         }
+
+        /* ---- Screen Shatter / Glass Crack Overlay on Action Surge 3D Impact ---- */
+        @keyframes crackImpactFlash {
+          0%   { opacity: 0; transform: scale(0.82); }
+          10%  { opacity: 1; transform: scale(1.03); }
+          22%  { opacity: 0.96; transform: scale(1); }
+          78%  { opacity: 0.85; transform: scale(1); }
+          100% { opacity: 0; transform: scale(1.04); }
+        }
+        #screen-crack-overlay {
+          position: fixed;
+          inset: 0;
+          z-index: 9998;
+          pointer-events: none;
+          opacity: 0;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          background: radial-gradient(circle at 50% 50%, rgba(254, 240, 138, 0.32), rgba(255, 255, 255, 0.06) 35%, transparent 70%);
+        }
+        #screen-crack-overlay.shatter {
+          animation: crackImpactFlash 2.6s cubic-bezier(.16, 1, .3, 1) forwards;
+        }
+        #screen-crack-overlay svg {
+          width: 100vw;
+          height: 100vh;
+          filter: drop-shadow(0 0 8px rgba(254, 240, 138, 0.85)) drop-shadow(0 0 2px rgba(0, 0, 0, 0.9));
+        }
       `;
       document.head.appendChild(style);
     }
@@ -1378,6 +1406,49 @@
   // ============================================================
   // ⚡ FIGHTER ACTION SURGE: เสียงกระทืบเท้าศึกหนักหน่วง + แรงสั่น UI เบี้ยวตกแล้วเด้งกลับ
   // ============================================================
+  function triggerScreenShatter() {
+    ensureStylesAndDom();
+    let el = document.getElementById('screen-crack-overlay');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'screen-crack-overlay';
+      el.innerHTML = `
+        <svg viewBox="0 0 1000 600" preserveAspectRatio="none" fill="none">
+          <!-- Center impact core -->
+          <polygon points="500,282 518,295 512,318 486,315 480,294" fill="rgba(255,250,220,0.45)" stroke="#fff7cc" stroke-width="2.5"/>
+          <!-- Primary radial shatter cracks -->
+          <g stroke="#fff8dc" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" opacity="0.95">
+            <path d="M500,300 L440,220 L360,175 L250,90 L120,20"/>
+            <path d="M500,300 L565,215 L650,155 L780,70 L940,15"/>
+            <path d="M500,300 L610,285 L730,260 L875,275 L995,240"/>
+            <path d="M500,300 L585,375 L695,435 L825,525 L960,590"/>
+            <path d="M500,300 L470,405 L435,495 L380,595"/>
+            <path d="M500,300 L395,355 L270,415 L145,495 L15,575"/>
+            <path d="M500,300 L375,280 L235,245 L95,260 L5,215"/>
+            <path d="M500,300 L515,180 L495,85 L525,5"/>
+          </g>
+          <!-- Secondary spiderweb fracture rings & branches -->
+          <g stroke="#fde047" stroke-width="1.5" stroke-linecap="round" opacity="0.82">
+            <path d="M440,220 L515,180 L565,215 L610,285 L585,375 L470,405 L395,355 L375,280 Z"/>
+            <path d="M360,175 L495,85 L650,155 L730,260 L695,435 L435,495 L270,415 L235,245 Z"/>
+            <path d="M360,175 L390,110 M650,155 L700,90 M730,260 L805,195 M585,375 L645,485 M395,355 L325,475 M375,280 L290,320"/>
+          </g>
+          <!-- Bright fracture shards -->
+          <g fill="rgba(254,240,138,0.22)" stroke="#ffffff" stroke-width="1">
+            <polygon points="440,220 515,180 500,300"/>
+            <polygon points="565,215 610,285 500,300"/>
+            <polygon points="470,405 395,355 500,300"/>
+          </g>
+        </svg>
+      `;
+      document.body.appendChild(el);
+    }
+    el.classList.remove('shatter');
+    void el.offsetWidth;
+    el.classList.add('shatter');
+    setTimeout(() => el.classList.remove('shatter'), 2700);
+  }
+
   function triggerUiStompQuake() {
     document.body.classList.remove('stomp-quake');
     void document.body.offsetWidth;
@@ -1400,7 +1471,7 @@
     stomp.connect(stompGain); stompGain.connect(audioDest(ctx));
     stomp.start(now); stomp.stop(now + 0.62);
 
-    // 2. Ground Crunch / Dirt & Stone Shockwave (Low-pass noise impact)
+    // 2. Ground Crunch + Sharp Glass-Shatter Crack!
     const nDur = 0.55;
     const nBuf = ctx.createBuffer(1, Math.floor(ctx.sampleRate * nDur), ctx.sampleRate);
     const nData = nBuf.getChannelData(0);
@@ -1416,6 +1487,20 @@
     nGain.gain.exponentialRampToValueAtTime(0.001, now + nDur);
     nSrc.connect(lp); lp.connect(nGain); nGain.connect(audioDest(ctx));
     nSrc.start(now); nSrc.stop(now + nDur + 0.04);
+
+    // High crystalline glass-shatter crackle burst
+    [2800, 3950, 5200, 6400].forEach((freq, i) => {
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = 'triangle';
+      const t = now + 0.02 + i * 0.025;
+      osc.frequency.setValueAtTime(freq, t);
+      osc.frequency.exponentialRampToValueAtTime(freq * 0.45, t + 0.16);
+      g.gain.setValueAtTime(0.09, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.18);
+      osc.connect(g); g.connect(audioDest(ctx));
+      osc.start(t); osc.stop(t + 0.2);
+    });
 
     // 3. Armor Clang + Surging Heroic Brass Blast (พลังศึกพุ่งทะยาน)
     [220.0, 329.63, 440.0, 659.25].forEach((freq, i) => {
@@ -1530,10 +1615,7 @@
     if (dieGroup) { threeScene.remove(dieGroup); dieGroup = null; }
 
     const isSurge = skill === 'action_surge';
-    if (isSurge) {
-      triggerUiStompQuake();
-      playActionSurgeSound(soundEnabled);
-    } else {
+    if (!isSurge) {
       playSecondWindSound(soundEnabled);
     }
 
@@ -1576,16 +1658,44 @@
     document.getElementById('crit-formula').textContent = `${isSurge ? 'Action Surge' : 'Second Wind'} · เหลือ ${remaining}/${max} ช่อง`;
 
     const start = performance.now();
+    let impactFired = false;
+    if (isSurge) dieGroup.position.z = -5.5;
+
     function tick(now) {
       const elapsed = (now - start) / 1000;
-      coreHolder.rotation.y += isSurge ? 0.08 : 0.035;
-      coreHolder.rotation.x += isSurge ? 0.045 : 0.02;
-      ring.rotation.z += isSurge ? 0.07 : -0.04;
-      const pop = elapsed < 0.26
-        ? 0.25 + 0.92 * Math.sin((elapsed / 0.26) * (Math.PI / 2))
-        : 1.02 + Math.sin(elapsed * (isSurge ? 10 : 4)) * 0.04;
-      dieGroup.scale.setScalar(pop);
-      faceSprite.material.opacity = elapsed > 0.2 ? Math.min(1, (elapsed - 0.2) * 3.8) : 0;
+      coreHolder.rotation.y += isSurge ? 0.11 : 0.035;
+      coreHolder.rotation.x += isSurge ? 0.065 : 0.02;
+      ring.rotation.z += isSurge ? 0.09 : -0.04;
+
+      if (isSurge) {
+        // 3D พุ่งจากด้านหลังกระแทกหน้าจอเต็มแรง (0 -> 0.20s) -> จอแตก + แรงสั่น UI -> เด้งถอยกลับมากลางจอ
+        if (elapsed < 0.20) {
+          const t = elapsed / 0.20;
+          const easeIn = t * t * t;
+          dieGroup.position.z = -5.5 + 8.0 * easeIn; // พุ่งชนกล้องที่ z = +2.5
+          dieGroup.scale.setScalar(0.5 + 0.9 * easeIn);
+        } else {
+          if (!impactFired) {
+            impactFired = true;
+            triggerScreenShatter();
+            triggerUiStompQuake();
+            playActionSurgeSound(soundEnabled);
+          }
+          const after = elapsed - 0.20;
+          const recoil = Math.min(1, after / 0.35);
+          const easeOut = 1 - Math.pow(1 - recoil, 3);
+          dieGroup.position.z = 2.5 * (1 - easeOut);
+          dieGroup.scale.setScalar(1.4 - 0.36 * easeOut + Math.sin(after * 10) * 0.03);
+        }
+        faceSprite.material.opacity = elapsed > 0.28 ? Math.min(1, (elapsed - 0.28) * 4) : 0;
+      } else {
+        const pop = elapsed < 0.26
+          ? 0.25 + 0.92 * Math.sin((elapsed / 0.26) * (Math.PI / 2))
+          : 1.02 + Math.sin(elapsed * 4) * 0.04;
+        dieGroup.scale.setScalar(pop);
+        faceSprite.material.opacity = elapsed > 0.2 ? Math.min(1, (elapsed - 0.2) * 3.8) : 0;
+      }
+
       threeRenderer.render(threeScene, threeCam);
       critAnimId = requestAnimationFrame(tick);
     }
