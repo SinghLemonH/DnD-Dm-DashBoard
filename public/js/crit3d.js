@@ -533,16 +533,13 @@
           display: flex;
           align-items: center;
           justify-content: center;
+          will-change: transform, opacity;
           background: radial-gradient(circle at 50% 50%, rgba(120, 16, 8, 0.44) 0%, rgba(45, 8, 4, 0.28) 38%, transparent 72%);
         }
-        #rage-bruise-overlay.hit-1 { opacity: 0.58; animation: rageBruisePulse 0.22s ease-out forwards; }
-        #rage-bruise-overlay.hit-2 { opacity: 0.82; animation: rageBruisePulse 0.22s ease-out forwards; }
-        #rage-bruise-overlay.hit-3 { opacity: 1; animation: rageBruisePulse 0.28s ease-out forwards; }
-        #rage-bruise-overlay.fading { animation: rageBruiseFade 1.8s ease-out forwards; }
+        #rage-bruise-overlay.smash { animation: crackImpactFlash 2.4s cubic-bezier(.16, 1, .3, 1) forwards; }
         #rage-bruise-overlay svg {
           width: 100vw;
           height: 100vh;
-          filter: drop-shadow(0 0 14px rgba(180, 28, 12, 0.85)) drop-shadow(0 2px 3px rgba(0, 0, 0, 0.95));
         }
       `;
       document.head.appendChild(style);
@@ -1362,23 +1359,11 @@
       document.body.appendChild(el);
     }
     if (rageBruiseFadeTimer) clearTimeout(rageBruiseFadeTimer);
-    el.classList.remove('hit-1', 'hit-2', 'hit-3', 'fading');
+    el.classList.remove('smash');
     void el.offsetWidth;
-    el.classList.add(`hit-${Math.min(3, Math.max(1, hitNum))}`);
-
-    // สั่นหน้าจอและทุก element แรงๆ ตามจังหวะทุบ
-    document.body.classList.remove('rage-hit-quake');
-    void document.body.offsetWidth;
-    document.body.classList.add('rage-hit-quake');
-    setTimeout(() => document.body.classList.remove('rage-hit-quake'), 260);
-    if (hitNum === 3) {
-      triggerUiStompQuake();
-      rageBruiseFadeTimer = setTimeout(() => {
-        el.classList.remove('hit-1', 'hit-2', 'hit-3');
-        el.classList.add('fading');
-        setTimeout(() => el.classList.remove('fading'), 1850);
-      }, 1500);
-    }
+    el.classList.add('smash');
+    triggerUiStompQuake();
+    rageBruiseFadeTimer = setTimeout(() => el.classList.remove('smash'), 2500);
   }
 
   function playRageSlamThud(enabled, hitNum = 1) {
@@ -1479,53 +1464,37 @@
     playRageMetalSound(soundEnabled);
 
     const start = performance.now();
-    let hitCount = 0;
-    dieGroup.position.z = -4.2;
+    let impactFired = false;
+    dieGroup.position.z = -5.2;
 
     function tick(now) {
       const elapsed = (now - start) / 1000;
-      coreHolder.rotation.x += 0.07;
-      coreHolder.rotation.y += 0.095;
-      r1.rotation.z += 0.08;
-      r2.rotation.z -= 0.06;
-      r2.rotation.x += 0.035;
+      coreHolder.rotation.x += 0.065;
+      coreHolder.rotation.y += 0.09;
+      r1.rotation.z += 0.075;
+      r2.rotation.z -= 0.055;
+      r2.rotation.x += 0.03;
 
-      // ทุบจอ 3 รอบไวๆ: Hit 1 (0.15s) -> Hit 2 (0.39s) -> Hit 3 (0.63s) แล้วเด้งกลับมากลางจอ
-      if (elapsed < 0.15) {
-        const t = elapsed / 0.15;
-        const e = t * t * t;
-        dieGroup.position.z = -4.2 + 6.5 * e;
-        dieGroup.scale.setScalar(0.6 + 0.72 * e);
-      } else if (elapsed < 0.27) {
-        if (hitCount < 1) { hitCount = 1; triggerRageGroundSmash(1); playRageSlamThud(soundEnabled, 1); }
-        const t = (elapsed - 0.15) / 0.12;
-        dieGroup.position.z = 2.3 - 4.8 * t;
-        dieGroup.scale.setScalar(1.32 - 0.52 * t);
-      } else if (elapsed < 0.39) {
-        const t = (elapsed - 0.27) / 0.12;
-        const e = t * t * t;
-        dieGroup.position.z = -2.5 + 4.95 * e;
-        dieGroup.scale.setScalar(0.8 + 0.58 * e);
-      } else if (elapsed < 0.51) {
-        if (hitCount < 2) { hitCount = 2; triggerRageGroundSmash(2); playRageSlamThud(soundEnabled, 2); }
-        const t = (elapsed - 0.39) / 0.12;
-        dieGroup.position.z = 2.45 - 5.25 * t;
-        dieGroup.scale.setScalar(1.38 - 0.58 * t);
-      } else if (elapsed < 0.63) {
-        const t = (elapsed - 0.51) / 0.12;
-        const e = t * t * t;
-        dieGroup.position.z = -2.8 + 5.45 * e;
-        dieGroup.scale.setScalar(0.8 + 0.68 * e);
+      // ทุบจอหนักๆ 1 รอบเนียนๆ ลื่นๆ (0 -> 0.20s) -> รอยช้ำทุบพื้น + จอสั่น -> เด้งกลับมากลางจอ
+      if (elapsed < 0.20) {
+        const t = elapsed / 0.20;
+        const easeIn = t * t * t;
+        dieGroup.position.z = -5.2 + 7.7 * easeIn;
+        dieGroup.scale.setScalar(0.55 + 0.88 * easeIn);
       } else {
-        if (hitCount < 3) { hitCount = 3; triggerRageGroundSmash(3); playRageSlamThud(soundEnabled, 3); }
-        const after = elapsed - 0.63;
+        if (!impactFired) {
+          impactFired = true;
+          triggerRageGroundSmash();
+          playRageSlamThud(soundEnabled, 3);
+        }
+        const after = elapsed - 0.20;
         const recoil = Math.min(1, after / 0.36);
         const easeOut = 1 - Math.pow(1 - recoil, 3);
-        dieGroup.position.z = 2.65 * (1 - easeOut);
-        dieGroup.scale.setScalar(1.48 - 0.42 * easeOut + Math.sin(after * 14) * 0.045);
+        dieGroup.position.z = 2.5 * (1 - easeOut);
+        dieGroup.scale.setScalar(1.43 - 0.38 * easeOut + Math.sin(after * 12) * 0.04);
       }
 
-      faceSprite.material.opacity = elapsed > 0.68 ? Math.min(1, (elapsed - 0.68) * 4) : 0;
+      faceSprite.material.opacity = elapsed > 0.28 ? Math.min(1, (elapsed - 0.28) * 4) : 0;
       threeRenderer.render(threeScene, threeCam);
       critAnimId = requestAnimationFrame(tick);
     }
