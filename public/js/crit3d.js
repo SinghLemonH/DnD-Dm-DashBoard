@@ -493,7 +493,8 @@
           display: flex;
           align-items: center;
           justify-content: center;
-          background: radial-gradient(circle at 50% 50%, rgba(254, 240, 138, 0.32), rgba(255, 255, 255, 0.06) 35%, transparent 70%);
+          will-change: transform, opacity;
+          background: radial-gradient(circle at 50% 50%, rgba(254, 240, 138, 0.28), rgba(255, 255, 255, 0.05) 35%, transparent 70%);
         }
         #screen-crack-overlay.shatter {
           animation: crackImpactFlash 2.6s cubic-bezier(.16, 1, .3, 1) forwards;
@@ -501,7 +502,6 @@
         #screen-crack-overlay svg {
           width: 100vw;
           height: 100vh;
-          filter: drop-shadow(0 0 8px rgba(254, 240, 138, 0.85)) drop-shadow(0 0 2px rgba(0, 0, 0, 0.9));
         }
 
         /* ---- Barbarian Rage: Ground-Smash Bruised Crater Overlay + Rapid Screen Shake ---- */
@@ -1465,36 +1465,44 @@
 
     const start = performance.now();
     let impactFired = false;
-    dieGroup.position.z = -5.2;
+    dieGroup.position.z = -1.8;
 
     function tick(now) {
       const elapsed = (now - start) / 1000;
-      coreHolder.rotation.x += 0.065;
-      coreHolder.rotation.y += 0.09;
-      r1.rotation.z += 0.075;
-      r2.rotation.z -= 0.055;
-      r2.rotation.x += 0.03;
+      coreHolder.rotation.x += 0.045;
+      coreHolder.rotation.y += 0.065;
+      r1.rotation.z += 0.055;
+      r2.rotation.z -= 0.04;
+      r2.rotation.x += 0.02;
 
-      // ทุบจอหนักๆ 1 รอบเนียนๆ ลื่นๆ (0 -> 0.20s) -> รอยช้ำทุบพื้น + จอสั่น -> เด้งกลับมากลางจอ
-      if (elapsed < 0.20) {
-        const t = elapsed / 0.20;
-        const easeIn = t * t * t;
-        dieGroup.position.z = -5.2 + 7.7 * easeIn;
-        dieGroup.scale.setScalar(0.55 + 0.88 * easeIn);
+      // จังหวะช้าๆ สมูทๆ เห็นชัดทุกเฟรม:
+      // 1) 0 -> 0.42s: ง้างถอยหลังชาร์จพลัง (ให้จอ fade-in + GPU พร้อมก่อน)
+      // 2) 0.42 -> 0.84s: พุ่งเข้ากระแทกจอหนักๆ แบบ smooth ease-in
+      // 3) 0.84s+: กระแทก -> รอยช้ำทุบพื้น + เสียงทุบ + เด้งถอยกลับเนียนๆ
+      if (elapsed < 0.42) {
+        const t = elapsed / 0.42;
+        const easeOut = 1 - Math.pow(1 - t, 2);
+        dieGroup.position.z = -1.8 - 2.0 * easeOut;
+        dieGroup.scale.setScalar(0.45 + 0.42 * easeOut);
+      } else if (elapsed < 0.84) {
+        const t = (elapsed - 0.42) / 0.42;
+        const easeIn = t * t;
+        dieGroup.position.z = -3.8 + 6.15 * easeIn;
+        dieGroup.scale.setScalar(0.87 + 0.52 * easeIn);
       } else {
         if (!impactFired) {
           impactFired = true;
           triggerRageGroundSmash();
           playRageSlamThud(soundEnabled, 3);
         }
-        const after = elapsed - 0.20;
-        const recoil = Math.min(1, after / 0.36);
+        const after = elapsed - 0.84;
+        const recoil = Math.min(1, after / 0.62);
         const easeOut = 1 - Math.pow(1 - recoil, 3);
-        dieGroup.position.z = 2.5 * (1 - easeOut);
-        dieGroup.scale.setScalar(1.43 - 0.38 * easeOut + Math.sin(after * 12) * 0.04);
+        dieGroup.position.z = 2.35 * (1 - easeOut);
+        dieGroup.scale.setScalar(1.39 - 0.34 * easeOut + Math.sin(after * 8) * 0.03);
       }
 
-      faceSprite.material.opacity = elapsed > 0.28 ? Math.min(1, (elapsed - 0.28) * 4) : 0;
+      faceSprite.material.opacity = elapsed > 0.92 ? Math.min(1, (elapsed - 0.92) * 3) : 0;
       threeRenderer.render(threeScene, threeCam);
       critAnimId = requestAnimationFrame(tick);
     }
@@ -1817,21 +1825,26 @@
 
     const start = performance.now();
     let impactFired = false;
-    if (isSurge) dieGroup.position.z = -5.5;
+    if (isSurge) dieGroup.position.z = -1.8;
 
     function tick(now) {
       const elapsed = (now - start) / 1000;
-      coreHolder.rotation.y += isSurge ? 0.11 : 0.035;
-      coreHolder.rotation.x += isSurge ? 0.065 : 0.02;
-      ring.rotation.z += isSurge ? 0.09 : -0.04;
+      coreHolder.rotation.y += isSurge ? 0.075 : 0.035;
+      coreHolder.rotation.x += isSurge ? 0.045 : 0.02;
+      ring.rotation.z += isSurge ? 0.065 : -0.04;
 
       if (isSurge) {
-        // 3D พุ่งจากด้านหลังกระแทกหน้าจอเต็มแรง (0 -> 0.20s) -> จอแตก + แรงสั่น UI -> เด้งถอยกลับมากลางจอ
-        if (elapsed < 0.20) {
-          const t = elapsed / 0.20;
-          const easeIn = t * t * t;
-          dieGroup.position.z = -5.5 + 8.0 * easeIn; // พุ่งชนกล้องที่ z = +2.5
-          dieGroup.scale.setScalar(0.5 + 0.9 * easeIn);
+        // จังหวะช้าๆ สมูทๆ เห็นชัดทุกเฟรม: ง้างชาร์จ (0 -> 0.40s) -> พุ่งกระแทกจอ (0.40 -> 0.80s) -> จอแตก + เสียงทุบ & War Horn -> เด้งถอยกลับเนียนๆ
+        if (elapsed < 0.40) {
+          const t = elapsed / 0.40;
+          const easeOut = 1 - Math.pow(1 - t, 2);
+          dieGroup.position.z = -1.8 - 2.0 * easeOut;
+          dieGroup.scale.setScalar(0.45 + 0.42 * easeOut);
+        } else if (elapsed < 0.80) {
+          const t = (elapsed - 0.40) / 0.40;
+          const easeIn = t * t;
+          dieGroup.position.z = -3.8 + 6.15 * easeIn;
+          dieGroup.scale.setScalar(0.87 + 0.52 * easeIn);
         } else {
           if (!impactFired) {
             impactFired = true;
@@ -1839,13 +1852,13 @@
             triggerUiStompQuake();
             playActionSurgeSound(soundEnabled);
           }
-          const after = elapsed - 0.20;
-          const recoil = Math.min(1, after / 0.35);
+          const after = elapsed - 0.80;
+          const recoil = Math.min(1, after / 0.60);
           const easeOut = 1 - Math.pow(1 - recoil, 3);
-          dieGroup.position.z = 2.5 * (1 - easeOut);
-          dieGroup.scale.setScalar(1.4 - 0.36 * easeOut + Math.sin(after * 10) * 0.03);
+          dieGroup.position.z = 2.35 * (1 - easeOut);
+          dieGroup.scale.setScalar(1.39 - 0.34 * easeOut + Math.sin(after * 7) * 0.025);
         }
-        faceSprite.material.opacity = elapsed > 0.28 ? Math.min(1, (elapsed - 0.28) * 4) : 0;
+        faceSprite.material.opacity = elapsed > 0.88 ? Math.min(1, (elapsed - 0.88) * 3) : 0;
       } else {
         const pop = elapsed < 0.26
           ? 0.25 + 0.92 * Math.sin((elapsed / 0.26) * (Math.PI / 2))
