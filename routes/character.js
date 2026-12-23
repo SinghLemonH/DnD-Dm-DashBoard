@@ -831,7 +831,7 @@ async function fetchPartyInventory(campaignId, isRetry = false) {
       }
     );
     const raw = (response.data && response.data.data) ? response.data.data : response.data;
-    return normalizePartyInventory(raw);
+    return normalizePartyInventory(raw, campaignId);
   } catch (error) {
     if (error.response && error.response.status === 401 && !isRetry) {
       console.warn('⚠️ [PartyInv] Token expired, refreshing then retrying...');
@@ -859,7 +859,7 @@ async function fetchPartyInventoryRaw(campaignId) {
   return response.data;
 }
 
-function normalizePartyInventory(raw) {
+function normalizePartyInventory(raw, campaignId) {
   if (!raw || typeof raw !== 'object') return { coins: { pp: 0, gp: 0, ep: 0, sp: 0, cp: 0 }, items: [] };
   const c = raw.currencies || raw.currency || {};
   const coins = {
@@ -873,8 +873,20 @@ function normalizePartyInventory(raw) {
   const items = [];
   const rawInv = raw.partyItems || raw.inventory || raw.partyInventory || raw.items || [];
   if (Array.isArray(rawInv)) {
+    // กรองเฉพาะของที่อยู่ในกล่องกองกลางจริง (containerEntityId === campaignId) หรืออยู่ใน container ที่มีอยู่จริง
+    // กันไอเท็มตกค้างจาก container เก่าที่ถูกลบไปแล้วใน D&D Beyond โผล่ขึ้นมา
+    const validContainers = new Set([String(campaignId || '')]);
+    rawInv.forEach(it => {
+      if (it && it.definition && it.definition.isContainer && it.id != null) {
+        validContainers.add(String(it.id));
+      }
+    });
+
     rawInv.forEach(it => {
       if (!it) return;
+      if (campaignId && it.containerEntityId != null && !validContainers.has(String(it.containerEntityId))) {
+        return;
+      }
       const def = it.definition || it;
       const name = def.name || it.name;
       if (!name) return;
