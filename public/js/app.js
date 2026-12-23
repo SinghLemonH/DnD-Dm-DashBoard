@@ -129,15 +129,149 @@ const socket = io();
       saveLocalStash();
       if (window.__room) socket.emit('stash_update', partyStash);
     }
+    let __ddbInvFilter = 'all';
+
+    function switchTreasuryTab(tab) {
+      const ddbPane = document.getElementById('treasury-pane-ddb');
+      const manPane = document.getElementById('treasury-pane-manual');
+      const ddbBtn = document.getElementById('treasury-tab-ddb');
+      const manBtn = document.getElementById('treasury-tab-manual');
+      const showDdb = tab !== 'manual';
+      if (ddbPane) ddbPane.classList.toggle('hidden', !showDdb);
+      if (manPane) manPane.classList.toggle('hidden', showDdb);
+      if (ddbBtn) ddbBtn.classList.toggle('btn-arcane', showDdb);
+      if (manBtn) manBtn.classList.toggle('btn-arcane', !showDdb);
+    }
+
+    function setDdbInvFilter(filter) {
+      __ddbInvFilter = filter;
+      document.querySelectorAll('[data-inv-filter]').forEach(btn => {
+        btn.classList.toggle('btn-arcane', btn.getAttribute('data-inv-filter') === filter);
+      });
+      renderDdbPartyInventory();
+    }
+
+    function renderDdbPartyTreasury() {
+      const chars = window.__lastCharacters || [];
+      const sum = { pp: 0, gp: 0, ep: 0, sp: 0, cp: 0 };
+      const memberRows = [];
+
+      chars.forEach(ch => {
+        const c = ch.currencies || {
+          pp: 0,
+          gp: parseInt(String(ch.gold || '0').replace(/[^0-9]/g, ''), 10) || 0,
+          ep: 0, sp: 0, cp: 0
+        };
+        sum.pp += c.pp || 0;
+        sum.gp += c.gp || 0;
+        sum.ep += c.ep || 0;
+        sum.sp += c.sp || 0;
+        sum.cp += c.cp || 0;
+
+        const parts = [];
+        if (c.pp) parts.push(`${c.pp}pp`);
+        if (c.gp || parts.length === 0) parts.push(`${c.gp || 0}gp`);
+        if (c.ep) parts.push(`${c.ep}ep`);
+        if (c.sp) parts.push(`${c.sp}sp`);
+        if (c.cp) parts.push(`${c.cp}cp`);
+        memberRows.push({ name: ch.name, text: parts.join(' · ') });
+      });
+
+      ['pp', 'gp', 'ep', 'sp', 'cp'].forEach(k => {
+        const el = document.getElementById(`ddb-sum-${k}`);
+        if (el) el.textContent = (sum[k] || 0).toLocaleString();
+      });
+
+      const memberList = document.getElementById('ddb-member-coins-list');
+      if (memberList) {
+        if (memberRows.length === 0) {
+          memberList.innerHTML = `<div class="text-xs py-4 text-center" style="color:var(--ink-dim);">รอ sync ข้อมูลจาก D&amp;D Beyond…</div>`;
+        } else {
+          memberList.innerHTML = memberRows.map(m => `
+            <div class="stash-item-row flex items-center justify-between px-3 py-1.5 text-xs">
+              <span class="font-semibold truncate" style="color:var(--ink);">${m.name}</span>
+              <span class="mono font-bold shrink-0" style="color:var(--arcane);">${m.text}</span>
+            </div>
+          `).join('');
+        }
+      }
+
+      renderDdbPartyInventory();
+      updateTreasuryGrandTotal();
+    }
+
+    function renderDdbPartyInventory() {
+      const list = document.getElementById('ddb-party-items-list');
+      if (!list) return;
+      const chars = window.__lastCharacters || [];
+      if (chars.length === 0) {
+        list.innerHTML = `<div class="text-xs py-6 text-center" style="color:var(--ink-dim);">รอ sync ข้อมูลไอเท็มจาก D&amp;D Beyond…</div>`;
+        return;
+      }
+
+      const q = String((document.getElementById('ddb-inv-search') && document.getElementById('ddb-inv-search').value) || '').trim().toLowerCase();
+      const rows = [];
+      chars.forEach(ch => {
+        const details = Array.isArray(ch.inventoryDetails) && ch.inventoryDetails.length > 0
+          ? ch.inventoryDetails
+          : (ch.inventory || []).map(name => ({ name, qty: 1, type: 'Gear', rarity: 'Common', magic: false }));
+        details.forEach(it => {
+          const nameLow = String(it.name || '').toLowerCase();
+          const typeLow = String(it.type || '').toLowerCase();
+          const isConsumable = /(potion|scroll|water|elixir|oil|bomb|flask|rations|torch|antitoxin|healer)/i.test(nameLow) || typeLow.includes('potion') || typeLow.includes('scroll');
+          const isMagic = !!it.magic || (it.rarity && it.rarity !== 'Common') || typeLow.includes('wondrous') || typeLow.includes('ring') || typeLow.includes('wand');
+          const isGear = typeLow.includes('weapon') || typeLow.includes('armor') || typeLow.includes('shield');
+
+          if (__ddbInvFilter === 'consumable' && !isConsumable) return;
+          if (__ddbInvFilter === 'magic' && !isMagic) return;
+          if (__ddbInvFilter === 'gear' && !isGear) return;
+          if (q && !nameLow.includes(q) && !String(ch.name || '').toLowerCase().includes(q)) return;
+
+          rows.push({
+            name: it.name,
+            qty: it.qty || 1,
+            owner: ch.name,
+            rarity: it.rarity || 'Common',
+            magic: isMagic
+          });
+        });
+      });
+
+      if (rows.length === 0) {
+        list.innerHTML = `<div class="text-xs py-6 text-center" style="color:var(--ink-dim);">ไม่พบไอเท็มที่ตรงกับตัวกรอง</div>`;
+        return;
+      }
+
+      const esc = (s) => String(s || '').replace(/[&<>"']/g, ch => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[ch]));
+      list.innerHTML = rows.map(r => `
+        <div class="stash-item-row flex items-center justify-between gap-2 px-3 py-1.5 text-xs">
+          <div class="min-w-0 flex-1 flex items-center gap-2">
+            <span class="font-semibold truncate" style="color:var(--ink);">${esc(r.name)}</span>
+            ${r.magic ? `<span class="badge" style="font-size:9px;padding:1px 5px;color:var(--violet);border-color:var(--violet);">${esc(r.rarity)}</span>` : ''}
+          </div>
+          <div class="flex items-center gap-2 shrink-0">
+            <span class="mono font-bold" style="color:var(--arcane);">×${r.qty}</span>
+            <span class="badge" style="font-size:9px;padding:1px 6px;color:var(--ink-dim);">${esc(r.owner)}</span>
+          </div>
+        </div>
+      `).join('');
+    }
+
     function updateTreasuryGrandTotal() {
       const el = document.getElementById('treasury-grand-total');
       if (!el) return;
       const chars = window.__lastCharacters || [];
-      const partyGp = chars.reduce((sum, c) => sum + (parseFloat(String(c.gold || '0').replace(/[^0-9.]/g, '')) || 0), 0);
+      const partyGp = chars.reduce((sum, ch) => {
+        if (ch.currencies) {
+          const c = ch.currencies;
+          return sum + (c.pp || 0) * 10 + (c.gp || 0) + (c.ep || 0) * 0.5 + (c.sp || 0) * 0.1 + (c.cp || 0) * 0.01;
+        }
+        return sum + (parseFloat(String(ch.gold || '0').replace(/[^0-9.]/g, '')) || 0);
+      }, 0);
       const c = partyStash.coins || {};
       const stashGpEq = (c.pp || 0) * 10 + (c.gp || 0) + (c.sp || 0) * 0.1 + (c.cp || 0) * 0.01;
       const total = Math.round((partyGp + stashGpEq) * 100) / 100;
-      el.textContent = `💰 รวมทั้งตี้ + กองกลาง: ${total.toLocaleString()} gp (กองกลาง ${Math.round(stashGpEq * 100) / 100} gp)`;
+      el.textContent = `💰 รวมทั้งตี้: ${total.toLocaleString()} gp`;
     }
     function renderPartyStash() {
       const c = partyStash.coins || { pp: 0, gp: 0, sp: 0, cp: 0 };
@@ -1714,7 +1848,7 @@ const socket = io();
 
       grid.innerHTML = htmlString;
       if (grid.classList.contains('fit-all')) updateFitAllColumnCount();
-      if (typeof updateTreasuryGrandTotal === 'function') updateTreasuryGrandTotal();
+      if (typeof renderDdbPartyTreasury === 'function') renderDdbPartyTreasury();
 
       // สร้างเลขดาเมจ/ฮีลลอยขึ้นเหนือการ์ดที่ HP เปลี่ยน
       grid.querySelectorAll('.char-card[data-hp-delta]').forEach(cardEl => {

@@ -523,7 +523,28 @@ function transformCharacterData(rawData) {
   const ddbSpellSlots = extractSpellSlots(rawData);
   const origin = extractOrigin(rawData);
 
-  const gold = rawData.currencies && rawData.currencies.gp ? rawData.currencies.gp : 0;
+  const rawCurr = rawData.currencies || {};
+  const currencies = {
+    pp: rawCurr.pp || 0,
+    gp: rawCurr.gp || 0,
+    ep: rawCurr.ep || 0,
+    sp: rawCurr.sp || 0,
+    cp: rawCurr.cp || 0
+  };
+  const gold = currencies.gp;
+
+  const inventoryDetails = Array.isArray(rawData.inventory)
+    ? rawData.inventory
+        .filter(i => i && i.definition && i.definition.name)
+        .map(i => ({
+          name: i.definition.name,
+          qty: Math.max(1, parseInt(i.quantity, 10) || 1),
+          type: i.definition.filterType || i.definition.type || 'Gear',
+          rarity: i.definition.rarity || 'Common',
+          magic: !!i.definition.magic,
+          equipped: !!i.equipped
+        }))
+    : [];
 
   // D&D Beyond's condition IDs — the old map only had 6 of 15 entries and had
   // id 4 wrong (labeled "Deafened" when it's actually "Exhaustion"), which is why
@@ -566,8 +587,10 @@ function transformCharacterData(rawData) {
     deathSaves: deathSaves,
     origin: origin,
     gold: `${gold}g`,
+    currencies: currencies,
     conditions: conditions,
-    inventory: rawData.inventory ? rawData.inventory.map(i => i.definition.name) : [],
+    inventory: inventoryDetails.map(i => i.qty > 1 ? `${i.name} ×${i.qty}` : i.name),
+    inventoryDetails: inventoryDetails,
     avatarUrl: rawData.decorations?.avatarUrl || ''
   };
 }
