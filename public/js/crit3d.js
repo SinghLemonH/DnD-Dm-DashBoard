@@ -7,6 +7,25 @@
   if (window.Crit3D) return;
 
   let audioCtx = null;
+  let masterGainNode = null;
+  let masterVolume = 0.7;
+
+  function setVolume(vol) {
+    const v = Math.max(0, Math.min(1, Number(vol)));
+    if (!Number.isNaN(v)) masterVolume = v;
+    if (masterGainNode && audioCtx) {
+      masterGainNode.gain.setTargetAtTime(masterVolume, audioCtx.currentTime, 0.02);
+    }
+  }
+  function getVolume() { return masterVolume; }
+
+  // โหลดระดับเสียงเริ่มต้นจาก localStorage (ถ้ามี)
+  try {
+    const savedVol = localStorage.getItem('dm-dashboard-volume');
+    if (savedVol !== null && !Number.isNaN(parseFloat(savedVol))) {
+      masterVolume = Math.max(0, Math.min(1, parseFloat(savedVol)));
+    }
+  } catch (e) {}
   let threeScene = null;
   let threeCam = null;
   let threeRenderer = null;
@@ -297,6 +316,23 @@
         html[data-theme="midnight"] .web-roll-toast.is-maxroll .web-toast-total { color: #7cd8ff; }
         .web-roll-toast.is-fumble .web-toast-total { color: #9e1b1b; }
         html[data-theme="midnight"] .web-roll-toast.is-fumble .web-toast-total { color: #ff7a7a; }
+        /* Soft Mana Restore Toast */
+        .web-roll-toast.is-mana {
+          border-color: #2c8da8;
+          border-left-color: #5eead4;
+          background: linear-gradient(135deg, #dff6f7, #c2edf2);
+        }
+        html[data-theme="midnight"] .web-roll-toast.is-mana {
+          background: linear-gradient(135deg, #0d2b33, #081c24);
+        }
+        .web-roll-toast.is-mana .web-toast-die {
+          background: #0d3a45;
+          border-color: #5eead4;
+          color: #99f6e4;
+          animation: none;
+        }
+        .web-roll-toast.is-mana .web-toast-total { color: #0e7490; font-size: 20px; }
+        html[data-theme="midnight"] .web-roll-toast.is-mana .web-toast-total { color: #5eead4; }
       `;
       document.head.appendChild(style);
     }
@@ -321,12 +357,20 @@
   }
 
   function getAudio(enabled) {
-    if (!enabled) return null;
+    if (!enabled || masterVolume <= 0.001) return null;
     try {
-      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (!audioCtx) {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        masterGainNode = audioCtx.createGain();
+        masterGainNode.gain.value = masterVolume;
+        masterGainNode.connect(audioCtx.destination);
+      }
       if (audioCtx.state === 'suspended') audioCtx.resume();
       return audioCtx;
     } catch (e) { return null; }
+  }
+  function audioDest(ctx) {
+    return masterGainNode || ctx.destination;
   }
 
   function playNat20Sound(enabled) {
@@ -343,7 +387,7 @@
       gain.gain.setValueAtTime(0.001, now + i * 0.09);
       gain.gain.linearRampToValueAtTime(0.14, now + i * 0.09 + 0.03);
       gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.09 + 0.9);
-      osc.connect(filter); filter.connect(gain); gain.connect(ctx.destination);
+      osc.connect(filter); filter.connect(gain); gain.connect(audioDest(ctx));
       osc.start(now + i * 0.09); osc.stop(now + i * 0.09 + 0.95);
     });
     [1567.98, 2093.00].forEach((freq, i) => {
@@ -353,7 +397,7 @@
       osc.frequency.setValueAtTime(freq, now + 0.28 + i * 0.1);
       gain.gain.setValueAtTime(0.12, now + 0.28 + i * 0.1);
       gain.gain.exponentialRampToValueAtTime(0.001, now + 1.4);
-      osc.connect(gain); gain.connect(ctx.destination);
+      osc.connect(gain); gain.connect(audioDest(ctx));
       osc.start(now + 0.28 + i * 0.1); osc.stop(now + 1.45);
     });
   }
@@ -369,7 +413,7 @@
       osc.frequency.exponentialRampToValueAtTime(freq * 0.92, now + 0.55);
       gain.gain.setValueAtTime(0.11, now);
       gain.gain.exponentialRampToValueAtTime(0.001, now + 0.6);
-      osc.connect(gain); gain.connect(ctx.destination);
+      osc.connect(gain); gain.connect(audioDest(ctx));
       osc.start(now); osc.stop(now + 0.65);
     });
     [293.66, 440.00, 587.33, 739.99].forEach((freq, i) => {
@@ -382,7 +426,7 @@
       osc.frequency.setValueAtTime(freq, now + 0.08 + i * 0.05);
       gain.gain.setValueAtTime(0.11, now + 0.08 + i * 0.05);
       gain.gain.exponentialRampToValueAtTime(0.001, now + 1.15);
-      osc.connect(filter); filter.connect(gain); gain.connect(ctx.destination);
+      osc.connect(filter); filter.connect(gain); gain.connect(audioDest(ctx));
       osc.start(now + 0.08 + i * 0.05); osc.stop(now + 1.2);
     });
   }
@@ -398,7 +442,7 @@
       osc.frequency.setValueAtTime(freq, now + i * 0.06);
       gain.gain.setValueAtTime(0.13, now + i * 0.06);
       gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.06 + 0.75);
-      osc.connect(gain); gain.connect(ctx.destination);
+      osc.connect(gain); gain.connect(audioDest(ctx));
       osc.start(now + i * 0.06); osc.stop(now + i * 0.06 + 0.8);
     });
   }
@@ -418,7 +462,7 @@
       osc.frequency.exponentialRampToValueAtTime(f2, t + 0.55);
       gain.gain.setValueAtTime(0.16, t);
       gain.gain.exponentialRampToValueAtTime(0.001, t + 0.65);
-      osc.connect(filter); filter.connect(gain); gain.connect(ctx.destination);
+      osc.connect(filter); filter.connect(gain); gain.connect(audioDest(ctx));
       osc.start(t); osc.stop(t + 0.7);
     });
     const sub = ctx.createOscillator();
@@ -428,7 +472,7 @@
     sub.frequency.exponentialRampToValueAtTime(34, now + 0.55);
     subGain.gain.setValueAtTime(0.28, now);
     subGain.gain.exponentialRampToValueAtTime(0.001, now + 0.6);
-    sub.connect(subGain); subGain.connect(ctx.destination);
+    sub.connect(subGain); subGain.connect(audioDest(ctx));
     sub.start(now); sub.stop(now + 0.65);
   }
 
@@ -700,7 +744,7 @@
       gain.gain.setValueAtTime(0.001, now + i * step);
       gain.gain.linearRampToValueAtTime(Math.min(0.14, 0.07 + lv * 0.008), now + i * step + 0.03);
       gain.gain.exponentialRampToValueAtTime(0.001, now + i * step + sustain);
-      osc.connect(filter); filter.connect(gain); gain.connect(ctx.destination);
+      osc.connect(filter); filter.connect(gain); gain.connect(audioDest(ctx));
       osc.start(now + i * step); osc.stop(now + i * step + sustain + 0.06);
     });
 
@@ -713,7 +757,7 @@
       sub.frequency.exponentialRampToValueAtTime(Math.max(32, 62 - lv * 3), now + 0.55 + lv * 0.08);
       subGain.gain.setValueAtTime(Math.min(0.28, 0.10 + lv * 0.022), now + 0.08);
       subGain.gain.exponentialRampToValueAtTime(0.001, now + 0.65 + lv * 0.1);
-      sub.connect(subGain); subGain.connect(ctx.destination);
+      sub.connect(subGain); subGain.connect(audioDest(ctx));
       sub.start(now + 0.08); sub.stop(now + 0.7 + lv * 0.1);
     }
   }
@@ -840,5 +884,90 @@
     }, durationMs);
   }
 
-  window.Crit3D = { show, triggerFromEntry, show2DToast, showSpellCast };
+  // เสียงฟื้นฟูมานา "หวืดดด" ยาวๆ นุ่มๆ เหมือนเติมน้ำลงขวด (เบา ไม่ดังกระแทกหู)
+  function playManaRestoreSound(enabled) {
+    const ctx = getAudio(enabled); if (!ctx) return;
+    const now = ctx.currentTime;
+    const dur = 1.65;
+
+    // 1. Filtered noise sweep upward (เสียงไหล/เติมน้ำ หวืดดด ยาวๆ)
+    const bufferSize = Math.floor(ctx.sampleRate * dur);
+    const noiseBuf = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+    const data = noiseBuf.getChannelData(0);
+    let lastOut = 0;
+    for (let i = 0; i < bufferSize; i++) {
+      const white = Math.random() * 2 - 1;
+      data[i] = (lastOut + 0.04 * white) / 1.04;
+      lastOut = data[i];
+    }
+    const noise = ctx.createBufferSource();
+    noise.buffer = noiseBuf;
+
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.Q.setValueAtTime(5.5, now);
+    bp.frequency.setValueAtTime(220, now);
+    bp.frequency.exponentialRampToValueAtTime(1450, now + dur * 0.88);
+
+    const nGain = ctx.createGain();
+    nGain.gain.setValueAtTime(0.001, now);
+    nGain.gain.linearRampToValueAtTime(0.16, now + 0.35);
+    nGain.gain.linearRampToValueAtTime(0.11, now + dur * 0.78);
+    nGain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+
+    noise.connect(bp); bp.connect(nGain); nGain.connect(audioDest(ctx));
+    noise.start(now); noise.stop(now + dur + 0.05);
+
+    // 2. Soft harmonic sine glide (เสียงเรืองแสงเติมพลังนุ่มๆ เบาๆ)
+    const osc = ctx.createOscillator();
+    const oGain = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(196, now);
+    osc.frequency.exponentialRampToValueAtTime(587.33, now + dur * 0.9);
+    oGain.gain.setValueAtTime(0.001, now);
+    oGain.gain.linearRampToValueAtTime(0.055, now + 0.35);
+    oGain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+    osc.connect(oGain); oGain.connect(audioDest(ctx));
+    osc.start(now); osc.stop(now + dur + 0.05);
+  }
+
+  function showManaRestore({ charName = 'Spellcaster', totalRestored = 1, levelsRestored = [], soundEnabled = true }) {
+    ensureStylesAndDom();
+    playManaRestoreSound(soundEnabled);
+
+    let stack = document.getElementById('web-dice-toast-stack');
+    if (!stack) {
+      stack = document.createElement('div');
+      stack.id = 'web-dice-toast-stack';
+      document.body.appendChild(stack);
+    }
+
+    const lvText = Array.isArray(levelsRestored) && levelsRestored.length > 0
+      ? `Lv.${levelsRestored.join(', ')}`
+      : 'Spell Slots';
+    const SVG_DROP = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/></svg>';
+
+    const card = document.createElement('div');
+    card.className = 'web-roll-toast is-mana';
+    card.innerHTML = `
+      <div class="web-toast-die">${SVG_DROP}</div>
+      <div class="web-toast-meta">
+        <div class="web-toast-head">
+          <span class="web-toast-name">${escapeHtml(charName)}</span>
+          <span class="web-toast-tag">MANA REFILL</span>
+        </div>
+        <div class="web-toast-sub">ฟื้นฟูช่องเวท (${escapeHtml(lvText)})</div>
+      </div>
+      <div class="web-toast-total">+${escapeHtml(String(totalRestored))}</div>
+    `;
+
+    stack.appendChild(card);
+    while (stack.children.length > 3) stack.firstElementChild.remove();
+    setTimeout(() => {
+      card.classList.add('leaving');
+      setTimeout(() => card.remove(), 440);
+    }, 4200);
+  }
+
+  window.Crit3D = { show, triggerFromEntry, show2DToast, showSpellCast, showManaRestore, setVolume, getVolume };
 })();

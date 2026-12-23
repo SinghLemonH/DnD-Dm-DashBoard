@@ -59,12 +59,16 @@ function processStateDiff(oldState, newState) {
         }
       }
 
-      // ตรวจจับการใช้ Spell Slot จริงจาก D&D Beyond (used เพิ่มขึ้น) -> ยิงเอฟเฟกต์ 3D + เสียงไปทั้ง Web & OBS
+      // ตรวจจับการใช้ Spell Slot (used เพิ่ม) และฟื้นฟู Spell Slot (used ลด เช่น Short/Long Rest)
       const oldSlots = Array.isArray(oldChar.ddbSpellSlots) ? oldChar.ddbSpellSlots : [];
       const newSlots = Array.isArray(newChar.ddbSpellSlots) ? newChar.ddbSpellSlots : [];
+      let totalRestored = 0;
+      const levelsRestored = [];
+
       newSlots.forEach(ns => {
         const os = oldSlots.find(s => s.level === ns.level && !!s.isPact === !!ns.isPact);
-        if (os && ns.used > os.used) {
+        if (!os) return;
+        if (ns.used > os.used) {
           const slotLabel = ns.isPact ? `Pact Lv.${ns.level}` : `Level ${ns.level}`;
           addCombatLogEntry(`✨ ${newChar.name} cast a ${slotLabel} spell! (${ns.remaining}/${ns.max} left)`);
           if (global.io) {
@@ -80,8 +84,26 @@ function processStateDiff(oldState, newState) {
               time: new Date().toISOString()
             });
           }
+        } else if (ns.used < os.used) {
+          const diff = os.used - ns.used;
+          totalRestored += diff;
+          levelsRestored.push(ns.level);
         }
       });
+
+      if (totalRestored > 0) {
+        addCombatLogEntry(`💧 ${newChar.name} restored ${totalRestored} spell slot(s) (Lv.${levelsRestored.join(', ')})`);
+        if (global.io) {
+          global.io.emit('spell_restore', {
+            id: `mana-${Date.now()}-${newChar.id}`,
+            charId: newChar.id,
+            charName: newChar.name,
+            totalRestored,
+            levelsRestored,
+            time: new Date().toISOString()
+          });
+        }
+      }
     }
   });
 }

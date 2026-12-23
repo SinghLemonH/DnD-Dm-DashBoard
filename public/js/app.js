@@ -449,7 +449,7 @@ const socket = io();
           osc.type = 'triangle';
           osc.frequency.setValueAtTime(freq, now + i * 0.05);
           osc.frequency.exponentialRampToValueAtTime(freq * 1.22, now + i * 0.05 + 0.12);
-          gain.gain.setValueAtTime(0.12, now + i * 0.05);
+          gain.gain.setValueAtTime(0.12 * getSoundVolume(), now + i * 0.05);
           gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.05 + 0.16);
           osc.connect(gain); gain.connect(ctx.destination);
           osc.start(now + i * 0.05); osc.stop(now + i * 0.05 + 0.18);
@@ -642,6 +642,12 @@ const socket = io();
     socket.on('spell_cast', (ev) => {
       if (!ev || !window.Crit3D || !window.Crit3D.showSpellCast) return;
       window.Crit3D.showSpellCast({ ...ev, soundEnabled: isSoundEnabled() });
+    });
+
+    // เมื่อมีคนฟื้นฟู Spell Slot (Short/Long Rest) -> เสียงหวืดดดเติมมานาเบาๆ + การ์ดมุมขวาล่าง
+    socket.on('spell_restore', (ev) => {
+      if (!ev || !window.Crit3D || !window.Crit3D.showManaRestore) return;
+      window.Crit3D.showManaRestore({ ...ev, soundEnabled: isSoundEnabled() });
     });
 
     // ไอคอน eye/eye-off ใช้ร่วมกันหลายจุด (การ์ด, HP monster, รหัสห้อง ฯลฯ) — ย้ายมาไว้บนสุดเพราะโค้ด room-code ต้องใช้ทันทีตอนโหลดหน้า
@@ -1696,7 +1702,33 @@ const socket = io();
     // ============================================================
     // Sound cues (generated tones, no audio files needed)
     // ============================================================
-    function isSoundEnabled() { return localStorage.getItem('dm-dashboard-sound') !== 'off'; }
+    function getSoundVolume() {
+      const saved = localStorage.getItem('dm-dashboard-volume');
+      const v = saved !== null ? parseFloat(saved) : 0.7;
+      return Number.isNaN(v) ? 0.7 : Math.max(0, Math.min(1, v));
+    }
+    function onVolumeChange(percentVal) {
+      const pct = Math.max(0, Math.min(100, parseInt(percentVal, 10) || 0));
+      const vol = pct / 100;
+      try { localStorage.setItem('dm-dashboard-volume', String(vol)); } catch (e) {}
+      if (window.Crit3D && window.Crit3D.setVolume) window.Crit3D.setVolume(vol);
+      const readout = document.getElementById('volume-readout');
+      if (readout) readout.textContent = `${pct}%`;
+      if (window.__appMasterGain && window.__audioCtx) {
+        window.__appMasterGain.gain.setTargetAtTime(vol, window.__audioCtx.currentTime, 0.02);
+      }
+    }
+    (function initVolumeSlider() {
+      const vol = getSoundVolume();
+      const pct = Math.round(vol * 100);
+      const slider = document.getElementById('volume-slider');
+      const readout = document.getElementById('volume-readout');
+      if (slider) slider.value = pct;
+      if (readout) readout.textContent = `${pct}%`;
+      if (window.Crit3D && window.Crit3D.setVolume) window.Crit3D.setVolume(vol);
+    })();
+
+    function isSoundEnabled() { return localStorage.getItem('dm-dashboard-sound') !== 'off' && getSoundVolume() > 0; }
     function toggleSound() {
       const enabled = isSoundEnabled();
       localStorage.setItem('dm-dashboard-sound', enabled ? 'off' : 'on');

@@ -52,7 +52,11 @@
         <button onclick="openMapViewer()" class="btn px-3 py-2 text-xs inline-flex items-center gap-1.5" title="เปิดดูแผนที่แคมเปญแบบชัดเต็มจอ"><span class="ico-wrap" data-ico="map" data-ico-size="14"></span> Maps</button>
         <button onclick="copyObsOverlayLink()" class="btn px-3 py-2 text-xs inline-flex items-center gap-1.5" title="คัดลอกลิงก์ OBS Browser Source"><span class="ico-wrap" data-ico="broadcast" data-ico-size="14"></span> OBS</button>
         <button id="theme-toggle-btn" onclick="toggleTheme()" class="btn px-2.5 py-2 text-xs inline-flex items-center" title="สลับธีม (Adventure Parchment / Midnight Tavern)"><span class="ico-wrap" data-ico="moon" data-ico-size="14"></span></button>
-        <button id="sound-toggle-btn" onclick="toggleSound()" class="btn px-2.5 py-2 text-xs inline-flex items-center" title="เปิด/ปิดเสียงแจ้งเตือน"><span class="ico-wrap" data-ico="volume" data-ico-size="14"></span></button>
+        <div class="room-pill flex items-center gap-1.5 px-2.5 py-1 rounded" title="ปรับระดับความดังเสียงทั้งหมดในเว็บ">
+          <button id="sound-toggle-btn" onclick="toggleSound()" class="icon-btn" style="width:24px;height:24px;" title="เปิด/ปิดเสียงแจ้งเตือน"><span class="ico-wrap" data-ico="volume" data-ico-size="13"></span></button>
+          <input id="volume-slider" type="range" min="0" max="100" value="70" oninput="onVolumeChange(this.value)" class="w-16 cursor-pointer" style="accent-color:#f0b854;" />
+          <span id="volume-readout" class="mono text-[10px] w-7 text-right">70%</span>
+        </div>
       </div>
     </div>
     <div class="relative z-10 flex flex-wrap items-center gap-2 pt-3 border-t" style="border-color:rgba(240,184,84,0.22);">

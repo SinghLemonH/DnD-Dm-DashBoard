@@ -181,6 +181,7 @@
     <button class="test-btn" onclick="simSpell(3)">Spell Lv.3</button>
     <button class="test-btn" onclick="simSpell(5)">Spell Lv.5</button>
     <button class="test-btn" onclick="simSpell(9)">Spell Lv.9</button>
+    <button class="test-btn" onclick="simMana()">Mana Refill</button>
   </div>
 
   <div id="banner-stack" class="pos-bottom-right"></div>
@@ -192,6 +193,11 @@
   const pos = params.get('pos') || 'bottom-right';
   const theme = params.get('theme') || 'parchment';
   const soundEnabled = params.get('sound') !== 'off';
+  const volParam = params.get('vol');
+  if (volParam !== null && window.Crit3D && window.Crit3D.setVolume) {
+    const parsed = parseFloat(volParam);
+    if (!Number.isNaN(parsed)) window.Crit3D.setVolume(parsed > 1 ? parsed / 100 : parsed);
+  }
   const isTest = params.get('test') === '1';
 
   if (theme === 'dark') document.body.classList.add('theme-dark');
@@ -283,6 +289,15 @@
     if (!ev || !window.Crit3D || !window.Crit3D.showSpellCast) return;
     window.Crit3D.showSpellCast({ ...ev, soundEnabled });
   });
+  socket.on('spell_restore', (ev) => {
+    if (!ev || !window.Crit3D || !window.Crit3D.showManaRestore) return;
+    window.Crit3D.showManaRestore({ ...ev, soundEnabled });
+  });
+
+  window.simMana = function () {
+    if (!window.Crit3D || !window.Crit3D.showManaRestore) return;
+    window.Crit3D.showManaRestore({ charName: 'Calder', totalRestored: 3, levelsRestored: [1, 2], soundEnabled });
+  };
 
   window.simSpell = function (lv) {
     if (!window.Crit3D || !window.Crit3D.showSpellCast) return;
