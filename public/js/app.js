@@ -2578,17 +2578,10 @@ const socket = io();
         return `
           <div class="mb-4 p-2.5 rounded-lg rage-panel ${r.active ? 'is-raging' : ''}">
             <div class="flex items-center justify-between mb-2">
-              <span class="text-[11px] uppercase font-bold inline-flex items-center gap-1" style="color:${r.active ? '#ff6a00' : 'var(--rose)'};">${dndIco('swords', 12)} RAGE SLOTS ${r.isLiveDdb ? '<span class="badge" style="font-size:9px;padding:1px 5px;color:var(--emerald);border-color:var(--emerald);">LIVE</span>' : ''} ${r.active ? '<span class="badge" style="font-size:9px;padding:1px 5px;background:#b91c1c;color:#fff3c4;border-color:#ff9442;">RAGING</span>' : ''}</span>
+              <span class="text-[11px] uppercase font-bold inline-flex items-center gap-1" style="color:${r.active ? '#ff6a00' : 'var(--rose)'};">${dndIco('swords', 12)} RAGE SLOTS ${r.isLiveDdb ? '<span class="badge" style="font-size:9px;padding:1px 5px;color:var(--emerald);border-color:var(--emerald);">LIVE</span>' : ''}</span>
               <span class="mono text-xs font-bold" style="color:var(--rose);">${rem}/${r.max}</span>
             </div>
-            <div class="flex items-center justify-between gap-2 mb-2">
-              <div class="flex items-center gap-1.5">${pips}</div>
-              ${r.used > 0 ? `<button onclick="restoreBarbarianRageSlot('${char.id}', '${safeName}', ${r.max})" class="btn btn-emerald px-2 py-0.5 text-[10px]" title="คืน Rage Slot 1 ช่อง (เสียงผ่อนคลาย)">+ คืน Slot</button>` : ''}
-            </div>
-            <div class="flex gap-1.5">
-              <button onclick="triggerBarbarianRage('${char.id}', '${safeName}', ${r.max})" class="btn btn-rose flex-1 py-1 text-xs" ${rem <= 0 ? 'disabled' : ''}>RAGE! (3D + กรอบไฟ)</button>
-              ${r.active ? `<button onclick="endBarbarianRage('${char.id}', '${safeName}', ${r.max})" class="btn btn-emerald px-2.5 py-1 text-xs" title="ดับไฟรอบจอ / จบ Rage">สงบลง</button>` : ''}
-            </div>
+            <div class="flex items-center gap-1.5">${pips}</div>
           </div>`;
       }
 
