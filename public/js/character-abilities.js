@@ -76,6 +76,7 @@
       note: 'พันธะ Ruby–Chara: ห้ามแยกห่างจาก Chara เกิน 30 ฟุต (6 ช่อง)!',
       actions: [
         { name: 'ร่ายเวท Cleric (Lv.1-3)', tag: 'Disciple of Life', desc: 'เวทฮีลทุกบทบวก HP เพิ่มอีก 2 + เลเวลช่องเวท! (เช่น Cure Wounds, Mass Healing Word, Spirit Guardians, Revivify)' },
+        { name: 'ถ่ายทอดมานาผ่านพันธะ (Mana Transfer)', tag: 'Action · ให้ Chara', desc: 'จ่าย 1 Action เพื่อมอบ Spell Slot (มานา) ของตัวเองเลเวลไหนก็ได้ไปให้ Chara (ต้องอยู่ในระยะพันธะ 30 ฟุต)' },
         { name: 'Channel Divinity: Preserve Life', tag: '1 ครั้ง / Short Rest', desc: 'แจกฮีลรวม 25 HP (5 × Cleric Lv) ให้เพื่อนใน 30 ฟุต (ฮีลได้ไม่เกินครึ่ง Max HP)' },
         { name: 'Channel Divinity: Turn / Destroy Undead', tag: 'CR ≤ 1/2 ตายทันที', desc: 'ไล่ผี/Undead ใน 30 ฟุต (WIS Save) ตัวที่ CR ≤ 1/2 สลายทันที' },
         { name: 'โจมตีอาวุธ / Cantrip (Sacred Flame / Toll the Dead)', tag: 'Action', desc: 'โจมตีหรือใช้ Help / Dodge / สั่งน้อง Owlbear' }
@@ -98,6 +99,7 @@
       note: 'พันธะ Ruby–Chara: ห้ามห่างจาก Ruby เกิน 30 ฟุต (6 ช่อง) · มี 5 Sorcery Points',
       actions: [
         { name: 'ร่ายเวท Sorcerer (Lv.1-3)', tag: 'Fireball / Lightning Bolt', desc: 'ปลดล็อกเวท Lv.3 สุดแรง + Cantrip ยิงแรงขึ้น 2 ลูก (เช่น Fire Bolt 2d10)' },
+        { name: 'ถ่ายทอดมานาผ่านพันธะ (Mana Transfer)', tag: 'Action · ให้ Ruby', desc: 'จ่าย 1 Action เพื่อมอบ Spell Slot (มานา) ของตัวเองเลเวลไหนก็ได้ไปให้ Ruby (ต้องอยู่ในระยะพันธะ 30 ฟุต)' },
         { name: 'สั่งน้อง Owlbear / ใช้ไอเท็ม', tag: 'Action', desc: 'ร่วมสั่งน้อง Owlbear (1 Action + 1 Bonus) หรือใช้ไอเท็มเวท' }
       ],
       bonusActions: [
@@ -154,16 +156,19 @@
         { name: 'Opportunity Attack', tag: 'Melee', desc: 'โจมตีศัตรูที่เดินออกนอกระยะ' }
       ],
       specials: [
-        { name: 'Jack of All Trades & Song of Rest', tag: 'Passive', desc: 'บวกครึ่ง Proficiency ให้ Skill ที่ไม่ถนัด (รวม Initiative!) · ร้องเพลงตอน Short Rest บวกฮีล 1d6' }
+        { name: 'Jack of All Trades', tag: 'Passive', desc: 'บวกครึ่ง Proficiency ให้ Skill Check ที่ไม่ได้ชำนาญทุกอย่าง (รวมถึงการทอย Initiative ด้วย!)' },
+        { name: 'Song of Rest', tag: 'Active · Short Rest', desc: 'ร้องเพลงหรือบรรเลงดนตรีระหว่าง Short Rest เพื่อช่วยให้ตัวเองและเพื่อนที่ใช้ Hit Dice ฟื้น HP เพิ่มอีก 1d6' }
       ]
     },
     {
       match: 'xin zhao',
       displayName: 'Xin Zhao',
       subtitle: 'Human · Fighter (Champion) Lv.5',
-      note: 'Improved Critical (ทอย 19-20 โจมตีติดคริ!) · Extra Attack (ตี 2 ครั้ง) · +5 ft. Speed ถาวรหลังเมนูอำลา',
+      note: 'Improved Critical (ทอย 19-20 โจมตีติดคริ!) · Extra Attack (ตี 2 ครั้ง) · สกิลเฉพาะตัวสายหอก (LoL Homebrew)',
       actions: [
         { name: 'Extra Attack (โจมตี 2 ครั้ง)', tag: 'Crit 19-20!', desc: 'แทงหอกหรือยิงธนูได้ 2 ครั้งต่อ 1 Action (ทอย 19 หรือ 20 ตอนโจมตี = Critical Hit ทันที!)' },
+        { name: 'Dash Attack (พุ่งแทง)', tag: '1 ครั้ง / Short Rest', desc: 'พุ่งเข้าโจมตีศัตรูในระยะ 15 ฟุตทันที' },
+        { name: 'Crescent Guard (อันติของ Xin Zhao)', tag: '1 ครั้ง / Short Rest', desc: 'กวาดหอกเลือกศัตรู 1 ตัวให้อยู่ในวงอันติ ส่วนศัตรูตัวอื่นทั้งหมดถูกปัดกระเด็นออก 20 ฟุต · คนที่อยู่นอกระยะ 20 ฟุตไม่สามารถโจมตีหรือยิงเข้าได้ 1 เทิร์น!' },
         { name: 'Action Surge (เร่งแอคชั่นเพิ่ม)', tag: '1 ครั้ง / Short Rest', desc: 'ได้ Action เพิ่มอีก 1 เต็มๆ ในเทิร์นนี้ (รวมตีได้สูงสุด 4 ครั้งในเทิร์นเดียว!)' },
         { name: 'Grapple / Shove', tag: 'แทน 1 การโจมตี', desc: 'ผลักศัตรูล้ม Prone หรือจับล็อกแล้วแทงซ้ำ' }
       ],
@@ -174,8 +179,8 @@
         { name: 'Opportunity Attack', tag: 'Melee (Crit 19-20)', desc: 'แทงศัตรูที่เดินหนีออกนอกระยะประชิด' }
       ],
       specials: [
-        { name: 'Improved Critical (Champion)', tag: '19-20 on Attack', desc: 'ทอย d20 ได้ 19 หรือ 20 เฉพาะตอนโจมตี ติด Critical Hit ทันที (ขึ้น 3D Alert พิเศษทั้งเว็บและ OBS!)' },
-        { name: 'เมนูอำลาเชฟเอลฟ์', tag: 'Permanent Buff', desc: 'หลังผ่านศึกกลางทะเล ได้ Walking Speed +5 ฟุตถาวร' }
+        { name: 'Passive Attack (คอมโบ 3 ฮิต)', tag: 'Passive · ทุกๆ 3 ครั้ง', desc: 'ทุกครั้งที่โจมตีครบ 3 ครั้ง ศัตรูต้องทอย CON Save ถ้าไม่ผ่านจะถูก Knock Up ทำให้ Speed = 0 ในเทิร์นหน้าของศัตรูตัวนั้น และ Xin Zhao ฮีลตัวเอง 1d4 + Proficiency (+3)', rollBtn: { sides: 4, count: 1, modifier: 3, label: 'Xin Zhao Passive Heal' } },
+        { name: 'Improved Critical (Champion)', tag: '19-20 on Attack', desc: 'ทอย d20 ได้ 19 หรือ 20 เฉพาะตอนโจมตี ติด Critical Hit ทันที (ขึ้น 3D Alert พิเศษทั้งเว็บและ OBS!)' }
       ]
     }
   ];
