@@ -203,6 +203,12 @@ const ABILITY_SUBTYPE = {
 };
 
 function getAbilityModifier(rawData, statId, modifiers) {
+  // 1. เช็ค overrideStats ก่อน (ถ้าผู้เล่นตั้งค่า Override ไว้ใน D&D Beyond)
+  if (Array.isArray(rawData.overrideStats)) {
+    const ov = rawData.overrideStats.find(s => s && s.id === statId && s.value != null);
+    if (ov) return Math.floor((ov.value - 10) / 2);
+  }
+
   let score = 10;
   if (rawData.stats) {
     const stat = rawData.stats.find(s => s.id === statId);
@@ -252,7 +258,11 @@ function calculateInitiativeBonus(rawData, modifiers, dexModifier, totalLevel) {
     if (mod.subType === 'initiative') {
       if (mod.type === 'bonus') bonus += (mod.value || 0);
       if (mod.type === 'proficiency') hasProficiency = true;
-      if (mod.type === 'half-proficiency') hasHalfProficiency = true;
+      if (mod.type === 'half-proficiency' || mod.type === 'half-proficiency-round-up') hasHalfProficiency = true;
+    }
+    // Bard Jack of All Trades ('ability-checks' half-proficiency) มีผลกับ Initiative ด้วยตามกฎ 5e
+    if (mod.subType === 'ability-checks' && (mod.type === 'half-proficiency' || mod.type === 'half-proficiency-round-up')) {
+      hasHalfProficiency = true;
     }
   });
 
@@ -265,10 +275,17 @@ function calculateInitiativeBonus(rawData, modifiers, dexModifier, totalLevel) {
 // ---- Saving Throws (6 abilities) ----
 function calculateSavingThrows(abilityMods, modifiers, profBonus) {
   const result = {};
+  let globalSaveBonus = 0;
+  modifiers.forEach(mod => {
+    if (mod.subType === 'saving-throws' && mod.type === 'bonus') {
+      globalSaveBonus += (mod.value || 0);
+    }
+  });
+
   Object.entries(ABILITY_IDS).forEach(([abilityName]) => {
     const subType = `${abilityName}-saving-throws`;
     let isProficient = false;
-    let bonusExtra = 0;
+    let bonusExtra = globalSaveBonus;
     modifiers.forEach(mod => {
       if (mod.subType === subType) {
         if (mod.type === 'proficiency') isProficient = true;
@@ -304,17 +321,27 @@ const SKILL_LIST = [
 ];
 
 function calculateAbilityChecks(abilityMods, modifiers, profBonus) {
+  // ตรวจ Global Ability Checks modifiers (เช่น Bard Jack of All Trades หรือ Stone of Good Luck)
+  let globalHalfProf = false;
+  let globalSkillBonus = 0;
+  modifiers.forEach(mod => {
+    if (mod.subType === 'ability-checks') {
+      if (mod.type === 'half-proficiency' || mod.type === 'half-proficiency-round-up') globalHalfProf = true;
+      if (mod.type === 'bonus') globalSkillBonus += (mod.value || 0);
+    }
+  });
+
   return SKILL_LIST.map(skill => {
     let isProficient = false;
     let isExpertise = false;
-    let hasHalfProficiency = false;
-    let bonusExtra = 0;
+    let hasHalfProficiency = globalHalfProf;
+    let bonusExtra = globalSkillBonus;
 
     modifiers.forEach(mod => {
       if (mod.subType === skill.key) {
         if (mod.type === 'proficiency') isProficient = true;
         if (mod.type === 'expertise') isExpertise = true;
-        if (mod.type === 'half-proficiency') hasHalfProficiency = true;
+        if (mod.type === 'half-proficiency' || mod.type === 'half-proficiency-round-up') hasHalfProficiency = true;
         if (mod.type === 'bonus') bonusExtra += (mod.value || 0);
       }
     });
@@ -379,7 +406,29 @@ function sumItemAcModifiers(item, def) {
   return sum;
 }
 
-function calculateAC(rawData, modifiers, dexModifier) {
+const STAT_ID_TO_NAME = {
+  1: 'strength', 2: 'dexterity', 3: 'constitution',
+  4: 'intelligence', 5: 'wisdom', 6: 'charisma'
+};
+
+function calculateAC(rawData, modifiers, abilityMods) {
+  const dexModifier = typeof abilityMods === 'number' ? abilityMods : (abilityMods?.dexterity || 0);
+  const modsObj = typeof abilityMods === 'object' && abilityMods ? abilityMods : { dexterity: dexModifier };
+
+  // เช็ค Manual AC Override / Bonus จาก characterValues ของ D&D Beyond (typeId 1 = override, 2/3 = bonus)
+  let manualAcOverride = null;
+  let manualAcBonus = 0;
+  if (Array.isArray(rawData.characterValues)) {
+    rawData.characterValues.forEach(cv => {
+      if (!cv || cv.value == null) return;
+      if (cv.typeId === 1) manualAcOverride = parseInt(cv.value, 10);
+      if (cv.typeId === 2 || cv.typeId === 3) manualAcBonus += (parseInt(cv.value, 10) || 0);
+    });
+  }
+  if (manualAcOverride !== null && !Number.isNaN(manualAcOverride)) {
+    return manualAcOverride;
+  }
+
   let acOverride = 0;
   modifiers.forEach(mod => {
     if (mod.subType === 'armor-class' && mod.type === 'set') {
@@ -407,8 +456,6 @@ function calculateAC(rawData, modifiers, dexModifier) {
 
       if (isArmorItem(def)) {
         armorEquipped = true;
-        // Some payloads leave armorClass null on light armor and expect the 11/12 base;
-        // fall back sensibly by tier rather than silently dropping the armor entirely.
         const tier = armorTierFromDef(def);
         const tierBaseFallback = tier === 'heavy' ? 16 : tier === 'medium' ? 13 : 11;
         baseAc = def.armorClass != null ? def.armorClass : tierBaseFallback;
@@ -424,18 +471,48 @@ function calculateAC(rawData, modifiers, dexModifier) {
     });
   }
 
+  // ถ้าไม่ได้ใส่เกราะ: คำนวณ Unarmored Defense / Draconic Resilience (unarmored-armor-class)
+  // ใน D&D Beyond: Draconic Resilience (2014) ส่ง { type:'set', subType:'unarmored-armor-class', value:3 }
+  // Draconic Resilience (2024) ส่ง { type:'set', subType:'unarmored-armor-class', statId:6 } (CHA)
+  // Barbarian Unarmored Defense ส่ง { type:'set', subType:'unarmored-armor-class', statId:3 } (CON)
+  // Monk Unarmored Defense ส่ง { type:'set', subType:'unarmored-armor-class', statId:5 } (WIS)
+  let unarmoredExtra = 0;
+  if (!armorEquipped) {
+    let bestUnarmoredBase = 10 + dexModifier;
+    modifiers.forEach(mod => {
+      if (mod.subType !== 'unarmored-armor-class') return;
+      if (mod.type === 'set') {
+        let candidate = 10 + dexModifier;
+        if (mod.statId && STAT_ID_TO_NAME[mod.statId]) {
+          candidate = 10 + dexModifier + (modsObj[STAT_ID_TO_NAME[mod.statId]] || 0);
+        } else if (mod.value != null) {
+          // DDB บางเวอร์ชันเก็บ value: 3 (บวกเพิ่มจาก 10+DEX = 13+DEX) หรือ value: 13 (ฐานใหม่ + DEX)
+          candidate = mod.value >= 10 ? (mod.value + dexModifier) : (10 + mod.value + dexModifier);
+        }
+        if (candidate > bestUnarmoredBase) bestUnarmoredBase = candidate;
+      } else if (mod.type === 'bonus') {
+        unarmoredExtra += (mod.value || 0);
+      }
+    });
+    baseAc = bestUnarmoredBase - dexModifier;
+    dexBonusAllowed = dexModifier;
+  }
+
   let acBonusFromMods = 0;
   modifiers.forEach(mod => {
     if (mod.subType === 'armor-class' && mod.type === 'bonus') {
       acBonusFromMods += (mod.value || 0);
     }
+    if (armorEquipped && mod.subType === 'armored-armor-class' && mod.type === 'bonus') {
+      acBonusFromMods += (mod.value || 0);
+    }
   });
 
-  let finalAc = baseAc + dexBonusAllowed + shieldBonus + acBonusFromMods + itemEnchantmentBonus;
+  let finalAc = baseAc + dexBonusAllowed + shieldBonus + acBonusFromMods + itemEnchantmentBonus + unarmoredExtra + manualAcBonus;
   if (acOverride > finalAc) finalAc = acOverride;
 
   if (process.env.DEBUG_AC) {
-    console.log(`[AC debug] ${rawData.name || '?'}: armorEquipped=${armorEquipped} baseAc=${baseAc} dex=${dexBonusAllowed} shield=${shieldBonus} mods=${acBonusFromMods} itemEnchant=${itemEnchantmentBonus} override=${acOverride} => ${finalAc}`);
+    console.log(`[AC debug] ${rawData.name || '?'}: armorEquipped=${armorEquipped} baseAc=${baseAc} dex=${dexBonusAllowed} shield=${shieldBonus} mods=${acBonusFromMods} itemEnchant=${itemEnchantmentBonus} unarmoredExtra=${unarmoredExtra} override=${acOverride} => ${finalAc}`);
   }
 
   return finalAc;
@@ -651,7 +728,7 @@ function transformCharacterData(rawData) {
   const maxHp = overrideHp > 0 ? overrideHp : calculatedMaxHp;
   const currentHp = maxHp - removedHp;
 
-  const baseAc = calculateAC(rawData, modifiers, dexModifier);
+  const baseAc = calculateAC(rawData, modifiers, abilityMods);
   const initiativeBonus = calculateInitiativeBonus(rawData, modifiers, dexModifier, totalLevel);
   const deathSaves = extractDeathSaves(rawData);
   const savingThrows = calculateSavingThrows(abilityMods, modifiers, profBonus);
@@ -956,6 +1033,8 @@ module.exports = {
   isChampionAttackCrit,
   extractSpellSlots,
   extractRageSlots,
+  calculateAC,
+  calculateAbilityChecks,
   normalizePartyInventory,
   fetchPartyInventory,
   fetchPartyInventoryRaw

@@ -4,8 +4,33 @@ const {
   isChampionAttackCrit,
   extractSpellSlots,
   extractRageSlots,
+  calculateAC,
+  calculateAbilityChecks,
   normalizePartyInventory
 } = require('../routes/character');
+
+test('Unarmored AC calculates Draconic Resilience (2014 & 2024) and Barbarian Unarmored Defense', () => {
+  // Chara (Draconic Sorcerer: DEX +2, CHA +3 -> AC 15)
+  const chara2014 = calculateAC({ inventory: [] }, [{ type: 'set', subType: 'unarmored-armor-class', value: 3 }], { dexterity: 2, charisma: 3 });
+  assert.equal(chara2014, 15);
+  const chara2024 = calculateAC({ inventory: [] }, [{ type: 'set', subType: 'unarmored-armor-class', statId: 6 }], { dexterity: 2, charisma: 3 });
+  assert.equal(chara2024, 15);
+  // Barbarian Unarmored Defense: DEX +2, CON +3 -> AC 15
+  const barbAc = calculateAC({ inventory: [] }, [{ type: 'set', subType: 'unarmored-armor-class', statId: 3 }], { dexterity: 2, constitution: 3 });
+  assert.equal(barbAc, 15);
+});
+
+test('Bard Jack of All Trades adds half-proficiency to non-proficient skills', () => {
+  const skills = calculateAbilityChecks(
+    { strength: 0, dexterity: 3, constitution: 1, intelligence: 0, wisdom: 1, charisma: 3 },
+    [{ type: 'half-proficiency', subType: 'ability-checks' }, { type: 'proficiency', subType: 'persuasion' }],
+    2
+  );
+  const athletics = skills.find(s => s.key === 'athletics');
+  const persuasion = skills.find(s => s.key === 'persuasion');
+  assert.equal(athletics.modifier, 1); // 0 STR + 1 half-prof
+  assert.equal(persuasion.modifier, 5); // 3 CHA + 2 prof
+});
 
 test('Fighter Champion Improved Critical triggers ONLY on 19 + Attack', () => {
   assert.equal(isChampionAttackCrit('Xin Zhao', 'Spear', 'to hit', 20, 1, [19], ['Xin Zhao']), true);
