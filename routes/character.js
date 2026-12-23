@@ -815,4 +815,107 @@ router.get('/:id/debug', async (req, res) => {
   }
 });
 
-module.exports = { router, fetchFromDDB, refreshAuthToken, startAuthAutoRefresh, fetchGameLog, isChampionAttackCrit };
+async function fetchPartyInventory(campaignId, isRetry = false) {
+  if (!campaignId) return null;
+  try {
+    const response = await axios.get(
+      `https://character-service.dndbeyond.com/character/v5/party/inventory/${campaignId}`,
+      {
+        params: { _: Date.now() },
+        headers: {
+          'Cookie': process.env.DDB_COOKIE,
+          'Authorization': `Bearer ${process.env.DDB_AUTH}`,
+          'Cache-Control': 'no-cache'
+        },
+        timeout: 8000
+      }
+    );
+    const raw = (response.data && response.data.data) ? response.data.data : response.data;
+    return normalizePartyInventory(raw);
+  } catch (error) {
+    if (error.response && error.response.status === 401 && !isRetry) {
+      console.warn('⚠️ [PartyInv] Token expired, refreshing then retrying...');
+      const newToken = await refreshAuthToken();
+      if (newToken) return fetchPartyInventory(campaignId, true);
+    }
+    console.error('Error fetching D&D Beyond party inventory:', error.message);
+    return null;
+  }
+}
+
+async function fetchPartyInventoryRaw(campaignId) {
+  const response = await axios.get(
+    `https://character-service.dndbeyond.com/character/v5/party/inventory/${campaignId}`,
+    {
+      params: { _: Date.now() },
+      headers: {
+        'Cookie': process.env.DDB_COOKIE,
+        'Authorization': `Bearer ${process.env.DDB_AUTH}`,
+        'Cache-Control': 'no-cache'
+      },
+      timeout: 8000
+    }
+  );
+  return response.data;
+}
+
+function normalizePartyInventory(raw) {
+  if (!raw || typeof raw !== 'object') return { coins: { pp: 0, gp: 0, ep: 0, sp: 0, cp: 0 }, items: [] };
+  const c = raw.currencies || raw.currency || {};
+  const coins = {
+    pp: parseInt(c.pp, 10) || 0,
+    gp: parseInt(c.gp, 10) || 0,
+    ep: parseInt(c.ep, 10) || 0,
+    sp: parseInt(c.sp, 10) || 0,
+    cp: parseInt(c.cp, 10) || 0
+  };
+
+  const items = [];
+  const rawInv = raw.inventory || raw.partyInventory || raw.items || [];
+  if (Array.isArray(rawInv)) {
+    rawInv.forEach(it => {
+      if (!it) return;
+      const def = it.definition || it;
+      const name = def.name || it.name;
+      if (!name) return;
+      items.push({
+        id: it.id || def.id || name,
+        name: String(name),
+        qty: Math.max(1, parseInt(it.quantity, 10) || 1),
+        type: def.filterType || def.type || 'Item',
+        rarity: def.rarity || 'Common',
+        magic: !!def.magic || (def.rarity && def.rarity !== 'Common'),
+        notes: it.notes || def.notes || ''
+      });
+    });
+  }
+
+  const rawCustom = raw.customItems || [];
+  if (Array.isArray(rawCustom)) {
+    rawCustom.forEach(it => {
+      if (!it || !it.name) return;
+      items.push({
+        id: `custom-${it.id || it.name}`,
+        name: String(it.name),
+        qty: Math.max(1, parseInt(it.quantity, 10) || 1),
+        type: 'Custom',
+        rarity: 'Common',
+        magic: false,
+        notes: it.notes || it.description || ''
+      });
+    });
+  }
+
+  return { coins, items };
+}
+
+module.exports = {
+  router,
+  fetchFromDDB,
+  refreshAuthToken,
+  startAuthAutoRefresh,
+  fetchGameLog,
+  isChampionAttackCrit,
+  fetchPartyInventory,
+  fetchPartyInventoryRaw
+};

@@ -178,16 +178,42 @@
         <p class="text-xs mt-1" style="color:var(--ink-dim);">รวมเงินและไอเท็มจริงทั้งหมดของปาร์ตี้จาก D&amp;D Beyond อัตโนมัติ พร้อมช่องกองกลางเสริม</p>
       </div>
       <div class="flex flex-wrap items-center gap-2">
-        <button id="treasury-tab-ddb" onclick="switchTreasuryTab('ddb')" class="btn btn-arcane px-3 py-1.5 text-xs inline-flex items-center gap-1.5"><span class="ico-wrap" data-ico="link" data-ico-size="13"></span> คลังจริง D&amp;D Beyond</button>
-        <button id="treasury-tab-manual" onclick="switchTreasuryTab('manual')" class="btn px-3 py-1.5 text-xs inline-flex items-center gap-1.5"><span class="ico-wrap" data-ico="bag" data-ico-size="13"></span> กองกลางเสริม</button>
+        <button id="treasury-tab-partyinv" onclick="switchTreasuryTab('partyinv')" class="btn btn-arcane px-3 py-1.5 text-xs inline-flex items-center gap-1.5"><span class="ico-wrap" data-ico="coins" data-ico-size="13"></span> กองกลาง D&amp;D Beyond</button>
+        <button id="treasury-tab-ddb" onclick="switchTreasuryTab('ddb')" class="btn px-3 py-1.5 text-xs inline-flex items-center gap-1.5"><span class="ico-wrap" data-ico="users" data-ico-size="13"></span> กระเป๋าทุกคน</button>
+        <button id="treasury-tab-manual" onclick="switchTreasuryTab('manual')" class="btn px-3 py-1.5 text-xs inline-flex items-center gap-1.5"><span class="ico-wrap" data-ico="bag" data-ico-size="13"></span> โน้ตเสริม</button>
         <div id="treasury-grand-total" class="badge mono text-xs inline-flex items-center gap-1.5" style="background:var(--surface-inset); color:var(--arcane); border-color:var(--gold); padding:5px 10px;">
           รวมทั้งตี้: 0 gp
         </div>
       </div>
     </div>
 
-    <!-- TAB 1: LIVE D&D BEYOND AGGREGATED PARTY TREASURY -->
-    <div id="treasury-pane-ddb" class="p-5 grid grid-cols-1 lg:grid-cols-12 gap-5">
+    <!-- TAB 1 (DEFAULT): REAL D&D BEYOND PARTY INVENTORY -->
+    <div id="treasury-pane-partyinv" class="p-5 grid grid-cols-1 lg:grid-cols-12 gap-5">
+      <div class="lg:col-span-4 space-y-3">
+        <div class="text-xs uppercase font-bold tracking-wider flex items-center gap-1.5" style="color:var(--ink-dim);"><span class="ico-wrap" data-ico="coins" data-ico-size="13"></span> เงินกองกลางจริง (D&amp;D Beyond Party Inventory)</div>
+        <div class="grid grid-cols-5 gap-2 text-center">
+          <div class="coin-box"><span class="coin-tag coin-pp">PP</span><div id="pi-coin-pp" class="mono font-bold text-base mt-1">0</div></div>
+          <div class="coin-box"><span class="coin-tag coin-gp">GP</span><div id="pi-coin-gp" class="mono font-bold text-base mt-1">0</div></div>
+          <div class="coin-box"><span class="coin-tag coin-sp">EP</span><div id="pi-coin-ep" class="mono font-bold text-base mt-1">0</div></div>
+          <div class="coin-box"><span class="coin-tag coin-sp">SP</span><div id="pi-coin-sp" class="mono font-bold text-base mt-1">0</div></div>
+          <div class="coin-box"><span class="coin-tag coin-cp">CP</span><div id="pi-coin-cp" class="mono font-bold text-base mt-1">0</div></div>
+        </div>
+        <div class="text-[11px] leading-relaxed p-2.5 rounded" style="background:var(--surface-inset); border:1px dashed var(--border); color:var(--ink-dim);">
+          ดึงข้อมูลตรงจากแท็บ <strong>PARTY INVENTORY</strong> ของแคมเปญใน D&amp;D Beyond แบบ Live (อัปเดตอัตโนมัติเมื่อเพิ่ม/ลบของหรือเงินใน D&amp;D Beyond)
+        </div>
+      </div>
+      <div class="lg:col-span-8 flex flex-col">
+        <div class="flex items-center justify-between gap-2 mb-3">
+          <div class="text-xs uppercase font-bold tracking-wider flex items-center gap-1.5" style="color:var(--ink-dim);"><span class="ico-wrap" data-ico="bag" data-ico-size="13"></span> ของในกองกลางปาร์ตี้ (<span id="pi-item-count">0</span> ชิ้น)</div>
+        </div>
+        <div id="pi-items-list" class="space-y-1.5 max-h-64 overflow-y-auto scrollbar-fantasy pr-1">
+          <div class="text-xs py-6 text-center" style="color:var(--ink-dim);">กำลังดึง Party Inventory จาก D&amp;D Beyond…</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 2: LIVE D&D BEYOND AGGREGATED ALL-MEMBER INVENTORY -->
+    <div id="treasury-pane-ddb" class="p-5 grid grid-cols-1 lg:grid-cols-12 gap-5 hidden">
       <div class="lg:col-span-5 space-y-3">
         <div class="text-xs uppercase font-bold tracking-wider flex items-center gap-1.5" style="color:var(--ink-dim);"><span class="ico-wrap" data-ico="coins" data-ico-size="13"></span> เงินรวมจริงของปาร์ตี้ (D&amp;D Beyond)</div>
         <div id="ddb-party-coins-grid" class="grid grid-cols-5 gap-2 text-center">

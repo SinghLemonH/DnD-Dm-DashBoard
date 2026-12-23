@@ -4,6 +4,7 @@ const characterModule = require('./character');
 const router = express.Router();
 
 let cachedCampaignState = [];
+let cachedPartyInventory = { coins: { pp: 0, gp: 0, ep: 0, sp: 0, cp: 0 }, items: [] };
 let combatLog = [{ id: 1, round: 'System', text: 'Dashboard initialized' }];
 let logIdCounter = 2;
 
@@ -33,6 +34,7 @@ async function fetchCampaignCharacterIds(campaignId) {
 function getLatestState() {
   return {
     characters: cachedCampaignState,
+    partyInventory: cachedPartyInventory,
     combatLog: combatLog
   };
 }
@@ -172,12 +174,23 @@ async function pollOnce() {
   }
 
   const promises = characterIds.map(id => characterModule.fetchFromDDB(id));
-  const results = await Promise.all(promises);
+  const campId = (process.env.CAMPAIGN_ID || '').trim();
+  const partyInvPromise = /^\d+$/.test(campId)
+    ? characterModule.fetchPartyInventory(campId)
+    : Promise.resolve(null);
+
+  const [results, partyInv] = await Promise.all([Promise.all(promises), partyInvPromise]);
   const validResults = results.filter(char => char !== null);
 
-  if (validResults.length > 0) {
-    processStateDiff(cachedCampaignState, validResults);
-    cachedCampaignState = validResults;
+  if (partyInv) {
+    cachedPartyInventory = partyInv;
+  }
+
+  if (validResults.length > 0 || partyInv) {
+    if (validResults.length > 0) {
+      processStateDiff(cachedCampaignState, validResults);
+      cachedCampaignState = validResults;
+    }
 
     if (global.io) {
       global.io.emit('campaign_update', getLatestState());
@@ -204,6 +217,17 @@ async function startPolling() {
 
 router.get('/', (req, res) => {
   res.json(getLatestState());
+});
+
+router.get('/party-inventory-debug', async (req, res) => {
+  try {
+    const campId = (process.env.CAMPAIGN_ID || '').trim();
+    if (!campId) return res.status(400).json({ error: 'No CAMPAIGN_ID' });
+    const raw = await characterModule.fetchPartyInventoryRaw(campId);
+    res.json(raw);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
 });
 
 // บังคับให้ sync ทันที ไม่ต้องรอรอบ polling ถัดไป (กดจากปุ่ม "Sync now" บนหน้าเว็บ)

@@ -133,17 +133,52 @@ const socket = io();
       if (window.__room) socket.emit('stash_update', partyStash);
     }
     let __ddbInvFilter = 'all';
+    window.__lastPartyInventory = { coins: { pp: 0, gp: 0, ep: 0, sp: 0, cp: 0 }, items: [] };
 
     function switchTreasuryTab(tab) {
-      const ddbPane = document.getElementById('treasury-pane-ddb');
-      const manPane = document.getElementById('treasury-pane-manual');
-      const ddbBtn = document.getElementById('treasury-tab-ddb');
-      const manBtn = document.getElementById('treasury-tab-manual');
-      const showDdb = tab !== 'manual';
-      if (ddbPane) ddbPane.classList.toggle('hidden', !showDdb);
-      if (manPane) manPane.classList.toggle('hidden', showDdb);
-      if (ddbBtn) ddbBtn.classList.toggle('btn-arcane', showDdb);
-      if (manBtn) manBtn.classList.toggle('btn-arcane', !showDdb);
+      const tabs = ['partyinv', 'ddb', 'manual'];
+      tabs.forEach(t => {
+        const pane = document.getElementById(`treasury-pane-${t}`);
+        const btn = document.getElementById(`treasury-tab-${t}`);
+        const active = t === tab;
+        if (pane) pane.classList.toggle('hidden', !active);
+        if (btn) btn.classList.toggle('btn-arcane', active);
+      });
+    }
+
+    function renderDdbPartyInventoryBox(pi) {
+      if (pi && pi.coins) window.__lastPartyInventory = pi;
+      const cur = window.__lastPartyInventory || { coins: {}, items: [] };
+      const c = cur.coins || {};
+      ['pp', 'gp', 'ep', 'sp', 'cp'].forEach(k => {
+        const el = document.getElementById(`pi-coin-${k}`);
+        if (el) el.textContent = (c[k] || 0).toLocaleString();
+      });
+      const items = Array.isArray(cur.items) ? cur.items : [];
+      const countEl = document.getElementById('pi-item-count');
+      if (countEl) countEl.textContent = String(items.length);
+
+      const list = document.getElementById('pi-items-list');
+      if (list) {
+        if (items.length === 0) {
+          list.innerHTML = `<div class="text-xs py-6 text-center" style="color:var(--ink-dim);">ยังไม่มีไอเท็มใน Party Inventory ของ D&amp;D Beyond</div>`;
+        } else {
+          const esc = (s) => String(s || '').replace(/[&<>"']/g, ch => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[ch]));
+          list.innerHTML = items.map(it => `
+            <div class="stash-item-row flex items-center justify-between gap-2 px-3 py-2 text-xs">
+              <div class="min-w-0 flex-1">
+                <div class="flex items-center gap-2">
+                  <span class="font-semibold truncate" style="color:${it.magic ? 'var(--emerald)' : 'var(--ink)'};">${esc(it.name)}</span>
+                  <span class="badge" style="font-size:9px;padding:1px 5px;color:var(--ink-dim);">${esc(it.type || 'Item')}</span>
+                </div>
+                ${it.notes ? `<div class="text-[11px] truncate mt-0.5" style="color:var(--ink-dim);">${esc(it.notes)}</div>` : ''}
+              </div>
+              <span class="mono font-bold shrink-0" style="color:var(--arcane);">×${it.qty || 1}</span>
+            </div>
+          `).join('');
+        }
+      }
+      updateTreasuryGrandTotal();
     }
 
     function setDdbInvFilter(filter) {
@@ -271,10 +306,12 @@ const socket = io();
         }
         return sum + (parseFloat(String(ch.gold || '0').replace(/[^0-9.]/g, '')) || 0);
       }, 0);
+      const piC = (window.__lastPartyInventory && window.__lastPartyInventory.coins) || {};
+      const piGpEq = (piC.pp || 0) * 10 + (piC.gp || 0) + (piC.ep || 0) * 0.5 + (piC.sp || 0) * 0.1 + (piC.cp || 0) * 0.01;
       const c = partyStash.coins || {};
       const stashGpEq = (c.pp || 0) * 10 + (c.gp || 0) + (c.sp || 0) * 0.1 + (c.cp || 0) * 0.01;
-      const total = Math.round((partyGp + stashGpEq) * 100) / 100;
-      el.innerHTML = `${dndIco('coins', 13)} รวมทั้งตี้: ${total.toLocaleString()} gp`;
+      const total = Math.round((partyGp + piGpEq + stashGpEq) * 100) / 100;
+      el.innerHTML = `${dndIco('coins', 13)} รวมทั้งตี้: ${total.toLocaleString()} gp (กองกลาง ${Math.round(piGpEq * 100) / 100} gp)`;
     }
     function renderPartyStash() {
       const c = partyStash.coins || { pp: 0, gp: 0, sp: 0, cp: 0 };
@@ -1757,6 +1794,9 @@ const socket = io();
         renderCharacters(data.characters);
         refreshPlayerSelect(data.characters);
         syncTrackerPlayerNames(data.characters);
+      }
+      if (data && data.partyInventory) {
+        renderDdbPartyInventoryBox(data.partyInventory);
       }
       if (data && data.combatLog) {
         renderCombatLog(data.combatLog);
