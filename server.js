@@ -215,13 +215,21 @@ function rollExpression(count, sides, modifier) {
   return { rolls, total };
 }
 
+function getChampionNames() {
+  const latest = campaignRoutes.getLatestState();
+  const chars = (latest && latest.characters) || [];
+  return chars
+    .filter(c => /fighter/i.test(c.class || '') && /champion/i.test(c.subclass || ''))
+    .map(c => c.name);
+}
+
 async function pollDdbGameLog(force = false) {
   const gameId = process.env.CAMPAIGN_ID;
   if (!gameId) return;
   // Smart Polling: ไม่ยิง D&D Beyond ถ้าไม่มีใครเปิดเว็บอยู่
   if (!force && (!global.io || global.io.engine.clientsCount === 0)) return;
   try {
-    const entries = await characterRoutes.fetchGameLog(gameId);
+    const entries = await characterRoutes.fetchGameLog(gameId, false, getChampionNames());
     const freshEntries = entries.filter(e => !seenDdbRollIds.has(e.id));
     freshEntries.forEach(e => seenDdbRollIds.add(e.id));
 
@@ -246,6 +254,7 @@ function sanitizeRoomCode(raw) {
 // ลำดับเทิร์น ฯลฯ จะถูกเก็บไว้ที่นี่แล้วอัปเดตให้ทุกคนในห้องเห็นเหมือนกันทันที ไม่ใช่แค่ localStorage
 // ของเครื่องตัวเองอีกต่อไป
 const trackerStateByRoom = new Map(); // roomCode -> { combatants, currentTurnIndex, roundNumber }
+const owlbearUsedByRoom = new Map(); // roomCode -> boolean (Shared Command: 1 ครั้ง/รอบ)
 const MAX_TRACKER_COMBATANTS = 60;
 
 function getRoomTrackerState(room) {
@@ -298,6 +307,7 @@ io.on('connection', (socket) => {
       }
       // ส่งสถานะ Initiative Tracker ล่าสุดของห้องนี้ให้คนที่เพิ่งเข้ามา (หรือ [] ถ้ายังไม่มีใครตั้งอะไรไว้)
       socket.emit('tracker_init', getRoomTrackerState(room));
+      socket.emit('owlbear_state', { used: !!owlbearUsedByRoom.get(room) });
     } catch (e) {
       console.error('Error handling join_room:', e.message);
     }
@@ -318,7 +328,9 @@ io.on('connection', (socket) => {
       if (![4, 6, 8, 10, 12, 20, 100].includes(sides)) return;
 
       const { rolls, total } = rollExpression(count, sides, modifier);
-      const isCrit = sides === 20 && count === 1 && rolls[0] === 20;
+      const isNat20 = sides === 20 && count === 1 && rolls[0] === 20;
+      const isChampionCrit = characterRoutes.isChampionAttackCrit(roller, label, '', sides, count, rolls, getChampionNames());
+      const isCrit = isNat20 || isChampionCrit;
       const isFumble = sides === 20 && count === 1 && rolls[0] === 1;
       const expr = `${count}d${sides}${modifier ? (modifier > 0 ? `+${modifier}` : modifier) : ''}`;
 
@@ -327,9 +339,9 @@ io.on('connection', (socket) => {
         source: 'dashboard',
         roller, label,
         time: new Date().toISOString(),
-        isCrit, isFumble,
+        isCrit, isChampionCrit, isFumble,
         clientRollId,
-        rolls: [{ expr, total, values: rolls, isCrit, isFumble }]
+        rolls: [{ expr, total, values: rolls, isCrit, isChampionCrit, isFumble }]
       };
 
       pushDashboardEntry(room, entry);
@@ -360,10 +372,30 @@ io.on('connection', (socket) => {
       if (!room) return;
       const state = sanitizeTrackerState(payload);
       if (!state) return;
+      const prev = trackerStateByRoom.get(room);
       trackerStateByRoom.set(room, state);
       socket.to(room).emit('tracker_update', state);
+
+      // เมื่อขึ้นรอบใหม่ (roundNumber เปลี่ยน) รีเซ็ตสิทธิ์น้อง Owlbear ให้อัตโนมัติ
+      if (prev && state.roundNumber !== prev.roundNumber && owlbearUsedByRoom.get(room)) {
+        owlbearUsedByRoom.set(room, false);
+        io.to(room).emit('owlbear_state', { used: false });
+      }
     } catch (e) {
       console.error('Error handling tracker_update:', e.message);
+    }
+  });
+
+  // น้อง Owlbear Shared Command (1 ครั้ง/รอบ) — ซิงค์สถานะใช้สิทธิ์ให้ทุกคนในห้อง
+  socket.on('owlbear_toggle', (payload) => {
+    try {
+      const room = socket.data.room;
+      if (!room) return;
+      const used = !!(payload && payload.used);
+      owlbearUsedByRoom.set(room, used);
+      io.to(room).emit('owlbear_state', { used });
+    } catch (e) {
+      console.error('Error handling owlbear_toggle:', e.message);
     }
   });
 

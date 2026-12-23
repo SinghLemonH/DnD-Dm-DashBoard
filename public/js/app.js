@@ -1,29 +1,77 @@
 const socket = io();
 
     // ============================================================
-    // 🎨 2D Minimal D&D Theme Toggle (Dark Grimoire / Light Parchment)
+    // 🎨 Adventure Tabletop Theme Toggle (Vanirym Wood & Parchment / Midnight Tavern)
     // ============================================================
-    const THEME_STORAGE_KEY = 'dm-dashboard-theme';
+    const THEME_STORAGE_KEY = 'dm-dashboard-theme-v2';
     function applyTheme(theme) {
-      const isLight = theme === 'parchment';
-      document.documentElement.setAttribute('data-theme', isLight ? 'parchment' : 'obsidian');
+      const isMidnight = theme === 'midnight';
+      document.documentElement.setAttribute('data-theme', isMidnight ? 'midnight' : 'adventure');
       const btn = document.getElementById('theme-toggle-btn');
       if (btn) {
-        btn.textContent = isLight ? '🌙' : '📜';
-        btn.title = isLight ? 'สลับเป็นธีมมืด (Obsidian Grimoire)' : 'สลับเป็นธีมกระดาษ (Minimal Parchment)';
+        btn.textContent = isMidnight ? '📜' : '🌙';
+        btn.title = isMidnight ? 'สลับเป็นธีมโต๊ะผจญภัย (Vanirym Parchment)' : 'สลับเป็นธีมโรงเตี๊ยมกลางคืน (Midnight Tavern)';
       }
     }
     function toggleTheme() {
       const current = document.documentElement.getAttribute('data-theme');
-      const next = current === 'parchment' ? 'obsidian' : 'parchment';
+      const next = current === 'midnight' ? 'adventure' : 'midnight';
       try { localStorage.setItem(THEME_STORAGE_KEY, next); } catch (e) {}
       applyTheme(next);
     }
     (function initTheme() {
-      let saved = 'obsidian';
-      try { saved = localStorage.getItem(THEME_STORAGE_KEY) || 'obsidian'; } catch (e) {}
+      let saved = 'adventure';
+      try { saved = localStorage.getItem(THEME_STORAGE_KEY) || 'adventure'; } catch (e) {}
       applyTheme(saved);
     })();
+
+    // คัดลอกลิงก์ OBS Browser Source Overlay (พื้นใส + 2D Banner + 3D Crit Alert)
+    function copyObsOverlayLink() {
+      const url = new URL('/overlay.html', window.location.origin);
+      if (window.__room) url.searchParams.set('room', window.__room);
+      url.searchParams.set('pos', 'bottom-right');
+      url.searchParams.set('theme', 'parchment');
+      const link = url.toString();
+      navigator.clipboard.writeText(link)
+        .then(() => alert(`📺 คัดลอกลิงก์ OBS Overlay แล้ว!\n\n${link}\n\nวางใน OBS → Browser Source (แนะนำ 1920x1080)\nทิป: เติม &test=1 ต่อท้ายเพื่อลองกดเทส Nat 20 / Xin Zhao 19 / Nat 1 ในเบราว์เซอร์ได้`))
+        .catch(() => alert('ลิงก์ OBS Overlay:\n' + link));
+    }
+
+    // ============================================================
+    // 🦉 น้อง Owlbear Shared Command (1 ครั้ง/รอบ — ซิงค์ทั้งห้อง)
+    // ============================================================
+    window.__owlbearUsed = false;
+    function renderOwlbearStatus() {
+      const btn = document.getElementById('owlbear-status-btn');
+      if (!btn) return;
+      if (window.__owlbearUsed) {
+        btn.className = 'btn btn-rose px-3.5 py-2 text-xs whitespace-nowrap';
+        btn.textContent = '⏳ ใช้สิทธิ์รอบนี้แล้ว (คลิกเพื่อรีเซ็ต)';
+      } else {
+        btn.className = 'btn btn-emerald px-3.5 py-2 text-xs whitespace-nowrap';
+        btn.textContent = '✅ พร้อมออกศึก (1 ครั้ง/รอบ)';
+      }
+    }
+    function toggleOwlbearUsed() {
+      if (!window.__room) { openRoomModal(); return; }
+      window.__owlbearUsed = !window.__owlbearUsed;
+      renderOwlbearStatus();
+      socket.emit('owlbear_toggle', { used: window.__owlbearUsed });
+    }
+    function rollOwlbear(sides, count, modifier, label) {
+      if (!window.__room) { openRoomModal(); return; }
+      socket.emit('roll_dice', {
+        roller: '🦉 น้อง Owlbear',
+        sides,
+        count,
+        modifier,
+        label
+      });
+    }
+    socket.on('owlbear_state', (data) => {
+      window.__owlbearUsed = !!(data && data.used);
+      renderOwlbearStatus();
+    });
 
     // ไอคอน eye/eye-off ใช้ร่วมกันหลายจุด (การ์ด, HP monster, รหัสห้อง ฯลฯ) — ย้ายมาไว้บนสุดเพราะโค้ด room-code ต้องใช้ทันทีตอนโหลดหน้า
     const ICON_EYE = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:block"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>';
@@ -350,7 +398,7 @@ const socket = io();
       }).join('');
 
       const exprHtml = entry.rolls.map(r => {
-        const critTag = r.isCrit ? ' ✨' : (r.isFumble ? ' 💥' : '');
+        const critTag = r.isChampionCrit ? ' ⚔️ CHAMPION CRIT 19!' : (r.isCrit ? ' ✨ NAT 20!' : (r.isFumble ? ' 💀 NAT 1' : ''));
         const valuesDetail = r.values && r.values.length > 1 ? ` (${r.values.join(', ')})` : '';
         return `<span class="mono">${r.expr}</span>${valuesDetail}${critTag}`;
       }).join(' + ');

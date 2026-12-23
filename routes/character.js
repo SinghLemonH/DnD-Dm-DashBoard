@@ -61,7 +61,7 @@ function decodeUserIdFromToken(token) {
   }
 }
 
-async function fetchGameLog(gameId, isRetry = false) {
+async function fetchGameLog(gameId, isRetry = false, championNames = []) {
   const userId = decodeUserIdFromToken(process.env.DDB_AUTH || '');
   if (!userId) {
     console.warn('⚠️ [GameLog] Cannot decode userId from DDB_AUTH token yet, skipping this poll.');
@@ -83,24 +83,48 @@ async function fetchGameLog(gameId, isRetry = false) {
         timeout: 8000
       }
     );
-    return normalizeGameLogMessages(response.data && response.data.data ? response.data.data : []);
+    return normalizeGameLogMessages(response.data && response.data.data ? response.data.data : [], championNames);
   } catch (error) {
     if (error.response && error.response.status === 401 && !isRetry) {
       console.warn('⚠️ [GameLog] Token expired, refreshing then retrying game log fetch...');
       const newToken = await refreshAuthToken();
-      if (newToken) return fetchGameLog(gameId, true);
+      if (newToken) return fetchGameLog(gameId, true, championNames);
     }
     console.error('Error fetching D&D Beyond game log:', error.message);
     return [];
   }
 }
 
+// ตรวจ Improved Critical (19-20) สำหรับ Fighter (Champion) — เฉพาะการทอยโจมตี (Attack / to hit) เท่านั้น
+function isChampionAttackCrit(roller, label, rollType, sides, count, values, championNames = []) {
+  if (sides !== 20 || count !== 1 || !values || values[0] !== 19) return false;
+  const rollerLower = String(roller || '').toLowerCase();
+  const isChampion =
+    /xin\s*zhao/i.test(rollerLower) ||
+    (Array.isArray(championNames) && championNames.some(n => n && rollerLower.includes(String(n).toLowerCase())));
+  if (!isChampion) return false;
+
+  const rt = String(rollType || '').toLowerCase().trim();
+  if (rt) {
+    return rt === 'to hit' || rt === 'attack';
+  }
+  // กรณีทอยจาก Dashboard เอง (ไม่มี rollType จาก DDB) ต้องมีคำว่าโจมตี/อาวุธใน label และไม่ใช่ save/check
+  const lbl = String(label || '').toLowerCase();
+  if (!lbl) return false;
+  if (/(save|saving|check|init|perception|athletics|acrobatics|stealth|insight|persuasion|investigation|survival|nature|history|religion|arcana|medicine|deception|intimidation|performance|sleight|animal|\b(str|dex|con|int|wis|cha)\b)/i.test(lbl)) {
+    return false;
+  }
+  return /(attack|to hit|strike|spear|bow|longbow|shortbow|sword|halberd|javelin|dagger|axe|glaive|pike|lance|unarmed|หอก|ธนู|โจมตี|ฟัน|แทง)/i.test(lbl);
+}
+
 // แปลงข้อความดิบจาก D&D Beyond ให้เป็นรูปแบบเดียวกับ dice log ของแดชบอร์ดเอง
 // (รองรับข้อความที่มีหลาย roll มัดมาด้วยกัน เช่น attack + damage ในข้อความเดียว)
-function normalizeGameLogMessages(messages) {
+function normalizeGameLogMessages(messages, championNames = []) {
   return messages
     .filter(m => m.eventType === 'dice/roll/fulfilled' && m.data && Array.isArray(m.data.rolls))
     .map(m => {
+      const roller = (m.data.context && m.data.context.name) || 'Unknown';
+      const label = m.data.action || '';
       const rollsOut = m.data.rolls.map(r => {
         const set = (r.diceNotation && r.diceNotation.set && r.diceNotation.set[0]) || {};
         const dieType = set.dieType || 'd?';
@@ -110,18 +134,22 @@ function normalizeGameLogMessages(messages) {
         const values = (set.dice || []).map(d => d.dieValue);
         const total = (r.result && r.result.total) != null ? r.result.total : values.reduce((a, b) => a + b, 0) + constant;
         const expr = `${count}${dieType}${constant ? (constant > 0 ? `+${constant}` : constant) : ''}`;
-        const isCrit = sides === 20 && count === 1 && values[0] === 20;
+        const rollType = r.rollType || '';
+        const isNat20 = sides === 20 && count === 1 && values[0] === 20;
+        const isChampCrit = isChampionAttackCrit(roller, label, rollType, sides, count, values, championNames);
+        const isCrit = isNat20 || isChampCrit;
         const isFumble = sides === 20 && count === 1 && values[0] === 1;
-        return { expr, total, values, isCrit, isFumble };
+        return { expr, total, values, rollType, isCrit, isChampionCrit: isChampCrit, isFumble };
       });
 
       return {
         id: `ddb-${m.id}`,
         source: 'ddb',
-        roller: (m.data.context && m.data.context.name) || 'Unknown',
-        label: m.data.action || '',
+        roller,
+        label,
         time: new Date(parseInt(m.dateTime, 10)).toISOString(),
         isCrit: rollsOut.some(r => r.isCrit),
+        isChampionCrit: rollsOut.some(r => r.isChampionCrit),
         isFumble: rollsOut.some(r => r.isFumble) && !rollsOut.some(r => r.isCrit),
         rolls: rollsOut
       };
@@ -470,6 +498,9 @@ function transformCharacterData(rawData) {
   });
 
   const primaryClass = rawData.classes && rawData.classes[0] ? rawData.classes[0].definition.name : 'Unknown';
+  const primarySubclass = rawData.classes && rawData.classes[0]
+    ? (rawData.classes[0].subclassDefinition?.name || rawData.classes[0].subclass?.definition?.name || '')
+    : '';
   const totalLevel = rawData.classes ? rawData.classes.reduce((sum, cls) => sum + cls.level, 0) : 1;
   const profBonus = getProficiencyBonus(totalLevel);
 
@@ -514,6 +545,7 @@ function transformCharacterData(rawData) {
     id: rawData.id,
     name: rawData.name,
     class: primaryClass,
+    subclass: primarySubclass,
     level: totalLevel,
     hp: currentHp,
     maxHp: maxHp,
@@ -606,4 +638,4 @@ router.get('/:id/debug', async (req, res) => {
   }
 });
 
-module.exports = { router, fetchFromDDB, refreshAuthToken, startAuthAutoRefresh, fetchGameLog };
+module.exports = { router, fetchFromDDB, refreshAuthToken, startAuthAutoRefresh, fetchGameLog, isChampionAttackCrit };
