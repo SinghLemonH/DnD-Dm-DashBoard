@@ -2566,14 +2566,26 @@ const socket = io();
       const config = usingDdb ? ddbSlots : manualConfig;
 
       // ถ้าเป็นคลาส Barbarian ให้แสดง RAGE SLOTS แทนช่อง Spell Slot!
+      window.__prevSlotRemMap = window.__prevSlotRemMap || {};
       const barbMaxRages = getBarbarianMaxRages(char);
       if (barbMaxRages > 0 && !hasDdbSlots && manualConfig.length === 0) {
         const r = getCharRage(char);
         const rem = Math.max(0, r.max - r.used);
-        const safeName = String(char.name || 'Barbarian').replace(/'/g, "\\'");
+        const rageKey = `${char.id}-rage`;
+        const prevRem = window.__prevSlotRemMap[rageKey];
+        window.__prevSlotRemMap[rageKey] = rem;
+
         const pips = Array.from({ length: r.max }, (_, i) => {
           const isAvail = i < rem;
-          return `<span class="rage-pip ${isAvail ? 'avail' : 'spent'}" title="${isAvail ? 'พร้อมใช้งาน' : 'ใช้ไปแล้ว'}">${isAvail ? '✦' : ''}</span>`;
+          let animCls = '';
+          let delayStyle = '';
+          if (prevRem !== undefined && rem < prevRem && i >= rem && i < prevRem) {
+            animCls = 'pip-just-spent';
+          } else if (prevRem !== undefined && rem > prevRem && i >= prevRem && i < rem) {
+            animCls = 'pip-just-restored';
+            delayStyle = `style="animation-delay:${(i - prevRem) * 110}ms;"`;
+          }
+          return `<span class="rage-pip ${isAvail ? 'avail' : 'spent'} ${animCls}" ${delayStyle} title="${isAvail ? 'พร้อมใช้งาน' : 'ใช้ไปแล้ว'}">${isAvail ? '✦' : ''}</span>`;
         }).join('');
         return `
           <div class="mb-4 p-2.5 rounded-lg rage-panel ${r.active ? 'is-raging' : ''}">
@@ -2603,11 +2615,22 @@ const socket = io();
 
       const levelsHtml = config.map((lvl, idx) => {
         const remaining = Math.max(0, lvl.max - lvl.used);
+        const slotKey = `${char.id}-spell-${lvl.isPact ? 'p' : 's'}${lvl.level}`;
+        const prevRem = window.__prevSlotRemMap[slotKey];
+        window.__prevSlotRemMap[slotKey] = remaining;
+
         const boxes = Array.from({ length: lvl.max }, (_, i) => {
-          // ช่องที่ยังเหลืออยู่ = แสดงเป็นเม็ดสว่าง (available), ช่องที่ใช้ไปแล้ว = จาง/ขีดฆ่า (used)
           const isRemaining = i < remaining;
+          let animCls = '';
+          let delayStyle = '';
+          if (prevRem !== undefined && remaining < prevRem && i >= remaining && i < prevRem) {
+            animCls = 'pip-just-spent';
+          } else if (prevRem !== undefined && remaining > prevRem && i >= prevRem && i < remaining) {
+            animCls = 'pip-just-restored';
+            delayStyle = `style="animation-delay:${(i - prevRem) * 110}ms;"`;
+          }
           const clickAttr = usingDdb ? '' : `onclick="toggleSpellBox('${char.id}', ${idx}, ${i})"`;
-          return `<span class="spell-checkbox ${isRemaining ? 'used' : ''}" ${clickAttr} title="${usingDdb ? `เหลือ ${remaining}/${lvl.max} (Live D&D Beyond)` : 'คลิกเพื่อสลับใช้/คืนสล็อต'}">${isRemaining ? '✦' : ''}</span>`;
+          return `<span class="spell-checkbox ${isRemaining ? 'used' : ''} ${animCls}" ${delayStyle} ${clickAttr} title="${usingDdb ? `เหลือ ${remaining}/${lvl.max} (Live D&D Beyond)` : 'คลิกเพื่อสลับใช้/คืนสล็อต'}">${isRemaining ? '✦' : ''}</span>`;
         }).join('');
         const tag = lvl.isPact ? `Pact ${lvl.level}` : `Lv ${lvl.level}`;
         const delBtn = usingDdb ? '' : `<button onclick="removeSpellLevel('${char.id}', ${idx})" class="text-xs ml-1" style="color:var(--rose-bright);" title="ลบเลเวลนี้">✕</button>`;

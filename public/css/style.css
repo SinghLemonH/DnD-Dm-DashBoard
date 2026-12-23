@@ -361,6 +361,29 @@ html[data-theme="midnight"] .card {
   opacity: 0.45;
 }
 
+/* ---- Juicy Spell Slot & Rage Pip Spend / Staggered Restore Animations ---- */
+@keyframes pipPopSpend {
+  0%   { transform: scale(1); filter: brightness(1); background: var(--violet); color: #ffffff; opacity: 1; }
+  28%  { transform: scale(1.42) rotate(16deg); filter: brightness(1.7); box-shadow: 0 0 14px rgba(196, 181, 253, 0.9); opacity: 1; }
+  75%  { transform: scale(0.55) rotate(-18deg); opacity: 0.25; }
+  100% { transform: scale(1) rotate(0deg); opacity: 0.45; }
+}
+@keyframes ragePipPopSpend {
+  0%   { transform: scale(1); background: linear-gradient(180deg, #dc2626, #991b1b); color: #fde68a; opacity: 1; }
+  28%  { transform: scale(1.48) rotate(-14deg); filter: brightness(1.8); box-shadow: 0 0 16px rgba(255, 110, 0, 0.95); opacity: 1; }
+  75%  { transform: scale(0.5) rotate(20deg); opacity: 0.25; }
+  100% { transform: scale(1) rotate(0deg); opacity: 0.45; }
+}
+@keyframes pipPopRestore {
+  0%   { transform: scale(0.2) translateY(6px); opacity: 0; filter: brightness(1.9); }
+  55%  { transform: scale(1.36) translateY(-2px); opacity: 1; filter: brightness(1.45); box-shadow: 0 0 14px rgba(94, 234, 212, 0.85); }
+  100% { transform: scale(1) translateY(0); opacity: 1; filter: brightness(1); box-shadow: none; }
+}
+.spell-checkbox.pip-just-spent { animation: pipPopSpend 0.58s cubic-bezier(.22,1,.36,1); }
+.rage-pip.pip-just-spent       { animation: ragePipPopSpend 0.62s cubic-bezier(.22,1,.36,1); }
+.spell-checkbox.pip-just-restored,
+.rage-pip.pip-just-restored    { animation: pipPopRestore 0.5s cubic-bezier(.34,1.56,.64,1) backwards; }
+
 #swap-alert-stack {
   position: fixed;
   top: 20px;
