@@ -503,11 +503,23 @@ function transformCharacterData(rawData) {
     if (mod.subType === 'hit-points-per-level') hpPerLevelBonus += (mod.value || 0);
   });
 
-  const primaryClass = rawData.classes && rawData.classes[0] ? rawData.classes[0].definition.name : 'Unknown';
-  const primarySubclass = rawData.classes && rawData.classes[0]
-    ? (rawData.classes[0].subclassDefinition?.name || rawData.classes[0].subclass?.definition?.name || '')
-    : '';
-  const totalLevel = rawData.classes ? rawData.classes.reduce((sum, cls) => sum + cls.level, 0) : 1;
+  const classesList = Array.isArray(rawData.classes)
+    ? rawData.classes
+        .filter(c => c && c.definition && c.definition.name)
+        .map(c => ({
+          name: c.definition.name,
+          level: c.level || 1,
+          subclass: c.subclassDefinition?.name || c.subclass?.definition?.name || ''
+        }))
+        .sort((a, b) => b.level - a.level)
+    : [];
+  const primaryClass = classesList[0] ? classesList[0].name : 'Unknown';
+  const primarySubclass = classesList.map(c => c.subclass).filter(Boolean).join(' / ');
+  const totalLevel = classesList.length > 0 ? classesList.reduce((sum, cls) => sum + cls.level, 0) : 1;
+  const formatClassItem = (c) => c.subclass ? `${c.name} (${c.subclass})` : c.name;
+  const classSummary = classesList.length > 1
+    ? classesList.map(c => `${formatClassItem(c)} ${c.level}`).join(' / ')
+    : `${formatClassItem(classesList[0] || { name: primaryClass, subclass: '' })} · Lv ${totalLevel}`;
   const profBonus = getProficiencyBonus(totalLevel);
 
   let calculatedMaxHp = baseHp + bonusHp + ((conModifier + hpPerLevelBonus) * totalLevel);
@@ -582,6 +594,8 @@ function transformCharacterData(rawData) {
     name: rawData.name,
     class: primaryClass,
     subclass: primarySubclass,
+    classes: classesList,
+    classSummary: classSummary,
     level: totalLevel,
     hp: currentHp,
     maxHp: maxHp,
@@ -644,7 +658,7 @@ async function fetchRawDebugInfo(characterId) {
   const raw = response.data.data;
   return {
     name: raw.name,
-    classes: raw.classes ? raw.classes.map(c => ({ name: c.definition?.name, level: c.level, subclass: c.subclass?.definition?.name })) : null,
+    classes: raw.classes ? raw.classes.map(c => ({ name: c.definition?.name, level: c.level, subclass: c.subclassDefinition?.name || c.subclass?.definition?.name || null })) : null,
     spellSlots: raw.spellSlots ?? '(field not present)',
     pactMagic: raw.pactMagic ?? '(field not present)',
     deathSaves: raw.deathSaves ?? '(field not present)',

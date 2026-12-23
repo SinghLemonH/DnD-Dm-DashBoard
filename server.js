@@ -219,7 +219,12 @@ function getChampionNames() {
   const latest = campaignRoutes.getLatestState();
   const chars = (latest && latest.characters) || [];
   return chars
-    .filter(c => /fighter/i.test(c.class || '') && /champion/i.test(c.subclass || ''))
+    .filter(c => {
+      if (Array.isArray(c.classes) && c.classes.length > 0) {
+        return c.classes.some(cls => /fighter/i.test(cls.name || '') && /champion/i.test(cls.subclass || ''));
+      }
+      return /fighter/i.test(c.class || '') && /champion/i.test(c.subclass || '');
+    })
     .map(c => c.name);
 }
 

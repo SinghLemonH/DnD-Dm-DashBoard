@@ -2052,7 +2052,7 @@ const socket = io();
                 </div>
                 <div>
                     <h2 class="heading font-bold text-base leading-tight" style="color:var(--ink);">${char.name}</h2>
-                    <p class="text-xs mt-0.5" style="color:var(--ink-dim);">${char.class} · Lv ${char.level}</p>
+                    <p class="text-xs mt-0.5" style="color:var(--ink-dim);">${char.classSummary || `${char.class} · Lv ${char.level}`}</p>
                 </div>
             </div>
 
