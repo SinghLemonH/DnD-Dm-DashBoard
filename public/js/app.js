@@ -811,6 +811,52 @@ const socket = io();
       window.Crit3D.showFighterSkill({ ...ev, soundEnabled: isSoundEnabled() });
     });
 
+    // ============================================================
+    // ⚔️ Xin Zhao Custom LoL Ability Bar (เฉพาะ Character ID 157476494)
+    // ============================================================
+    const XIN_ZHAO_CHAR_ID = '157476494';
+    let xinSkillState = { dashUsed: false, ultUsed: false };
+
+    function getXinStorageKey() {
+      return `dm-dashboard-xin-skills-${window.__room || 'default'}`;
+    }
+    function loadLocalXinSkills() {
+      try {
+        const raw = JSON.parse(localStorage.getItem(getXinStorageKey()));
+        if (raw && typeof raw === 'object') return { dashUsed: !!raw.dashUsed, ultUsed: !!raw.ultUsed };
+      } catch (e) {}
+      return null;
+    }
+    function saveLocalXinSkills() {
+      try { localStorage.setItem(getXinStorageKey(), JSON.stringify(xinSkillState)); } catch (e) {}
+    }
+    function toggleXinSkill(key) {
+      if (key !== 'dashUsed' && key !== 'ultUsed') return;
+      xinSkillState[key] = !xinSkillState[key];
+      saveLocalXinSkills();
+      playWeaponSwapCue();
+      if (window.__room) {
+        socket.emit('xin_skills_toggle', xinSkillState);
+      }
+      if (window.__lastCharacters) renderCharacters(window.__lastCharacters);
+    }
+    socket.on('xin_skills_init', (st) => {
+      if (st && (st.dashUsed || st.ultUsed)) {
+        xinSkillState = { dashUsed: !!st.dashUsed, ultUsed: !!st.ultUsed };
+        saveLocalXinSkills();
+      } else {
+        const local = loadLocalXinSkills();
+        if (local) xinSkillState = local;
+      }
+      if (window.__lastCharacters) renderCharacters(window.__lastCharacters);
+    });
+    socket.on('xin_skills_update', (st) => {
+      if (!st) return;
+      xinSkillState = { dashUsed: !!st.dashUsed, ultUsed: !!st.ultUsed };
+      saveLocalXinSkills();
+      if (window.__lastCharacters) renderCharacters(window.__lastCharacters);
+    });
+
     // ไอคอน eye/eye-off ใช้ร่วมกันหลายจุด (การ์ด, HP monster, รหัสห้อง ฯลฯ) — ย้ายมาไว้บนสุดเพราะโค้ด room-code ต้องใช้ทันทีตอนโหลดหน้า
     const ICON_EYE = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:block"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>';
     const ICON_EYE_OFF = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:block"><path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-2.16 3.19"/><path d="M6.61 6.61A13.53 13.53 0 0 0 2 12s3 7 10 7a9.75 9.75 0 0 0 4.16-.91"/><line x1="2" y1="2" x2="22" y2="22"/></svg>';
@@ -2711,6 +2757,30 @@ const socket = io();
             </div>`;
         };
 
+        const xinCustomHtml = String(char.id) === XIN_ZHAO_CHAR_ID ? `
+          <div class="mt-2.5 pt-2.5 border-t" style="border-color:var(--border);">
+            <div class="flex items-center justify-between mb-1.5">
+              <span class="text-[10px] uppercase font-bold tracking-wider" style="color:var(--arcane);">Xin Zhao Skills (คลิกสลับใช้/คืน)</span>
+            </div>
+            <div class="grid grid-cols-3 gap-1.5">
+              <button type="button" onclick="rollFromAbilitySheet('Xin Zhao', 4, 1, 3, 'Passive Attack Heal')" class="xin-skill-btn is-passive" title="Passive Attack (3 ฮิต): CON Save ไม่ผ่าน Knock Up Speed=0 + ฮีล 1d4+3 (คลิกเพื่อทอยฮีล!)">
+                <img src="/assets/xin-passive.png" alt="Passive" class="xin-skill-img" />
+                <span class="xin-skill-key">P</span>
+                <span class="xin-skill-label">3-Hit</span>
+              </button>
+              <button type="button" onclick="toggleXinSkill('dashUsed')" class="xin-skill-btn ${xinSkillState.dashUsed ? 'is-used' : 'is-ready'}" title="Dash Attack (1/Short Rest): พุ่งโจมตีศัตรูระยะ 15 ฟุต · คลิกสลับสถานะใช้แล้ว/พร้อมใช้">
+                <img src="/assets/xin-dash.png" alt="Dash Attack" class="xin-skill-img" />
+                <span class="xin-skill-key">E</span>
+                <span class="xin-skill-label">${xinSkillState.dashUsed ? 'USED' : 'Dash'}</span>
+              </button>
+              <button type="button" onclick="toggleXinSkill('ultUsed')" class="xin-skill-btn ${xinSkillState.ultUsed ? 'is-used' : 'is-ready'}" title="Crescent Guard (1/Short Rest): เลือก 1 ตัวในวง ปัดตัวอื่นออก 20 ฟุต + นอก 20 ฟุตโจมตีไม่เข้า 1 เทิร์น · คลิกสลับสถานะ">
+                <img src="/assets/xin-ult.png" alt="Crescent Guard" class="xin-skill-img" />
+                <span class="xin-skill-key">R</span>
+                <span class="xin-skill-label">${xinSkillState.ultUsed ? 'USED' : 'Ult'}</span>
+              </button>
+            </div>
+          </div>` : '';
+
         const fighterBlockHtml = `
           <div class="mb-4 p-2.5 rounded-lg fighter-panel">
             <div class="flex items-center justify-between mb-2">
@@ -2718,6 +2788,7 @@ const socket = io();
             </div>
             ${renderFighterRow('Action Surge', char.ddbFighter.actionSurge, 'as', 'pip-surge')}
             ${renderFighterRow('Second Wind', char.ddbFighter.secondWind, 'sw', 'pip-wind')}
+            ${xinCustomHtml}
           </div>`;
 
         if (!hasDdbSlots && manualConfig.length === 0) {

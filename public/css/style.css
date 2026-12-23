@@ -414,6 +414,60 @@ html[data-theme="midnight"] .card {
 }
 .fighter-pip.pip-just-spent { animation: ragePipPopSpend 0.6s cubic-bezier(.22,1,.36,1); }
 
+/* ---- Xin Zhao LoL Signature Ability Bar (ID 157476494 only) ---- */
+.xin-skill-btn {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  padding: 4px;
+  border-radius: 6px;
+  border: 2px solid var(--gold);
+  background: var(--panel);
+  cursor: pointer;
+  transition: transform 0.12s ease, filter 0.25s ease, opacity 0.25s ease, border-color 0.2s ease;
+}
+.xin-skill-btn:hover { transform: translateY(-2px); }
+.xin-skill-btn:active { transform: scale(0.95); }
+.xin-skill-img {
+  width: 42px;
+  height: 42px;
+  border-radius: 5px;
+  object-fit: cover;
+  border: 1.5px solid var(--border-strong);
+  display: block;
+}
+.xin-skill-key {
+  position: absolute;
+  top: 5px;
+  left: 6px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 9px;
+  font-weight: 800;
+  padding: 0 4px;
+  border-radius: 3px;
+  background: rgba(18, 12, 8, 0.88);
+  color: #f6d27a;
+  border: 1px solid #c98b1e;
+}
+.xin-skill-label {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--ink);
+}
+.xin-skill-btn.is-used {
+  border-color: var(--border);
+  opacity: 0.62;
+}
+.xin-skill-btn.is-used .xin-skill-img {
+  filter: grayscale(100%) brightness(0.65);
+}
+.xin-skill-btn.is-used .xin-skill-label {
+  color: var(--ink-dim);
+}
+
 #swap-alert-stack {
   position: fixed;
   top: 20px;

@@ -276,6 +276,7 @@ const owlbearUsedByRoom = new Map(); // roomCode -> boolean (Shared Command: 1 �
 const partyStashByRoom = new Map(); // roomCode -> { coins: { pp, gp, sp, cp }, items: [] }
 const handsStateByRoom = new Map(); // roomCode -> { [charId]: { mode: '1h'|'2h', left, right, twoHand } }
 const rageStateByRoom = new Map(); // roomCode -> { [charId]: { used, max, active } }
+const xinSkillsByRoom = new Map(); // roomCode -> { dashUsed: boolean, ultUsed: boolean }
 const MAX_TRACKER_COMBATANTS = 60;
 
 function sanitizeStashState(payload) {
@@ -356,6 +357,7 @@ io.on('connection', (socket) => {
       socket.emit('stash_init', partyStashByRoom.get(room) || null);
       socket.emit('hands_init', handsStateByRoom.get(room) || {});
       socket.emit('rage_init', rageStateByRoom.get(room) || {});
+      socket.emit('xin_skills_init', xinSkillsByRoom.get(room) || { dashUsed: false, ultUsed: false });
       socket.emit('auth_status', characterRoutes.getAuthStatus());
     } catch (e) {
       console.error('Error handling join_room:', e.message);
@@ -491,6 +493,23 @@ io.on('connection', (socket) => {
       io.to(room).emit('dice_rolled', entry);
     } catch (e) {
       console.error('Error handling test_crit_roll:', e.message);
+    }
+  });
+
+  // สกิลเฉพาะตัวของ Xin Zhao (ID 157476494) ซิงค์สถานะ พร้อมใช้ (สี) / ใช้แล้ว (สีเทา) ทั้งห้อง
+  socket.on('xin_skills_toggle', (payload) => {
+    try {
+      const room = socket.data.room;
+      if (!room || !payload) return;
+      const cur = xinSkillsByRoom.get(room) || { dashUsed: false, ultUsed: false };
+      const next = {
+        dashUsed: payload.dashUsed !== undefined ? !!payload.dashUsed : cur.dashUsed,
+        ultUsed: payload.ultUsed !== undefined ? !!payload.ultUsed : cur.ultUsed
+      };
+      xinSkillsByRoom.set(room, next);
+      io.to(room).emit('xin_skills_update', next);
+    } catch (e) {
+      console.error('Error handling xin_skills_toggle:', e.message);
     }
   });
 
