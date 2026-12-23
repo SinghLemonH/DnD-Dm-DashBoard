@@ -8,6 +8,7 @@
 <script src="/socket.io/socket.io.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="/js/icons.js"></script>
+<script src="/js/character-abilities.js"></script>
 <script src="/js/crit3d.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -67,8 +68,9 @@
   <section id="party-section" class="mb-4">
     <div class="flex items-center justify-between mb-3">
       <h2 class="heading text-lg flex items-center gap-2"><span class="ico-wrap" data-ico="shield" data-ico-size="18"></span> The Party</h2>
-      <div class="flex items-center gap-3 flex-wrap">
+      <div class="flex items-center gap-2 flex-wrap">
         <div id="hidden-players-tray" class="flex flex-wrap gap-2"></div>
+        <button onclick="openActionSheetModal()" class="btn btn-arcane px-3 py-1.5 text-xs whitespace-nowrap inline-flex items-center gap-1.5" title="เปิดดู Action / Bonus Action / Reaction / ไอเท็มพิเศษของทุกคน"><span class="ico-wrap" data-ico="book" data-ico-size="13"></span> คู่มือ Action ทั้งตี้</button>
         <button id="compact-toggle-btn" onclick="toggleCompactView()" class="btn btn-ghost px-3 py-1.5 text-xs whitespace-nowrap inline-flex items-center gap-1.5" title="ย่อการ์ดทั้งหมดให้พอดีจอเดียว โดยไม่ซ่อนข้อมูล"><span class="ico-wrap" data-ico="grid" data-ico-size="13"></span> ดู Party ทั้งหมดในจอเดียว</button>
       </div>
     </div>
@@ -455,6 +457,22 @@
       <div class="dice-3d-type" id="dice-3d-type">d20</div>
       <div id="dice-3d-canvas-wrap"></div>
       <div class="dice-3d-result" id="dice-3d-result"></div>
+    </div>
+  </div>
+
+  <!-- Action / Bonus Action / Reaction & Special Items Cheat Sheet Modal -->
+  <div id="action-sheet-backdrop" class="modal-backdrop hidden" onclick="if(event.target===this) closeActionSheetModal()">
+    <div class="modal-box" style="max-width: 980px; max-height: 90vh;">
+      <div class="modal-header flex-wrap gap-2">
+        <div class="flex items-center gap-2">
+          <h3 id="action-sheet-title" class="heading text-lg flex items-center gap-2" style="color:var(--arcane);">
+            <span class="ico-wrap" data-ico="book" data-ico-size="18"></span> คู่มือ Action &amp; สกิลประจำตัว
+          </h3>
+        </div>
+        <button onclick="closeActionSheetModal()" class="card-icon-btn">✕</button>
+      </div>
+      <div id="action-sheet-tabs" class="px-5 py-2.5 flex flex-wrap gap-1.5 border-b" style="border-color:var(--border); background:var(--surface-inset);"></div>
+      <div id="action-sheet-body" class="p-5 space-y-4"></div>
     </div>
   </div>
 

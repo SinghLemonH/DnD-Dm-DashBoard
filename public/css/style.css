@@ -321,6 +321,18 @@ html[data-theme="midnight"] .card {
   border-color: var(--gold);
 }
 
+/* ---- Action / Bonus Action / Reaction Cheat Sheet Modal ---- */
+.action-col {
+  background: var(--panel-2);
+  border: 1.5px solid var(--border);
+  border-radius: 7px;
+}
+.action-item-card {
+  background: var(--panel);
+  border: 1.5px solid var(--border);
+  border-radius: 6px;
+}
+
 #swap-alert-stack {
   position: fixed;
   top: 20px;

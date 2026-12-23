@@ -2062,6 +2062,7 @@ const socket = io();
             </div>
 
             <div class="flex items-center gap-2 mb-4">
+                <button onclick="openActionSheetModal('${char.id}')" class="btn btn-arcane px-2.5 py-1 text-[11px] inline-flex items-center gap-1" title="ดู Action / Bonus Action / Reaction และไอเท็มที่ใช้ได้">${dndIco('book', 12)} Actions</button>
                 <button onclick='openStatModal("savingThrows", ${JSON.stringify(char).replace(/'/g, "&apos;")})' class="card-icon-btn" title="Saving Throws">${dndIco('shield', 15)}</button>
                 <button onclick='openStatModal("abilityChecks", ${JSON.stringify(char).replace(/'/g, "&apos;")})' class="card-icon-btn" title="Ability Checks">${dndIco('target', 15)}</button>
                 <button onclick='openOriginSidebar(${JSON.stringify(char).replace(/'/g, "&apos;")})' class="card-icon-btn" title="Where are you from">${dndIco('scroll', 15)}</button>
@@ -2206,6 +2207,165 @@ const socket = io();
     function closeOriginSidebar() {
       document.getElementById('origin-sidebar').classList.remove('open');
       document.getElementById('origin-backdrop').classList.remove('open');
+    }
+
+    // ============================================================
+    // 📖 Action / Bonus Action / Reaction & Special Items Cheat Sheet Modal
+    // ============================================================
+    function rollFromAbilitySheet(roller, sides, count, modifier, label) {
+      if (!window.__room) { openRoomModal(); return; }
+      socket.emit('roll_dice', { roller, sides, count, modifier, label });
+    }
+
+    function openActionSheetModal(charId) {
+      const chars = window.__lastCharacters || [];
+      let targetChar = null;
+      if (charId) {
+        targetChar = chars.find(c => String(c.id) === String(charId));
+      }
+      if (!targetChar && chars.length > 0) {
+        targetChar = chars[0];
+      }
+      if (!targetChar && window.CharacterAbilities && window.CharacterAbilities.CHARACTER_SHEETS.length > 0) {
+        const first = window.CharacterAbilities.CHARACTER_SHEETS[0];
+        targetChar = { id: first.match, name: first.displayName, classSummary: first.subtitle, inventoryDetails: [] };
+      }
+      if (!targetChar) return;
+
+      renderActionSheetTabs(chars, targetChar);
+      renderActionSheetContent(targetChar);
+      document.getElementById('action-sheet-backdrop').classList.remove('hidden');
+    }
+
+    function closeActionSheetModal() {
+      document.getElementById('action-sheet-backdrop').classList.add('hidden');
+    }
+
+    function renderActionSheetTabs(chars, activeChar) {
+      const tabsEl = document.getElementById('action-sheet-tabs');
+      if (!tabsEl) return;
+      const list = chars.length > 0
+        ? chars
+        : (window.CharacterAbilities ? window.CharacterAbilities.CHARACTER_SHEETS.map(s => ({ id: s.match, name: s.displayName })) : []);
+
+      tabsEl.innerHTML = list.map(c => {
+        const isActive = String(c.id) === String(activeChar.id) || String(c.name) === String(activeChar.name);
+        return `<button onclick="openActionSheetModal('${String(c.id).replace(/'/g, "\\'")}')" class="btn ${isActive ? 'btn-arcane' : ''} px-3 py-1 text-xs">${c.name}</button>`;
+      }).join('');
+    }
+
+    function renderActionSheetContent(char) {
+      const body = document.getElementById('action-sheet-body');
+      const titleEl = document.getElementById('action-sheet-title');
+      if (!body || !window.CharacterAbilities) return;
+
+      const sheet = window.CharacterAbilities.findSheetForChar(char);
+      if (titleEl) {
+        titleEl.innerHTML = `${dndIco('book', 18)} ${sheet.displayName} <span class="text-xs font-normal" style="color:var(--ink-dim);">· ${char.classSummary || sheet.subtitle}</span>`;
+      }
+
+      const esc = (s) => String(s || '').replace(/[&<>"']/g, ch => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[ch]));
+      const renderList = (items, emptyText) => {
+        if (!items || items.length === 0) return `<div class="text-xs" style="color:var(--ink-dim);">${emptyText}</div>`;
+        return items.map(it => {
+          const rollHtml = it.rollBtn
+            ? `<div class="mt-2"><button onclick="rollFromAbilitySheet('${esc(sheet.displayName).replace(/'/g, "\\'")}', ${it.rollBtn.sides}, ${it.rollBtn.count}, ${it.rollBtn.modifier}, '${esc(it.rollBtn.label).replace(/'/g, "\\'")}')" class="btn btn-arcane px-2.5 py-1 text-[11px] inline-flex items-center gap-1">${dndIco('d20', 12)} ทอย ${it.rollBtn.count}d${it.rollBtn.sides}</button></div>`
+            : '';
+          return `
+            <div class="action-item-card p-2.5">
+              <div class="flex items-start justify-between gap-2 mb-1">
+                <strong class="text-xs leading-snug" style="color:var(--ink);">${esc(it.name)}</strong>
+                ${it.tag ? `<span class="badge" style="font-size:9px;padding:1px 6px;color:var(--ink-dim);">${esc(it.tag)}</span>` : ''}
+              </div>
+              <p class="text-xs leading-relaxed" style="color:var(--ink-dim);">${esc(it.desc)}</p>
+              ${rollHtml}
+            </div>`;
+        }).join('');
+      };
+
+      const tinkerHtml = sheet.tinkerArm ? `
+        <div class="action-col p-4 space-y-3" style="border-color:var(--gold);">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <div class="heading text-sm flex items-center gap-1.5" style="color:var(--arcane);">${dndIco('gear', 15)} แขนกลประดิษฐ์ (Tinker's Arm · Homebrew)</div>
+              <div class="text-[11px] mt-0.5" style="color:var(--ink-dim);">Bonus Action → ทอย 1d6 วัดดวง (3 ครั้ง / Long Rest)</div>
+            </div>
+            <button onclick="rollFromAbilitySheet('Calder', 6, 1, 0, 'Tinker Arm (1d6)')" class="btn btn-arcane px-3 py-1.5 text-xs inline-flex items-center gap-1.5">${dndIco('d20', 13)} ทอย 1d6 แขนกล</button>
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-2">
+            ${sheet.tinkerArm.table.map(row => `
+              <div class="action-item-card p-2.5" style="border-left:4px solid ${row.bad ? 'var(--rose)' : 'var(--emerald)'};">
+                <div class="flex items-center justify-between gap-2 mb-1">
+                  <span class="mono font-bold text-xs" style="color:${row.bad ? 'var(--rose)' : 'var(--emerald)'};">d6 = ${row.d6} · ${esc(row.title)}</span>
+                  <span class="badge" style="font-size:9px;padding:1px 6px;color:${row.bad ? 'var(--rose)' : 'var(--emerald)'};border-color:${row.bad ? 'var(--rose)' : 'var(--emerald)'};">${row.bad ? 'ผลร้าย' : 'ผลดี'}</span>
+                </div>
+                <p class="text-xs leading-relaxed" style="color:var(--ink-dim);">${esc(row.desc)}</p>
+              </div>
+            `).join('')}
+          </div>
+          <ul class="text-[11px] space-y-1 pl-4 list-disc" style="color:var(--ink-dim);">
+            ${sheet.tinkerArm.rules.map(r => `<li>${esc(r)}</li>`).join('')}
+          </ul>
+        </div>` : '';
+
+      const itemsHtml = (sheet.detectedItems && sheet.detectedItems.length > 0) ? `
+        <div class="action-col p-3.5 space-y-2">
+          <div class="action-col-head text-xs uppercase font-bold tracking-wider flex items-center gap-1.5" style="color:var(--violet);">
+            ${dndIco('sparkle', 13)} ไอเท็มพิเศษ &amp; ของเวทที่ใช้งานได้ (Synced from D&amp;D Beyond)
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-2">
+            ${sheet.detectedItems.map(it => `
+              <div class="action-item-card p-2.5">
+                <div class="flex items-center justify-between gap-2 mb-1">
+                  <strong class="text-xs" style="color:var(--ink);">${esc(it.name)}</strong>
+                  <span class="badge" style="font-size:9px;padding:1px 6px;color:var(--violet);border-color:var(--violet);">${esc(it.tag || it.cost || 'Item')}</span>
+                </div>
+                <p class="text-xs leading-relaxed" style="color:var(--ink-dim);">${esc(it.desc)}</p>
+              </div>
+            `).join('')}
+          </div>
+        </div>` : '';
+
+      body.innerHTML = `
+        ${sheet.note ? `<div class="p-3 rounded text-xs font-medium" style="background:var(--surface-inset); border:1.5px solid var(--gold); color:var(--ink);">${esc(sheet.note)}</div>` : ''}
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-3.5">
+          <div class="action-col p-3.5 space-y-2" style="border-top:4px solid var(--rose);">
+            <div class="action-col-head text-xs uppercase font-bold tracking-wider flex items-center gap-1.5" style="color:var(--rose);">
+              ${dndIco('swords', 14)} ACTION (แอคชั่นหลัก)
+            </div>
+            ${renderList(sheet.actions, 'ไม่มีรายการ')}
+          </div>
+
+          <div class="action-col p-3.5 space-y-2" style="border-top:4px solid var(--gold);">
+            <div class="action-col-head text-xs uppercase font-bold tracking-wider flex items-center gap-1.5" style="color:var(--arcane);">
+              ${dndIco('bolt', 14)} BONUS ACTION (โบนัสแอคชั่น)
+            </div>
+            ${renderList(sheet.bonusActions, 'ไม่มีรายการ')}
+          </div>
+
+          <div class="action-col p-3.5 space-y-2" style="border-top:4px solid #2b6cb0;">
+            <div class="action-col-head text-xs uppercase font-bold tracking-wider flex items-center gap-1.5" style="color:#2b6cb0;">
+              ${dndIco('shield', 14)} REACTION (รีแอคชั่น)
+            </div>
+            ${renderList(sheet.reactions, 'ไม่มีรายการ')}
+          </div>
+        </div>
+
+        ${tinkerHtml}
+
+        ${(sheet.specials && sheet.specials.length > 0) ? `
+          <div class="action-col p-3.5 space-y-2">
+            <div class="action-col-head text-xs uppercase font-bold tracking-wider flex items-center gap-1.5" style="color:var(--emerald);">
+              ${dndIco('scroll', 13)} ความสามารถติดตัว &amp; กติกาพิเศษ (Passives / Traits)
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-2">
+              ${renderList(sheet.specials, '')}
+            </div>
+          </div>` : ''}
+
+        ${itemsHtml}
+      `;
     }
 
     // ============================================================

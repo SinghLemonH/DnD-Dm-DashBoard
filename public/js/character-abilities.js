@@ -1,0 +1,236 @@
+/* ============================================================
+   Character Action Sheet & Homebrew Ability Config (Easy to Edit!)
+   แก้เพิ่ม/ลด Action, Bonus Action, Reaction, ไอเท็มพิเศษ (เช่น Eye/Hand of Vecna)
+   และ Homebrew ของแต่ละตัวละครได้ในไฟล์นี้ไฟล์เดียวเลย
+   ============================================================ */
+(function () {
+  // ไอเท็มระดับตำนาน (Artifact / Special Items) ที่ถ้าพบในกระเป๋า D&D Beyond หรือใส่ใน specialItems ของตัวละคร จะขึ้นการ์ดอธิบายให้ทันที
+  const SPECIAL_ITEM_DB = {
+    'eye of vecna': {
+      name: 'Eye of Vecna',
+      cost: 'Action / Passive',
+      tag: 'Artifact · Attunement',
+      desc: 'มองเห็น Truesight และ X-ray Vision (ใช้ Action) · มี 8 ชาร์จ ร่าย Clairvoyance (1), Crown of Madness (1), Disintegrate (4), Dominate Monster (5), Eyebite (4) (DC 18) · เตือน: ทุกครั้งที่ร่ายเวทจากตา มีโอกาส 5% ที่ Vecna จะกลืนวิญญาณ!'
+    },
+    'hand of vecna': {
+      name: 'Hand of Vecna',
+      cost: 'Action / Hit',
+      tag: 'Artifact · Attunement',
+      desc: 'STR กลายเป็น 20 · โจมตีประชิดแถมดาเมจ 2d8 Cold · มี 8 ชาร์จ ร่าย Finger of Death (5), Sleep (1), Slow (2), Teleport (3) (DC 18) · เตือน: ทุกครั้งที่ร่ายเวท อาจถูกดึงไปทำความชั่ว'
+    },
+    'holy water': {
+      name: 'Holy Water (น้ำมนต์)',
+      cost: 'Action (ปา 20 ฟุต)',
+      tag: 'Consumable',
+      desc: 'Improvised Weapon ระยะ 20 ฟุต · โดน Undead / Fiend ทำดาเมจ 2d6 Radiant + หยุด Regeneration ของแวมไพร์ได้ 1 เทิร์น'
+    }
+  };
+
+  // กติกาความสามารถประจำตัวละคร Lv.5 (จับคู่ด้วยคำค้นชื่อตัวละครแบบไม่สนตัวพิมพ์เล็ก-ใหญ่)
+  const CHARACTER_SHEETS = [
+    {
+      match: 'calder',
+      displayName: 'Calder',
+      subtitle: 'Human · Wizard (Divination) 4 / Artificer 1',
+      note: 'Spell Attack +7 · Save DC 15 · มีช่อง Spell Slot Lv.3 แต่ยังไม่มีเวท Lv.3 ของ Wizard (ยังไม่มี Fireball)',
+      actions: [
+        { name: 'ร่ายเวท Wizard / Artificer', tag: 'Spell DC 15 · +7 Hit', desc: 'ร่าย Cantrip (เช่น Fire Bolt) หรือเวท Lv.1-2 (Upcast ด้วยช่อง Lv.3 ได้)' },
+        { name: 'แก้เฟืองล็อก / เก็บ-ย้ายป้อมปืนจิ๋ว', tag: 'Tinker\'s Arm', desc: 'ถ้าทอยแขนกลได้ 2 ต้องใช้ Action เช็ก Tinker\'s Tools DC 12 · หรือใช้ Action ยกย้าย/เก็บป้อมปืนจิ๋ว' },
+        { name: 'สั่งน้อง Owlbear (Shared Command)', tag: '1 Action + 1 Bonus', desc: 'รวมทั้งตี้ 1 ครั้ง/รอบ: พุ่งชน (+6, 2d8+3), ขู่คำราม, +3 AC, หรือลากเพื่อนถอย 20 ฟุต' }
+      ],
+      bonusActions: [
+        { name: 'เปิดกลไกแขนกล (Tinker\'s Arm)', tag: '3 ครั้ง / Long Rest', desc: 'ใช้ Bonus Action แล้วทอย 1d6 วัดดวง (Portent/Lucky ใช้ไม่ได้) · เทิร์นนี้ใช้ Bonus Action อื่นไม่ได้', rollBtn: { sides: 6, count: 1, modifier: 0, label: 'Tinker\'s Arm (1d6)' } },
+        { name: 'สั่งป้อมปืนจิ๋ว (เมื่อทอยได้ 6)', tag: '1 คำสั่ง / เทิร์น', desc: 'ยิง: ระยะ 60 ฟุต (+7 to hit, 1d8 Force) หรือ ปกป้อง: ให้ Temp HP 1d8 ในระยะ 10 ฟุต' },
+        { name: 'นิ้วเครื่องมือ (Tool Fingers)', tag: 'ใช้ได้ตลอด', desc: 'เปลี่ยนนิ้วเป็น Tinker\'s / Thieves\' / Smith\'s Tools หรือตะเกียงส่องสว่าง 20/20 ฟุต (ใช้เป็น Focus เวท Artificer ได้)' },
+        { name: 'เวท Bonus Action (เช่น Misty Step)', tag: 'Spell Slot', desc: 'วาร์ปหนีหรือจัดตำแหน่ง (ห้ามใช้ในเทิร์นเดียวกับที่เปิดกลไกแขนกล)' }
+      ],
+      reactions: [
+        { name: 'Shield / Absorb Elements', tag: 'Lv.1 Slot', desc: 'Shield: +5 AC จนถึงต้นเทิร์นหน้า · Absorb Elements: ลดดาเมจธาตุครึ่งหนึ่ง + เพิ่ม 1d6 ดาเมจตีครั้งถัดไป' },
+        { name: 'Opportunity Attack', tag: 'Melee', desc: 'ตีศัตรูที่เดินออกนอกระยะประชิดโดยไม่ Disengage' }
+      ],
+      specials: [
+        { name: 'Portent (Divination Wizard)', tag: '2 ลูก / Long Rest', desc: 'ทอย d20 เก็บไว้ 2 ลูกหลัง Long Rest ใช้แทนผลทอย d20 ของใครก็ได้ที่มองเห็น (ต้องประกาศก่อนทอย · ใช้กับ 1d6 แขนกลไม่ได้)' },
+        { name: 'ข้อเสียแขนกลประดิษฐ์', tag: 'Passive Flaw', desc: 'หนัก 15 ปอนด์ (Disadv ว่ายน้ำ/ปีน) · โดน Lightning แขนช็อตค้างถึงจบเทิร์นหน้า · เสียงเฟืองดัง 10 ฟุต · ต้องซ่อม 1 ชม.ตอน Long Rest (ไม่ทำเหลือใช้ได้ 2 ครั้ง)' }
+      ],
+      tinkerArm: {
+        rules: [
+          'ใช้ Bonus Action เปิดกลไกแล้วทอย 1d6 (ใช้ได้ 3 ครั้ง/Long Rest นับรวมผลร้าย)',
+          'Portent และ Lucky ใช้กับ 1d6 นี้ไม่ได้ · Save DC 15 · Spell Attack +7',
+          'ทอยได้เลขซ้ำ 2 ครั้งติดกัน: DM ให้เศษความทรงจำเกี่ยวกับอาณาจักรเก่า 1 ภาพ',
+          'ผลร้ายข้อ 1-2 ซ่อมด้วย Mending (1 นาที) นอกไฟต์ได้ · มีช่องลับในแขนซ่อนของเล็ก 1 ชิ้น (Investigation DC 15)'
+        ],
+        table: [
+          { d6: 1, title: 'เครื่องโอเวอร์โหลด', bad: true, desc: 'ระเบิดรอบตัว 5 ฟุต (DEX DC 12, 1d6 Fire / ผ่านครึ่ง) และใช้แขนไม่ได้จนจบเทิร์นถัดไป' },
+          { d6: 2, title: 'เฟืองล็อก', bad: true, desc: 'แขนแข็งค้างและกำของแน่น ต้องใช้ Action เช็ก Tinker\'s Tools DC 12 เพื่อแก้' },
+          { d6: 3, title: 'เครื่องรวน', bad: true, desc: 'พ่นควัน+เสียงดัง 60 ฟุต · ทอย d20 ครั้งถัดไปของ Calder ได้ Disadvantage' },
+          { d6: 4, title: 'อัดพลังเวทชั่วคราว', bad: false, desc: 'แตะอาวุธหรือเกราะตัวเอง/เพื่อนใน 5 ฟุต ได้ +1 โจมตีและดาเมจ หรือ +1 AC นาน 1 นาที' },
+          { d6: 5, title: 'ประดิษฐ์ฉับพลัน', bad: false, desc: 'สร้าง 1 อย่าง (อยู่ 1 ชม.): ปืนยิงตะขอ 60 ฟุต / ระเบิดควันปา 30 ฟุต รัศมี 10 ฟุต / โล่พับ +2 AC' },
+          { d6: 6, title: 'ป้อมปืนจิ๋ว', bad: false, desc: 'Tiny · AC 15 / HP 10 · วางใน 10 ฟุต อยู่ 1 นาที (ไม่ใช้ Conc.) · สั่งด้วย Bonus Action: ยิง (+7, 1d8 Force 60 ฟุต) หรือ ปกป้อง (+1d8 Temp HP ใน 10 ฟุต)' }
+        ]
+      }
+    },
+    {
+      match: 'ruby',
+      displayName: 'Ruby',
+      subtitle: 'Half-Elf · Cleric (Life Domain) Lv.5',
+      note: 'พันธะ Ruby–Chara: ห้ามแยกห่างจาก Chara เกิน 30 ฟุต (6 ช่อง)!',
+      actions: [
+        { name: 'ร่ายเวท Cleric (Lv.1-3)', tag: 'Disciple of Life', desc: 'เวทฮีลทุกบทบวก HP เพิ่มอีก 2 + เลเวลช่องเวท! (เช่น Cure Wounds, Mass Healing Word, Spirit Guardians, Revivify)' },
+        { name: 'Channel Divinity: Preserve Life', tag: '1 ครั้ง / Short Rest', desc: 'แจกฮีลรวม 25 HP (5 × Cleric Lv) ให้เพื่อนใน 30 ฟุต (ฮีลได้ไม่เกินครึ่ง Max HP)' },
+        { name: 'Channel Divinity: Turn / Destroy Undead', tag: 'CR ≤ 1/2 ตายทันที', desc: 'ไล่ผี/Undead ใน 30 ฟุต (WIS Save) ตัวที่ CR ≤ 1/2 สลายทันที' },
+        { name: 'โจมตีอาวุธ / Cantrip (Sacred Flame / Toll the Dead)', tag: 'Action', desc: 'โจมตีหรือใช้ Help / Dodge / สั่งน้อง Owlbear' }
+      ],
+      bonusActions: [
+        { name: 'Healing Word / Mass Healing Word', tag: 'Spell Slot', desc: 'ฮีลเพื่อนที่ล้มระยะไกล 60 ฟุต (+ โบนัส Disciple of Life)' },
+        { name: 'Spiritual Weapon', tag: 'Lv.2 Slot (ไม่ใช้ Conc.)', desc: 'เสกอาวุธลอยโจมตีด้วย Bonus Action ทุกเทิร์น (1d8 + WIS Force)' }
+      ],
+      reactions: [
+        { name: 'Opportunity Attack', tag: 'Melee', desc: 'โจมตีศัตรูที่เดินออกนอกระยะประชิด' }
+      ],
+      specials: [
+        { name: 'พันธะ 30 ฟุตกับ Chara', tag: 'Campaign Rule', desc: 'ห้ามห่างจาก Chara เกิน 30 ฟุต (6 ช่อง) คอยคุมและประคองเพื่อนร่วมทีม' }
+      ]
+    },
+    {
+      match: 'chara',
+      displayName: 'Chara',
+      subtitle: 'Tiefling · Sorcerer (Draconic Bloodline) Lv.5',
+      note: 'พันธะ Ruby–Chara: ห้ามห่างจาก Ruby เกิน 30 ฟุต (6 ช่อง) · มี 5 Sorcery Points',
+      actions: [
+        { name: 'ร่ายเวท Sorcerer (Lv.1-3)', tag: 'Fireball / Lightning Bolt', desc: 'ปลดล็อกเวท Lv.3 สุดแรง + Cantrip ยิงแรงขึ้น 2 ลูก (เช่น Fire Bolt 2d10)' },
+        { name: 'สั่งน้อง Owlbear / ใช้ไอเท็ม', tag: 'Action', desc: 'ร่วมสั่งน้อง Owlbear (1 Action + 1 Bonus) หรือใช้ไอเท็มเวท' }
+      ],
+      bonusActions: [
+        { name: 'Font of Magic (แปลง Slot ↔ Sorcery Points)', tag: '5 Sorcery Pts', desc: 'แลก Spell Slot เป็นแต้ม Sorcery Points หรือสร้าง Spell Slot เพิ่มระหว่างสู้' },
+        { name: 'Quickened Spell (Metamagic)', tag: '2 Sorcery Pts', desc: 'เปลี่ยนเวทที่ใช้ Action เป็น Bonus Action (แล้วใช้ Action ร่าย Cantrip ต่อได้!)' }
+      ],
+      reactions: [
+        { name: 'Shield / Counterspell / Absorb Elements', tag: 'Spell Slot', desc: 'กันการโจมตี (+5 AC) หรือขัดเวทศัตรูด้วย Counterspell (Lv.3)' },
+        { name: 'Hellish Rebuke (Tiefling)', tag: '1 ครั้ง / Long Rest', desc: 'เมื่อโดนตี สวนไฟเผาศัตรูใน 60 ฟุตทันที (DEX Save, 3d10 Fire)' }
+      ],
+      specials: [
+        { name: 'Draconic Resilience', tag: 'Passive', desc: 'AC พื้นฐาน 13 + DEX (ไม่ต้องใส่เกราะ) และได้ Max HP +1 ต่อเลเวล' },
+        { name: 'สายเลือดมังกรร้อนขึ้น', tag: 'Story Hook', desc: 'ยิ่งเข้าใกล้ Greenest และลัทธิมังกร เลือดในตัวยิ่งตอบสนองแรงขึ้น' }
+      ]
+    },
+    {
+      match: 'charv',
+      displayName: 'CharV Handsome & Cool',
+      subtitle: 'Tiefling · Barbarian (Path of the Berserker) Lv.5',
+      note: 'Extra Attack (ตี 2 ครั้ง/Action) · Fast Movement (+10 ft.) · พี่เลี้ยงน้อง Owlbear',
+      actions: [
+        { name: 'Extra Attack (โจมตี 2 ครั้ง)', tag: '2 Attacks / Action', desc: 'ฟาดอาวุธ 2 ครั้งต่อ 1 Action (ตอน Rage บวกดาเมจ +2 ทุกครั้งที่ตีโดน)' },
+        { name: 'Reckless Attack (ประกาศก่อนตีแรก)', tag: 'ได้ Advantage', desc: 'ทอยโจมตี STR ทุกครั้งในเทิร์นนี้ได้ Advantage (แต่ศัตรูตีเราก็ได้ Advantage จนถึงเทิร์นหน้า)' },
+        { name: 'Grapple / Shove', tag: 'แทน 1 การโจมตี', desc: 'จับล็อกหรือผลักล้ม Prone ด้วย Athletics (ตอน Rage ได้ Advantage STR Check!)' }
+      ],
+      bonusActions: [
+        { name: 'Rage (เข้าโหมดคลั่ง)', tag: '3 ครั้ง / Long Rest', desc: 'ลดดาเมจกายภาพ (Bludgeoning/Piercing/Slashing) ครึ่งหนึ่ง + แถมดาเมจ +2 + Advantage STR' },
+        { name: 'Frenzy Attack (Berserker)', tag: 'เมื่ออยู่ใน Frenzy', desc: 'ฟาดอาวุธเพิ่มได้อีก 1 ครั้งด้วย Bonus Action (รวมเป็น 3 ครั้ง/เทิร์น! · หลังจบ Rage ติด Exhaustion 1)' }
+      ],
+      reactions: [
+        { name: 'Opportunity Attack', tag: 'Melee', desc: 'ฟันศัตรูที่หนีออกนอกระยะ (ได้โบนัสดาเมจ Rage ด้วย)' }
+      ],
+      specials: [
+        { name: 'Danger Sense', tag: 'Passive', desc: 'ได้ Advantage ตอนทอย DEX Save หลบกับดักหรือเวท AoE ที่มองเห็น' },
+        { name: 'น้อง Owlbear (Shared Command)', tag: '1 ครั้ง/รอบ ทั้งตี้', desc: 'จ่าย 1 Action + 1 Bonus Action สั่งน้องพุ่งชน ขู่ ปกป้อง หรือคาบลากเพื่อน' }
+      ]
+    },
+    {
+      match: 'nepya',
+      displayName: 'Nepya',
+      subtitle: 'Human · Bard (College of Lore) Lv.5',
+      note: 'Font of Inspiration (Bardic Inspiration 1d8 รีเซ็ตทุก Short Rest!) · มี Holy Water 2 ขวด',
+      actions: [
+        { name: 'ร่ายเวท Bard (Lv.1-3)', tag: 'Control / Support', desc: 'Vicious Mockery (2d4 + Disadv), Hypnotic Pattern, Dissonant Whispers, Faerie Fire, Healing Word' },
+        { name: 'ปา Holy Water (น้ำมนต์)', tag: 'ระยะ 20 ฟุต', desc: 'โดน Undead ทำดาเมจ 2d6 Radiant + หยุด Regeneration ของแวมไพร์ 1 เทิร์น' },
+        { name: 'โจมตีอาวุธ / Help', tag: 'Action', desc: 'สนับสนุนเพื่อนหรือสั่งน้อง Owlbear' }
+      ],
+      bonusActions: [
+        { name: 'Bardic Inspiration (1d8)', tag: 'รีเซ็ตทุก Short Rest', desc: 'ให้ลูกเต๋า 1d8 กับเพื่อนใน 60 ฟุต เพื่อเอาไปบวก Attack / Ability Check / Saving Throw' },
+        { name: 'Healing Word', tag: 'Lv.1+ Slot', desc: 'ปลุกเพื่อนที่ล้มระยะไกล 60 ฟุตด้วย Bonus Action' }
+      ],
+      reactions: [
+        { name: 'Cutting Words (College of Lore)', tag: 'ใช้ 1 Bardic Insp.', desc: 'หักลบ 1d8 ออกจากผลทอย Attack, Damage หรือ Ability Check ของศัตรูใน 60 ฟุตทันที!' },
+        { name: 'Opportunity Attack', tag: 'Melee', desc: 'โจมตีศัตรูที่เดินออกนอกระยะ' }
+      ],
+      specials: [
+        { name: 'Jack of All Trades & Song of Rest', tag: 'Passive', desc: 'บวกครึ่ง Proficiency ให้ Skill ที่ไม่ถนัด (รวม Initiative!) · ร้องเพลงตอน Short Rest บวกฮีล 1d6' }
+      ]
+    },
+    {
+      match: 'xin zhao',
+      displayName: 'Xin Zhao',
+      subtitle: 'Human · Fighter (Champion) Lv.5',
+      note: 'Improved Critical (ทอย 19-20 โจมตีติดคริ!) · Extra Attack (ตี 2 ครั้ง) · +5 ft. Speed ถาวรหลังเมนูอำลา',
+      actions: [
+        { name: 'Extra Attack (โจมตี 2 ครั้ง)', tag: 'Crit 19-20!', desc: 'แทงหอกหรือยิงธนูได้ 2 ครั้งต่อ 1 Action (ทอย 19 หรือ 20 ตอนโจมตี = Critical Hit ทันที!)' },
+        { name: 'Action Surge (เร่งแอคชั่นเพิ่ม)', tag: '1 ครั้ง / Short Rest', desc: 'ได้ Action เพิ่มอีก 1 เต็มๆ ในเทิร์นนี้ (รวมตีได้สูงสุด 4 ครั้งในเทิร์นเดียว!)' },
+        { name: 'Grapple / Shove', tag: 'แทน 1 การโจมตี', desc: 'ผลักศัตรูล้ม Prone หรือจับล็อกแล้วแทงซ้ำ' }
+      ],
+      bonusActions: [
+        { name: 'Second Wind (ฮีลตัวเอง)', tag: '1 ครั้ง / Short Rest', desc: 'ฟื้น HP ตัวเองทันที 1d10 + 5 (Fighter Lv)' }
+      ],
+      reactions: [
+        { name: 'Opportunity Attack', tag: 'Melee (Crit 19-20)', desc: 'แทงศัตรูที่เดินหนีออกนอกระยะประชิด' }
+      ],
+      specials: [
+        { name: 'Improved Critical (Champion)', tag: '19-20 on Attack', desc: 'ทอย d20 ได้ 19 หรือ 20 เฉพาะตอนโจมตี ติด Critical Hit ทันที (ขึ้น 3D Alert พิเศษทั้งเว็บและ OBS!)' },
+        { name: 'เมนูอำลาเชฟเอลฟ์', tag: 'Permanent Buff', desc: 'หลังผ่านศึกกลางทะเล ได้ Walking Speed +5 ฟุตถาวร' }
+      ]
+    }
+  ];
+
+  function findSheetForChar(char) {
+    if (!char) return null;
+    const nameLow = String(char.name || '').toLowerCase();
+    const matched = CHARACTER_SHEETS.find(s => nameLow.includes(s.match));
+    const base = matched ? JSON.parse(JSON.stringify(matched)) : {
+      displayName: char.name || 'Adventurer',
+      subtitle: char.classSummary || `${char.class || ''} · Lv ${char.level || 1}`,
+      note: 'เพิ่มข้อมูลสกิลตัวละครนี้ได้ในไฟล์ public/js/character-abilities.js',
+      actions: [{ name: 'Attack / Cast a Spell / Dash / Disengage / Dodge / Help', tag: 'Standard 5e', desc: 'แอคชั่นพื้นฐานของ D&D 5e' }],
+      bonusActions: [{ name: 'Off-hand Attack / Bonus Spell / Class Feature', tag: 'Bonus', desc: 'ความสามารถที่ใช้ Bonus Action' }],
+      reactions: [{ name: 'Opportunity Attack', tag: 'Melee', desc: 'โจมตีศัตรูที่เดินออกนอกระยะประชิดโดยไม่ Disengage' }],
+      specials: []
+    };
+
+    // ตรวจหาไอเท็มพิเศษ (เช่น Eye of Vecna, Hand of Vecna, Holy Water) จากกระเป๋า D&D Beyond จริงอัตโนมัติ
+    const invNames = (char.inventoryDetails || []).map(i => String(i.name || ''))
+      .concat((char.inventory || []).map(n => String(n || '')));
+    const detectedItems = [];
+    const seenKeys = new Set();
+    invNames.forEach(rawName => {
+      const low = rawName.toLowerCase();
+      Object.entries(SPECIAL_ITEM_DB).forEach(([key, info]) => {
+        if (low.includes(key) && !seenKeys.has(key)) {
+          seenKeys.add(key);
+          detectedItems.push(info);
+        }
+      });
+    });
+
+    // ดึง Magic Items อื่นๆ จาก D&D Beyond มาโชว์ในส่วนไอเท็มด้วย
+    (char.inventoryDetails || []).forEach(it => {
+      const low = String(it.name || '').toLowerCase();
+      const isSpecial = it.magic || (it.rarity && it.rarity !== 'Common') || /(potion|scroll|wand|ring|amulet|cloak|boots|vecna)/i.test(low);
+      if (isSpecial && !seenKeys.has(low)) {
+        seenKeys.add(low);
+        detectedItems.push({
+          name: it.qty > 1 ? `${it.name} ×${it.qty}` : it.name,
+          cost: it.equipped ? 'Equipped' : 'In Bag',
+          tag: it.rarity && it.rarity !== 'Common' ? it.rarity : (it.type || 'Item'),
+          desc: 'ดึงอัตโนมัติจากกระเป๋า D&D Beyond ของตัวละครนี้'
+        });
+      }
+    });
+
+    base.detectedItems = detectedItems;
+    return base;
+  }
+
+  window.CharacterAbilities = {
+    CHARACTER_SHEETS,
+    SPECIAL_ITEM_DB,
+    findSheetForChar
+  };
+})();

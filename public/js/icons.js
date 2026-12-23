@@ -7,7 +7,7 @@
     `<svg class="dnd-ico ${cls}" viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`;
 
   const RAW = {
-    dragon: `<path d="M4 18c2-4 5-6 9-6 2 0 4-1 5-3-1-2-3-3-5-3 1-1.5 3-2 5-1.5L21 3l-1.5 4.5c1 1.5 1.5 3.5.5 5.5-1.2 2.4-3.8 3.5-6.5 3.8L16 20l-4-1.5L9 21l-1-3-4 0Z"/><circle cx="15.5" cy="8.5" r="0.8" fill="currentColor"/>`,
+    dragon: `<path d="M3 18c1.5-2.5 2.5-5 2.5-8 0-2.5 1-4.5 2.5-6l1.5 2.2c1.5-.8 3.2-1.2 5-.8L17 3l-.5 3.5c2 .8 3.5 2.4 4.5 4.5l-3.5 1.2 2.5 1.8c-1.5 1.2-3.5 1.6-5.5 1.2l-1.5 1.8c1.2.8 2 1.8 2 3H6.5c.5-1.4.2-2.8-1-3.5L3 18Z"/><path d="M13.5 9.5 15 10l-1.2.8"/><path d="M8.5 11.5c1.5-.6 3-.6 4.5 0"/>`,
     shield: `<path d="M12 2 4 5v6c0 5.2 3.4 9.5 8 11 4.6-1.5 8-5.8 8-11V5l-8-3Z"/><path d="M12 6v12"/>`,
     target: `<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/>`,
     scroll: `<path d="M8 4h11a2 2 0 0 1 2 2v2a2 2 0 0 1-2 2h-1v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-1a2 2 0 0 1 2-2h1V6a2 2 0 0 1 1-2Z"/><path d="M10 9h5M10 13h4"/>`,
@@ -41,7 +41,10 @@
     hourglass: `<path d="M5 2h14M5 22h14M6 2v4a6 6 0 0 0 6 6 6 6 0 0 0 6-6V2M6 22v-4a6 6 0 0 1 6-6 6 6 0 0 1 6 6v4"/>`,
     door: `<path d="M5 21V4a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v17"/><path d="M3 21h18"/><circle cx="15" cy="12" r="1" fill="currentColor"/>`,
     search: `<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>`,
-    users: `<circle cx="9" cy="8" r="3.5"/><path d="M3 20a6 6 0 0 1 12 0"/><circle cx="17" cy="9" r="2.5"/><path d="M16 14.5A5 5 0 0 1 21 20"/>`
+    users: `<circle cx="9" cy="8" r="3.5"/><path d="M3 20a6 6 0 0 1 12 0"/><circle cx="17" cy="9" r="2.5"/><path d="M16 14.5A5 5 0 0 1 21 20"/>`,
+    bolt: `<path d="M13 2 4 14h7l-1 8 9-12h-7l1-8Z"/>`,
+    book: `<path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v16H6.5A2.5 2.5 0 0 0 4 21.5V5.5Z"/><path d="M4 18.5A2.5 2.5 0 0 1 6.5 16H20"/><path d="M8 7h8M8 11h6"/>`,
+    eye: `<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/>`
   };
 
   function icon(name, size = 15, cls = '') {
