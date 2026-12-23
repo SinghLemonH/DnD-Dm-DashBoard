@@ -68,6 +68,10 @@ const socket = io();
         label
       });
     }
+    function sendTestCrit(kind) {
+      if (!window.__room) { openRoomModal(); return; }
+      socket.emit('test_crit_roll', { kind });
+    }
     socket.on('owlbear_state', (data) => {
       window.__owlbearUsed = !!(data && data.used);
       renderOwlbearStatus();

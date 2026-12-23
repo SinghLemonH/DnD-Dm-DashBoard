@@ -153,8 +153,11 @@
   <section id="dice-log-section" class="panel overflow-hidden mb-8">
     <div class="panel-header px-5 py-4 flex flex-wrap items-center justify-between gap-3">
       <h2 class="heading text-lg text-[color:var(--arcane-bright)] flex items-center gap-2">🎲 Dice Log</h2>
-      <div class="flex items-center gap-3">
-        <span class="text-xs" style="color:var(--ink-dim);">เฉพาะคนที่อยู่ห้องเดียวกัน (รหัสห้องตรงกัน) จะเห็นผลทอยพร้อมกันแบบเรียลไทม์</span>
+      <div class="flex flex-wrap items-center gap-2">
+        <span class="text-xs" style="color:var(--ink-dim);">เฉพาะคนที่อยู่ห้องเดียวกันจะเห็นพร้อมกัน</span>
+        <button onclick="sendTestCrit('1')" class="btn btn-rose px-2 py-1 text-[11px]" title="ยิงทดสอบ Nat 1 (3D Alert) ไปยัง OBS">🧪 Test 1</button>
+        <button onclick="sendTestCrit('19')" class="btn btn-arcane px-2 py-1 text-[11px]" title="ยิงทดสอบ Xin Zhao Champion 19 Attack (3D Alert) ไปยัง OBS">🧪 Test 19</button>
+        <button onclick="sendTestCrit('20')" class="btn btn-emerald px-2 py-1 text-[11px]" title="ยิงทดสอบ Nat 20 (3D Alert) ไปยัง OBS">🧪 Test 20</button>
         <button onclick="clearDiceLog()" class="icon-btn" title="เคลียร์เฉพาะรอยที่ DM ทอยเอง (ไม่ลบของที่ sync จาก D&D Beyond)" style="width:auto; padding:0 10px; gap:6px; display:inline-flex;">🧹 <span class="text-xs">เคลียร์</span></button>
       </div>
     </div>

@@ -386,6 +386,51 @@ io.on('connection', (socket) => {
     }
   });
 
+  // ทดสอบยิงผลทอย Nat 1 / Champion 19 (Attack) / Nat 20 ไปที่ OBS Overlay ในห้องเดียวกัน
+  socket.on('test_crit_roll', (payload) => {
+    try {
+      const room = socket.data.room;
+      if (!room) return;
+      const kind = String(payload?.kind || '20');
+      let entry;
+      if (kind === '1') {
+        entry = {
+          id: `test-${Date.now()}-1`,
+          source: 'dashboard',
+          roller: 'Chara (Test)',
+          label: 'Stealth Check',
+          time: new Date().toISOString(),
+          isCrit: false, isChampionCrit: false, isFumble: true,
+          rolls: [{ expr: '1d20+2', total: 3, values: [1], isCrit: false, isChampionCrit: false, isFumble: true }]
+        };
+      } else if (kind === '19') {
+        entry = {
+          id: `test-${Date.now()}-19`,
+          source: 'dashboard',
+          roller: 'Xin Zhao (Test)',
+          label: 'Spear · Attack',
+          time: new Date().toISOString(),
+          isCrit: true, isChampionCrit: true, isFumble: false,
+          rolls: [{ expr: '1d20+6', total: 25, values: [19], rollType: 'to hit', isCrit: true, isChampionCrit: true, isFumble: false }]
+        };
+      } else {
+        entry = {
+          id: `test-${Date.now()}-20`,
+          source: 'dashboard',
+          roller: 'CharV (Test)',
+          label: 'Greataxe · Attack',
+          time: new Date().toISOString(),
+          isCrit: true, isChampionCrit: false, isFumble: false,
+          rolls: [{ expr: '1d20+6', total: 26, values: [20], rollType: 'to hit', isCrit: true, isChampionCrit: false, isFumble: false }]
+        };
+      }
+      // ยิงตรงเข้าห้อง (OBS Overlay ที่ต่อ ?room=... จะเด้ง 3D Alert + เสียงทันที โดยไม่รกประวัติถาวร)
+      io.to(room).emit('dice_rolled', entry);
+    } catch (e) {
+      console.error('Error handling test_crit_roll:', e.message);
+    }
+  });
+
   // น้อง Owlbear Shared Command (1 ครั้ง/รอบ) — ซิงค์สถานะใช้สิทธิ์ให้ทุกคนในห้อง
   socket.on('owlbear_toggle', (payload) => {
     try {
