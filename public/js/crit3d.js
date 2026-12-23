@@ -333,6 +333,93 @@
         }
         .web-roll-toast.is-mana .web-toast-total { color: #0e7490; font-size: 20px; }
         html[data-theme="midnight"] .web-roll-toast.is-mana .web-toast-total { color: #5eead4; }
+
+        /* ---- Barbarian RAGE 3D Mode & Persistent Burning Fire Screen Border ---- */
+        #crit-alert-stage.mode-rage .crit-rays {
+          opacity: 1;
+          background: repeating-conic-gradient(from 0deg, rgba(255, 68, 0, 0.56) 0deg 10deg, rgba(255, 196, 0, 0.36) 10deg 15deg, transparent 15deg 24deg);
+          -webkit-mask-image: radial-gradient(circle, black 28%, transparent 78%);
+          mask-image: radial-gradient(circle, black 28%, transparent 78%);
+        }
+        #crit-alert-stage.mode-rage .crit-ring { border-color: #ff4500; border-width: 6px; }
+        #crit-alert-stage.mode-rage #crit-3d-wrap { animation: critFumbleShake 0.7s ease-in-out 0.1s; }
+        #crit-alert-stage.mode-rage .crit-ribbon {
+          border-color: #ff5722;
+          background: linear-gradient(180deg, #4a0d05, #1c0301);
+          color: #ffd6a5;
+          box-shadow: 0 0 40px rgba(255, 69, 0, 0.65), 0 14px 36px rgba(0, 0, 0, 0.85);
+        }
+
+        @keyframes rageFireFlicker {
+          0%, 100% {
+            box-shadow:
+              inset 0 0 38px 10px rgba(255, 60, 0, 0.62),
+              inset 0 0 95px 18px rgba(185, 22, 0, 0.42),
+              inset 0 -14px 48px 12px rgba(255, 165, 0, 0.52);
+            opacity: 0.92;
+          }
+          35% {
+            box-shadow:
+              inset 0 0 48px 14px rgba(255, 90, 0, 0.72),
+              inset 0 0 115px 24px rgba(205, 28, 0, 0.5),
+              inset 0 -22px 62px 16px rgba(255, 195, 0, 0.62);
+            opacity: 1;
+          }
+          70% {
+            box-shadow:
+              inset 0 0 32px 8px rgba(235, 45, 0, 0.56),
+              inset 0 0 85px 14px rgba(165, 18, 0, 0.36),
+              inset 0 -10px 40px 10px rgba(255, 140, 0, 0.46);
+            opacity: 0.86;
+          }
+        }
+        #rage-fire-border {
+          position: fixed;
+          inset: 0;
+          z-index: 8800;
+          pointer-events: none;
+          opacity: 0;
+          transition: opacity 0.45s ease;
+          border: 4px solid rgba(255, 92, 0, 0.85);
+        }
+        #rage-fire-border.active {
+          opacity: 1;
+          animation: rageFireFlicker 1.35s ease-in-out infinite;
+        }
+        .rage-fire-pill {
+          position: fixed;
+          top: 14px;
+          left: 50%;
+          transform: translateX(-50%);
+          padding: 4px 14px;
+          border-radius: 999px;
+          background: linear-gradient(90deg, #5c0e04, #9e1b08, #5c0e04);
+          border: 2px solid #ff9442;
+          color: #ffe8b3;
+          font-family: 'Cinzel', Georgia, serif;
+          font-weight: 800;
+          font-size: 12px;
+          letter-spacing: 0.12em;
+          box-shadow: 0 4px 18px rgba(255, 69, 0, 0.6);
+        }
+
+        /* Zen Calm Restore Toast */
+        .web-roll-toast.is-zen {
+          border-color: #3d8c62;
+          border-left-color: #7cd4a4;
+          background: linear-gradient(135deg, #e6f7ee, #d0f0df);
+        }
+        html[data-theme="midnight"] .web-roll-toast.is-zen {
+          background: linear-gradient(135deg, #0f291c, #081a11);
+        }
+        .web-roll-toast.is-zen .web-toast-die {
+          background: #143d28;
+          border-color: #7cd4a4;
+          color: #bbf7d0;
+          animation: none;
+        }
+        .web-roll-toast.is-zen .web-toast-total { color: #1f6b43; font-size: 20px; }
+        html[data-theme="midnight"] .web-roll-toast.is-zen .web-toast-total { color: #86efac; }
       `;
       document.head.appendChild(style);
     }
@@ -969,5 +1056,262 @@
     }, 4200);
   }
 
-  window.Crit3D = { show, triggerFromEntry, show2DToast, showSpellCast, showManaRestore, setVolume, getVolume };
+  // ============================================================
+  // 🔥 BARBARIAN RAGE: Metal Guitar Power Riff + Fire Roar + Primal Growl
+  // ============================================================
+  function makeDistortionCurve(amount) {
+    const samples = 44100;
+    const curve = new Float32Array(samples);
+    for (let i = 0; i < samples; i++) {
+      const x = (i * 2) / samples - 1;
+      curve[i] = ((3 + amount) * x * 20 * (Math.PI / 180)) / (Math.PI + amount * Math.abs(x));
+    }
+    return curve;
+  }
+
+  function playRageMetalSound(enabled) {
+    const ctx = getAudio(enabled); if (!ctx) return;
+    const now = ctx.currentTime;
+
+    // 1. Heavy Metal distorted power-chord riff (E2 -> G2 -> A2 -> E2 chug!)
+    const shaper = ctx.createWaveShaper();
+    shaper.curve = makeDistortionCurve(90);
+    shaper.oversample = '2x';
+    const cabFilter = ctx.createBiquadFilter();
+    cabFilter.type = 'lowpass';
+    cabFilter.frequency.setValueAtTime(2200, now);
+    shaper.connect(cabFilter);
+    cabFilter.connect(audioDest(ctx));
+
+    const riff = [
+      { f: 82.41, t: 0.00, d: 0.28 }, // E2
+      { f: 82.41, t: 0.24, d: 0.22 }, // E2 chug
+      { f: 98.00, t: 0.44, d: 0.26 }, // G2
+      { f: 110.0, t: 0.68, d: 0.28 }, // A2
+      { f: 82.41, t: 0.94, d: 0.95 }  // E2 sustain roar
+    ];
+    riff.forEach(n => {
+      // Root + 5th power chord (x1.5)
+      [n.f, n.f * 1.498, n.f * 2].forEach((freq, idx) => {
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(freq, now + n.t);
+        g.gain.setValueAtTime(0.001, now + n.t);
+        g.gain.linearRampToValueAtTime(idx === 0 ? 0.14 : 0.08, now + n.t + 0.015);
+        g.gain.exponentialRampToValueAtTime(0.001, now + n.t + n.d);
+        osc.connect(g); g.connect(shaper);
+        osc.start(now + n.t); osc.stop(now + n.t + n.d + 0.05);
+      });
+    });
+
+    // 2. Crackling Fire Ignition Whoosh (noise burst)
+    const fireDur = 1.9;
+    const fBuf = ctx.createBuffer(1, Math.floor(ctx.sampleRate * fireDur), ctx.sampleRate);
+    const fData = fBuf.getChannelData(0);
+    for (let i = 0; i < fData.length; i++) {
+      fData[i] = (Math.random() * 2 - 1) * (Math.random() > 0.985 ? 1.5 : 0.6);
+    }
+    const fireSrc = ctx.createBufferSource();
+    fireSrc.buffer = fBuf;
+    const fireBp = ctx.createBiquadFilter();
+    fireBp.type = 'bandpass';
+    fireBp.frequency.setValueAtTime(320, now);
+    fireBp.frequency.exponentialRampToValueAtTime(980, now + 0.4);
+    fireBp.frequency.exponentialRampToValueAtTime(240, now + fireDur);
+    fireBp.Q.value = 1.4;
+    const fireGain = ctx.createGain();
+    fireGain.gain.setValueAtTime(0.001, now);
+    fireGain.gain.linearRampToValueAtTime(0.24, now + 0.14);
+    fireGain.gain.exponentialRampToValueAtTime(0.001, now + fireDur);
+    fireSrc.connect(fireBp); fireBp.connect(fireGain); fireGain.connect(audioDest(ctx));
+    fireSrc.start(now); fireSrc.stop(now + fireDur + 0.05);
+
+    // 3. Primal Barbarian Roar (low pitch-bent growl + tremolo)
+    const roarOsc = ctx.createOscillator();
+    const roarLfo = ctx.createOscillator();
+    const roarLfoGain = ctx.createGain();
+    const roarFilter = ctx.createBiquadFilter();
+    const roarGain = ctx.createGain();
+    roarOsc.type = 'sawtooth';
+    roarOsc.frequency.setValueAtTime(145, now + 0.05);
+    roarOsc.frequency.linearRampToValueAtTime(178, now + 0.35);
+    roarOsc.frequency.exponentialRampToValueAtTime(64, now + 1.55);
+    roarLfo.frequency.value = 28;
+    roarLfoGain.gain.value = 18;
+    roarLfo.connect(roarLfoGain); roarLfoGain.connect(roarOsc.frequency);
+    roarFilter.type = 'bandpass';
+    roarFilter.frequency.setValueAtTime(480, now + 0.05);
+    roarFilter.Q.value = 2.2;
+    roarGain.gain.setValueAtTime(0.001, now + 0.05);
+    roarGain.gain.linearRampToValueAtTime(0.22, now + 0.25);
+    roarGain.gain.exponentialRampToValueAtTime(0.001, now + 1.65);
+    roarOsc.connect(roarFilter); roarFilter.connect(roarGain); roarGain.connect(audioDest(ctx));
+    roarLfo.start(now + 0.05); roarOsc.start(now + 0.05);
+    roarLfo.stop(now + 1.7); roarOsc.stop(now + 1.7);
+  }
+
+  // ============================================================
+  // 🌿 ZEN CALM RESTORE: เสียงผ่อนคลายใจเย็นที่สุดตอนได้ Rage Slot คืน
+  // ============================================================
+  function playZenCalmSound(enabled) {
+    const ctx = getAudio(enabled); if (!ctx) return;
+    const now = ctx.currentTime;
+    // Soft pentatonic warm harp / singing bowl (C4 - E4 - G4 - B4 - D5) เบานุ่มๆ ผ่อนคลาย
+    const notes = [261.63, 329.63, 392.00, 493.88, 587.33];
+    notes.forEach((freq, i) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      const t = now + i * 0.22;
+      osc.frequency.setValueAtTime(freq, t);
+      gain.gain.setValueAtTime(0.001, t);
+      gain.gain.linearRampToValueAtTime(0.065, t + 0.14);
+      gain.gain.exponentialRampToValueAtTime(0.0008, t + 2.2);
+      osc.connect(gain); gain.connect(audioDest(ctx));
+      osc.start(t); osc.stop(t + 2.3);
+    });
+  }
+
+  function setRageFireBorder(active, charName) {
+    ensureStylesAndDom();
+    let el = document.getElementById('rage-fire-border');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'rage-fire-border';
+      el.innerHTML = `<div class="rage-fire-pill" id="rage-fire-label">RAGE ACTIVE</div>`;
+      document.body.appendChild(el);
+    }
+    const lbl = document.getElementById('rage-fire-label');
+    if (lbl && charName) lbl.textContent = `${charName.toUpperCase()} · RAGE ACTIVE`;
+    el.classList.toggle('active', !!active);
+  }
+
+  function showRageBurst({ charName = 'Barbarian', remaining = 2, max = 3, soundEnabled = true }) {
+    ensureStylesAndDom();
+    ensureThree();
+    setRageFireBorder(true, charName);
+    if (!threeRenderer) return;
+    if (critAnimId) cancelAnimationFrame(critAnimId);
+    if (critHideTimer) clearTimeout(critHideTimer);
+
+    if (dieGroup) {
+      threeScene.remove(dieGroup);
+      dieGroup = null;
+    }
+
+    dieGroup = new THREE.Group();
+    const coreGeo = new THREE.IcosahedronGeometry(1.05, 0);
+    const coreMat = new THREE.MeshStandardMaterial({
+      color: 0xb91c1c,
+      emissive: 0xff4500,
+      emissiveIntensity: 0.72,
+      roughness: 0.25,
+      metalness: 0.55,
+      flatShading: true
+    });
+    const coreMesh = new THREE.Mesh(coreGeo, coreMat);
+    const coreEdges = new THREE.LineSegments(
+      new THREE.EdgesGeometry(coreGeo),
+      new THREE.LineBasicMaterial({ color: 0xffcc33 })
+    );
+    const coreHolder = new THREE.Group();
+    coreHolder.add(coreMesh, coreEdges);
+    dieGroup.add(coreHolder);
+
+    // วงแหวนเปลวไฟ 2 ชั้น + สะเก็ดไฟโคจร
+    const r1 = new THREE.Mesh(
+      new THREE.TorusGeometry(1.32, 0.045, 8, 36),
+      new THREE.MeshBasicMaterial({ color: 0xff6a00 })
+    );
+    const r2 = new THREE.Mesh(
+      new THREE.TorusGeometry(1.56, 0.032, 8, 36),
+      new THREE.MeshBasicMaterial({ color: 0xffd000 })
+    );
+    r1.rotation.x = Math.PI / 2.2;
+    r2.rotation.y = Math.PI / 3;
+    dieGroup.add(r1, r2);
+
+    const spriteMat = new THREE.SpriteMaterial({
+      map: makeNumberTexture('RAGE', '#fff3c4'),
+      transparent: true,
+      depthTest: false
+    });
+    faceSprite = new THREE.Sprite(spriteMat);
+    faceSprite.scale.set(1.25, 1.25, 1);
+    faceSprite.position.set(0, 0, 1.38);
+    dieGroup.add(faceSprite);
+    threeScene.add(dieGroup);
+
+    const stage = document.getElementById('crit-alert-stage');
+    stage.className = 'active mode-rage';
+    document.getElementById('crit-title').textContent = 'RAGE UNLEASHED!';
+    document.getElementById('crit-subtitle').textContent = charName;
+    document.getElementById('crit-formula').textContent = `Rage Slots · เหลือ ${remaining}/${max} ช่อง`;
+
+    playRageMetalSound(soundEnabled);
+
+    const start = performance.now();
+    function tick(now) {
+      const elapsed = (now - start) / 1000;
+      coreHolder.rotation.x += 0.06;
+      coreHolder.rotation.y += 0.085;
+      r1.rotation.z += 0.07;
+      r2.rotation.z -= 0.055;
+      r2.rotation.x += 0.03;
+      const pulse = elapsed < 0.28
+        ? 0.25 + 0.95 * Math.sin((elapsed / 0.28) * (Math.PI / 2))
+        : 1.05 + Math.sin(elapsed * 14) * 0.05;
+      dieGroup.scale.setScalar(pulse);
+      faceSprite.material.opacity = elapsed > 0.2 ? Math.min(1, (elapsed - 0.2) * 4) : 0;
+      threeRenderer.render(threeScene, threeCam);
+      critAnimId = requestAnimationFrame(tick);
+    }
+    critAnimId = requestAnimationFrame(tick);
+
+    critHideTimer = setTimeout(() => {
+      stage.classList.remove('active');
+      setTimeout(() => {
+        if (critAnimId) { cancelAnimationFrame(critAnimId); critAnimId = null; }
+      }, 300);
+    }, 4400);
+  }
+
+  function showRageCalmRestore({ charName = 'Barbarian', remaining = 3, max = 3, restored = true, soundEnabled = true }) {
+    ensureStylesAndDom();
+    playZenCalmSound(soundEnabled);
+
+    let stack = document.getElementById('web-dice-toast-stack');
+    if (!stack) {
+      stack = document.createElement('div');
+      stack.id = 'web-dice-toast-stack';
+      document.body.appendChild(stack);
+    }
+    const SVG_LEAF = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"/><path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"/></svg>';
+
+    const card = document.createElement('div');
+    card.className = 'web-roll-toast is-zen';
+    card.innerHTML = `
+      <div class="web-toast-die">${SVG_LEAF}</div>
+      <div class="web-toast-meta">
+        <div class="web-toast-head">
+          <span class="web-toast-name">${escapeHtml(charName)}</span>
+          <span class="web-toast-tag">${restored ? 'CALM & RESTORED' : 'RAGE ENDED'}</span>
+        </div>
+        <div class="web-toast-sub">${restored ? 'ใจเย็นลงแล้ว · ได้คืน Rage Slot' : 'สงบสติอารมณ์แล้ว (จบโหมด Rage)'}</div>
+      </div>
+      <div class="web-toast-total">${remaining}/${max}</div>
+    `;
+    stack.appendChild(card);
+    while (stack.children.length > 3) stack.firstElementChild.remove();
+    setTimeout(() => {
+      card.classList.add('leaving');
+      setTimeout(() => card.remove(), 440);
+    }, 4500);
+  }
+
+  window.Crit3D = {
+    show, triggerFromEntry, show2DToast, showSpellCast, showManaRestore,
+    showRageBurst, showRageCalmRestore, setRageFireBorder, setVolume, getVolume
+  };
 })();

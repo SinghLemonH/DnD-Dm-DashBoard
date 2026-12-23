@@ -182,6 +182,8 @@
     <button class="test-btn" onclick="simSpell(5)">Spell Lv.5</button>
     <button class="test-btn" onclick="simSpell(9)">Spell Lv.9</button>
     <button class="test-btn" onclick="simMana()">Mana Refill</button>
+    <button class="test-btn" onclick="simRage()">RAGE! (3D+Fire)</button>
+    <button class="test-btn" onclick="simRageCalm()">Rage Calm</button>
   </div>
 
   <div id="banner-stack" class="pos-bottom-right"></div>
@@ -293,10 +295,35 @@
     if (!ev || !window.Crit3D || !window.Crit3D.showManaRestore) return;
     window.Crit3D.showManaRestore({ ...ev, soundEnabled });
   });
+  socket.on('rage_init', (rageMap) => {
+    if (!rageMap || !window.Crit3D || !window.Crit3D.setRageFireBorder) return;
+    const active = Object.values(rageMap).some(r => r && r.active);
+    window.Crit3D.setRageFireBorder(active, 'Barbarian');
+  });
+  socket.on('rage_update', (ev) => {
+    if (!ev || !window.Crit3D) return;
+    window.Crit3D.setRageFireBorder(!!ev.active, ev.charName);
+    if (ev.action === 'rage') {
+      window.Crit3D.showRageBurst({ charName: ev.charName, remaining: ev.remaining, max: ev.max, soundEnabled });
+    } else if (ev.action === 'restore') {
+      window.Crit3D.showRageCalmRestore({ charName: ev.charName, remaining: ev.remaining, max: ev.max, restored: true, soundEnabled });
+    } else if (ev.action === 'calm') {
+      window.Crit3D.showRageCalmRestore({ charName: ev.charName, remaining: ev.remaining, max: ev.max, restored: false, soundEnabled });
+    }
+  });
 
   window.simMana = function () {
     if (!window.Crit3D || !window.Crit3D.showManaRestore) return;
     window.Crit3D.showManaRestore({ charName: 'Calder', totalRestored: 3, levelsRestored: [1, 2], soundEnabled });
+  };
+  window.simRage = function () {
+    if (!window.Crit3D || !window.Crit3D.showRageBurst) return;
+    window.Crit3D.showRageBurst({ charName: 'CharV Handsome & Cool', remaining: 2, max: 3, soundEnabled });
+  };
+  window.simRageCalm = function () {
+    if (!window.Crit3D) return;
+    window.Crit3D.setRageFireBorder(false);
+    window.Crit3D.showRageCalmRestore({ charName: 'CharV Handsome & Cool', remaining: 3, max: 3, restored: true, soundEnabled });
   };
 
   window.simSpell = function (lv) {

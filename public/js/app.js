@@ -650,6 +650,109 @@ const socket = io();
       window.Crit3D.showManaRestore({ ...ev, soundEnabled: isSoundEnabled() });
     });
 
+    // ============================================================
+    // 🔥 Barbarian RAGE SLOTS (ซิงค์ทั้งห้อง + 3D Fury + กรอบไฟรอบจอ + Zen Calm Restore)
+    // ============================================================
+    let rageStateMap = {};
+
+    function getRageStorageKey() {
+      return `dm-dashboard-rage-${window.__room || 'default'}`;
+    }
+    function loadLocalRage() {
+      try { return JSON.parse(localStorage.getItem(getRageStorageKey())) || {}; } catch (e) { return {}; }
+    }
+    function saveLocalRage() {
+      try { localStorage.setItem(getRageStorageKey(), JSON.stringify(rageStateMap)); } catch (e) {}
+    }
+    function getBarbarianMaxRages(char) {
+      const classes = Array.isArray(char.classes) ? char.classes : [];
+      const barb = classes.find(c => /barbarian/i.test(c.name || ''));
+      const lvl = barb ? barb.level : (/barbarian/i.test(char.class || '') ? (char.level || 1) : 0);
+      if (lvl <= 0) return 0;
+      if (lvl <= 2) return 2;
+      if (lvl <= 5) return 3;
+      if (lvl <= 11) return 4;
+      if (lvl <= 16) return 5;
+      return 6;
+    }
+    function getCharRage(char) {
+      const id = String(char.id);
+      const max = getBarbarianMaxRages(char) || 3;
+      const cur = rageStateMap[id] || { used: 0, max, active: false };
+      return { used: Math.min(max, Math.max(0, cur.used || 0)), max, active: !!cur.active };
+    }
+    function syncFireBorderFromRageMap() {
+      if (!window.Crit3D || !window.Crit3D.setRageFireBorder) return;
+      const chars = window.__lastCharacters || [];
+      const activeEntry = Object.entries(rageStateMap).find(([, st]) => st && st.active);
+      if (activeEntry) {
+        const foundChar = chars.find(c => String(c.id) === String(activeEntry[0]));
+        window.Crit3D.setRageFireBorder(true, foundChar ? foundChar.name : 'Barbarian');
+      } else {
+        window.Crit3D.setRageFireBorder(false);
+      }
+    }
+    function emitRageChange(charId, charName, nextState, action) {
+      rageStateMap[String(charId)] = nextState;
+      saveLocalRage();
+      if (window.__room) {
+        socket.emit('rage_update', { charId: String(charId), charName, ...nextState, action });
+      } else {
+        handleRageUpdateEvent({ charId: String(charId), charName, ...nextState, remaining: Math.max(0, nextState.max - nextState.used), action });
+      }
+      if (window.__lastCharacters) renderCharacters(window.__lastCharacters);
+    }
+    function triggerBarbarianRage(charId, charName, max) {
+      const id = String(charId);
+      const cur = rageStateMap[id] || { used: 0, max, active: false };
+      if (cur.used >= max) {
+        alert(`${charName} ใช้ Rage Slot หมดแล้ว (${max}/${max}) ต้องคืน Slot ก่อนนะ!`);
+        return;
+      }
+      emitRageChange(id, charName, { used: cur.used + 1, max, active: true }, 'rage');
+    }
+    function endBarbarianRage(charId, charName, max) {
+      const id = String(charId);
+      const cur = rageStateMap[id] || { used: 0, max, active: false };
+      emitRageChange(id, charName, { used: cur.used, max, active: false }, 'calm');
+    }
+    function restoreBarbarianRageSlot(charId, charName, max) {
+      const id = String(charId);
+      const cur = rageStateMap[id] || { used: 0, max, active: false };
+      if (cur.used <= 0) return;
+      emitRageChange(id, charName, { used: Math.max(0, cur.used - 1), max, active: false }, 'restore');
+    }
+    function handleRageUpdateEvent(ev) {
+      if (!ev || !ev.charId) return;
+      rageStateMap[String(ev.charId)] = { used: ev.used, max: ev.max, active: !!ev.active };
+      saveLocalRage();
+      syncFireBorderFromRageMap();
+      if (window.Crit3D) {
+        const soundEnabled = isSoundEnabled();
+        if (ev.action === 'rage') {
+          window.Crit3D.showRageBurst({ charName: ev.charName, remaining: ev.remaining, max: ev.max, soundEnabled });
+        } else if (ev.action === 'restore') {
+          window.Crit3D.showRageCalmRestore({ charName: ev.charName, remaining: ev.remaining, max: ev.max, restored: true, soundEnabled });
+        } else if (ev.action === 'calm') {
+          window.Crit3D.showRageCalmRestore({ charName: ev.charName, remaining: ev.remaining, max: ev.max, restored: false, soundEnabled });
+        }
+      }
+      if (window.__lastCharacters) renderCharacters(window.__lastCharacters);
+    }
+
+    socket.on('rage_init', (serverRage) => {
+      if (serverRage && Object.keys(serverRage).length > 0) {
+        rageStateMap = serverRage;
+        saveLocalRage();
+      } else {
+        const local = loadLocalRage();
+        if (local && Object.keys(local).length > 0) rageStateMap = local;
+      }
+      syncFireBorderFromRageMap();
+      if (window.__lastCharacters) renderCharacters(window.__lastCharacters);
+    });
+    socket.on('rage_update', handleRageUpdateEvent);
+
     // ไอคอน eye/eye-off ใช้ร่วมกันหลายจุด (การ์ด, HP monster, รหัสห้อง ฯลฯ) — ย้ายมาไว้บนสุดเพราะโค้ด room-code ต้องใช้ทันทีตอนโหลดหน้า
     const ICON_EYE = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:block"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>';
     const ICON_EYE_OFF = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:block"><path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-2.16 3.19"/><path d="M6.61 6.61A13.53 13.53 0 0 0 2 12s3 7 10 7a9.75 9.75 0 0 0 4.16-.91"/><line x1="2" y1="2" x2="22" y2="22"/></svg>';
@@ -2461,7 +2564,34 @@ const socket = io();
       const usingDdb = manualConfig.length === 0 && hasDdbSlots;
       const config = usingDdb ? ddbSlots : manualConfig;
 
-      // ตัวละครที่ไม่มี Spell Slot (เช่น Barbarian / Fighter Champion) และไม่ได้ตั้ง manual ไว้
+      // ถ้าเป็นคลาส Barbarian ให้แสดง RAGE SLOTS แทนช่อง Spell Slot!
+      const barbMaxRages = getBarbarianMaxRages(char);
+      if (barbMaxRages > 0 && !hasDdbSlots && manualConfig.length === 0) {
+        const r = getCharRage(char);
+        const rem = Math.max(0, r.max - r.used);
+        const safeName = String(char.name || 'Barbarian').replace(/'/g, "\\'");
+        const pips = Array.from({ length: r.max }, (_, i) => {
+          const isAvail = i < rem;
+          return `<span class="rage-pip ${isAvail ? 'avail' : 'spent'}" title="${isAvail ? 'พร้อมใช้งาน' : 'ใช้ไปแล้ว'}">${isAvail ? '✦' : ''}</span>`;
+        }).join('');
+        return `
+          <div class="mb-4 p-2.5 rounded-lg rage-panel ${r.active ? 'is-raging' : ''}">
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-[11px] uppercase font-bold inline-flex items-center gap-1" style="color:${r.active ? '#ff6a00' : 'var(--rose)'};">${dndIco('swords', 12)} RAGE SLOTS ${r.active ? '<span class="badge" style="font-size:9px;padding:1px 5px;background:#b91c1c;color:#fff3c4;border-color:#ff9442;">RAGING</span>' : ''}</span>
+              <span class="mono text-xs font-bold" style="color:var(--rose);">${rem}/${r.max}</span>
+            </div>
+            <div class="flex items-center justify-between gap-2 mb-2">
+              <div class="flex items-center gap-1.5">${pips}</div>
+              ${r.used > 0 ? `<button onclick="restoreBarbarianRageSlot('${char.id}', '${safeName}', ${r.max})" class="btn btn-emerald px-2 py-0.5 text-[10px]" title="คืน Rage Slot 1 ช่อง (เสียงผ่อนคลาย)">+ คืน Slot</button>` : ''}
+            </div>
+            <div class="flex gap-1.5">
+              <button onclick="triggerBarbarianRage('${char.id}', '${safeName}', ${r.max})" class="btn btn-rose flex-1 py-1 text-xs" ${rem <= 0 ? 'disabled' : ''}>RAGE! (3D + กรอบไฟ)</button>
+              ${r.active ? `<button onclick="endBarbarianRage('${char.id}', '${safeName}', ${r.max})" class="btn btn-emerald px-2.5 py-1 text-xs" title="ดับไฟรอบจอ / จบ Rage">สงบลง</button>` : ''}
+            </div>
+          </div>`;
+      }
+
+      // ตัวละครที่ไม่มี Spell Slot (เช่น Fighter Champion) และไม่ได้ตั้ง manual ไว้
       if (!hasDdbSlots && manualConfig.length === 0) {
         return `
           <div class="mb-4 px-2.5 py-1.5 rounded flex items-center justify-between text-[11px]" style="background:var(--surface-inset); border:1px dashed var(--border); color:var(--ink-dim);">

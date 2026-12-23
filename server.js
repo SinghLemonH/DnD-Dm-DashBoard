@@ -262,6 +262,7 @@ const trackerStateByRoom = new Map(); // roomCode -> { combatants, currentTurnIn
 const owlbearUsedByRoom = new Map(); // roomCode -> boolean (Shared Command: 1 ครั้ง/รอบ)
 const partyStashByRoom = new Map(); // roomCode -> { coins: { pp, gp, sp, cp }, items: [] }
 const handsStateByRoom = new Map(); // roomCode -> { [charId]: { mode: '1h'|'2h', left, right, twoHand } }
+const rageStateByRoom = new Map(); // roomCode -> { [charId]: { used, max, active } }
 const MAX_TRACKER_COMBATANTS = 60;
 
 function sanitizeStashState(payload) {
@@ -341,6 +342,7 @@ io.on('connection', (socket) => {
       socket.emit('owlbear_state', { used: !!owlbearUsedByRoom.get(room) });
       socket.emit('stash_init', partyStashByRoom.get(room) || null);
       socket.emit('hands_init', handsStateByRoom.get(room) || {});
+      socket.emit('rage_init', rageStateByRoom.get(room) || {});
     } catch (e) {
       console.error('Error handling join_room:', e.message);
     }
@@ -475,6 +477,34 @@ io.on('connection', (socket) => {
       io.to(room).emit('dice_rolled', entry);
     } catch (e) {
       console.error('Error handling test_crit_roll:', e.message);
+    }
+  });
+
+  // Barbarian Rage Slots + Fire Border + 3D Fury / Zen Restore Alert (ซิงค์ทั้ง Web + OBS)
+  socket.on('rage_update', (payload) => {
+    try {
+      const room = socket.data.room;
+      if (!room || !payload || !payload.charId) return;
+      const charId = String(payload.charId).slice(0, 40);
+      const max = Math.max(1, Math.min(20, parseInt(payload.max, 10) || 3));
+      const used = Math.max(0, Math.min(max, parseInt(payload.used, 10) || 0));
+      const active = !!payload.active;
+      const action = String(payload.action || 'sync'); // 'rage' | 'calm' | 'restore' | 'sync'
+
+      if (!rageStateByRoom.has(room)) rageStateByRoom.set(room, {});
+      rageStateByRoom.get(room)[charId] = { used, max, active };
+
+      io.to(room).emit('rage_update', {
+        charId,
+        charName: String(payload.charName || 'Barbarian').slice(0, 60),
+        used,
+        max,
+        remaining: Math.max(0, max - used),
+        active,
+        action
+      });
+    } catch (e) {
+      console.error('Error handling rage_update:', e.message);
     }
   });
 

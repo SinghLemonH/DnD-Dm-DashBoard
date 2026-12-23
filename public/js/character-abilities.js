@@ -121,7 +121,9 @@
       subtitle: 'Tiefling · Barbarian (Path of the Berserker) Lv.5',
       note: 'Extra Attack (ตี 2 ครั้ง/Action) · Fast Movement (+10 ft.) · พี่เลี้ยงน้อง Owlbear',
       actions: [
-        { name: 'Extra Attack (โจมตี 2 ครั้ง)', tag: '2 Attacks / Action', desc: 'ฟาดอาวุธ 2 ครั้งต่อ 1 Action (ตอน Rage บวกดาเมจ +2 ทุกครั้งที่ตีโดน)' },
+        { name: 'Greataxe, +1 (Extra Attack 2 ครั้ง)', tag: '5 ft. · +7 Hit · 1d12+4', desc: 'ฟาดขวานยักษ์ได้ 2 ครั้งต่อ 1 Action (Two-Handed, Cleave · ตอน Rage บวกดาเมจเพิ่ม +2 ทุกฮิต!)' },
+        { name: 'Fire Bolt (Fiendish Legacy)', tag: '120 ft. · +4 Hit · 2d10 Fire', desc: 'ยิงลูกไฟระยะไกล 120 ฟุต (Cantrip ของสายเลือด Tiefling · ห้ามร่ายระหว่างอยู่ในโหมด Rage)' },
+        { name: 'Handaxe / Javelin (ปาอาวุธ)', tag: '+6 Hit · 1d6+3', desc: 'Handaxe (20/60 ft. · Vex) หรือ Javelin (30/120 ft. · Slow) ใช้ขว้างต่อระยะตอน Rage ได้!' },
         { name: 'Reckless Attack (ประกาศก่อนตีแรก)', tag: 'ได้ Advantage', desc: 'ทอยโจมตี STR ทุกครั้งในเทิร์นนี้ได้ Advantage (แต่ศัตรูตีเราก็ได้ Advantage จนถึงเทิร์นหน้า)' },
         { name: 'Grapple / Shove', tag: 'แทน 1 การโจมตี', desc: 'จับล็อกหรือผลักล้ม Prone ด้วย Athletics (ตอน Rage ได้ Advantage STR Check!)' }
       ],
