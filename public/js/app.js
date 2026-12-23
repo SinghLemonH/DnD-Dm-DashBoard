@@ -26,32 +26,32 @@ const socket = io();
     })();
 
     // ============================================================
-    // 🗺️ Campaign Map Backdrop Switcher (Neverwinter / Sword Coast / Greenest / Tiamat)
+    // 🗺️ Campaign Map Atlas Viewer (Neverwinter / Neverwinter Wood / Greenest)
     // ============================================================
-    const MAP_STORAGE_KEY = 'dm-dashboard-map-backdrop';
-    const MAP_ASSETS = {
+    const ATLAS_MAPS = {
       neverwinter: '/assets/map-neverwinter.jpg',
       swordcoast:  '/assets/map-swordcoast.jpg',
-      greenest:    '/assets/map-greenest.jpg',
-      tiamat:      '/assets/tiamat-rise.jpg',
-      tyranny:     '/assets/tiamat-tyranny.jpg'
+      greenest:    '/assets/map-greenest.jpg'
     };
-    function applyMapBackdrop(mapId) {
-      const key = MAP_ASSETS[mapId] ? mapId : 'neverwinter';
-      document.documentElement.style.setProperty('--map-bg-url', `url('${MAP_ASSETS[key]}')`);
-      const sel = document.getElementById('map-backdrop-select');
-      if (sel) sel.value = key;
+    let __currentAtlasMap = 'neverwinter';
+    function selectAtlasMap(key) {
+      if (!ATLAS_MAPS[key]) return;
+      __currentAtlasMap = key;
+      const img = document.getElementById('atlas-map-img');
+      if (img) img.src = ATLAS_MAPS[key];
+      document.querySelectorAll('[data-map-tab]').forEach(btn => {
+        btn.classList.toggle('btn-arcane', btn.getAttribute('data-map-tab') === key);
+      });
     }
-    function onMapBackdropChange(select) {
-      const val = select.value;
-      try { localStorage.setItem(MAP_STORAGE_KEY, val); } catch (e) {}
-      applyMapBackdrop(val);
+    function openMapViewer() {
+      selectAtlasMap(__currentAtlasMap);
+      const el = document.getElementById('map-modal-backdrop');
+      if (el) el.classList.remove('hidden');
     }
-    (function initMapBackdrop() {
-      let saved = 'neverwinter';
-      try { saved = localStorage.getItem(MAP_STORAGE_KEY) || 'neverwinter'; } catch (e) {}
-      applyMapBackdrop(saved);
-    })();
+    function closeMapViewer() {
+      const el = document.getElementById('map-modal-backdrop');
+      if (el) el.classList.add('hidden');
+    }
 
     // คัดลอกลิงก์ OBS Browser Source Overlay (พื้นใส + 2D Banner + 3D Crit Alert)
     function copyObsOverlayLink() {
@@ -1533,14 +1533,7 @@ const socket = io();
                 <span class="text-xs flex items-center gap-1" style="color:var(--ink-dim);">❤ HP</span>
                 <span class="mono font-bold text-base" style="color:var(--ink);">${char.hp} <span class="text-xs font-normal" style="color:var(--ink-dim);">/ ${char.maxHp}</span></span>
             </div>
-            <div class="hp-track mb-2"><div class="hp-fill ${fillClass}" style="width:${Math.max(0, hpPercent)}%"></div></div>
-            <div class="flex items-center justify-end gap-1 mb-5">
-                <span class="text-[10px] mr-auto" style="color:var(--ink-dim);" title="ปรับเร็ว ๆ ตอนเล่น — ค่านี้จะถูกเขียนทับตอน sync รอบถัดไปจาก D&D Beyond">⚡ Quick adjust (local)</span>
-                <button onclick="quickHpAdjust('${char.id}', -1)" class="btn btn-rose px-2 py-0.5 text-xs">-1</button>
-                <button onclick="quickHpAdjust('${char.id}', -5)" class="btn btn-rose px-2 py-0.5 text-xs">-5</button>
-                <button onclick="quickHpAdjust('${char.id}', 1)" class="btn btn-emerald px-2 py-0.5 text-xs">+1</button>
-                <button onclick="quickHpAdjust('${char.id}', 5)" class="btn btn-emerald px-2 py-0.5 text-xs">+5</button>
-            </div>
+            <div class="hp-track mb-4"><div class="hp-fill ${fillClass}" style="width:${Math.max(0, hpPercent)}%"></div></div>
             ${deathSaveSection}
             <div class="grid grid-cols-2 gap-2 text-center mb-3 stat-strip">
                 <div class="flex flex-col relative">

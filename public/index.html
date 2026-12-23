@@ -24,38 +24,39 @@
     <button onclick="jumpToTop()" class="floating-nav-link floating-nav-top" title="กลับขึ้นบนสุด">⬆️</button>
   </nav>
 
-  <header class="tiamat-hero mb-8 p-5 md:p-6 flex flex-col xl:flex-row xl:items-center justify-between gap-4">
-    <div class="relative z-10">
-      <div class="text-[11px] uppercase tracking-[0.2em] font-bold mb-1" style="color:#f0b854;">Hoard of the Dragon Queen · The Rise of Tiamat</div>
-      <h1 class="display arcane-title text-2xl md:text-3xl flex items-center gap-3">
-        🐉 Tyranny of Dragons
-        <span class="badge badge-live">LIVE</span>
-      </h1>
-      <p class="text-sm mt-1">Campaign ID: <span id="camp-id" class="mono" style="color:#f6d27a;">-</span></p>
-      <p id="sync-indicator" class="sync-indicator mt-1"><span class="sync-dot"></span> waiting for first sync…</p>
-    </div>
-    <div class="relative z-10 flex flex-wrap items-center gap-2">
-      <div class="room-pill flex items-center gap-2 px-3 py-1.5 rounded">
-        <span class="text-xs">ห้อง:</span>
-        <span id="room-code-display" class="mono text-sm font-semibold">-</span>
-        <button onclick="toggleRoomCodeVisibility()" id="room-code-eye-btn" class="icon-btn" title="ซ่อน/แสดงรหัสห้อง" style="width:auto; padding:0 8px;"></button>
-        <button onclick="copyRoomInviteLink()" class="icon-btn" title="คัดลอกลิงก์เชิญเข้าห้องนี้" style="width:auto; padding:0 8px;">🔗</button>
-        <button onclick="openRoomModal()" class="icon-btn" title="เปลี่ยน/สร้างห้องใหม่" style="width:auto; padding:0 8px;">✎</button>
+  <header class="tiamat-hero mb-8 p-5 md:p-6 flex flex-col gap-4">
+    <div class="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+      <div class="min-w-0">
+        <div class="text-[11px] uppercase tracking-[0.22em] font-bold mb-1" style="color:#f0b854;">Hoard of the Dragon Queen · The Rise of Tiamat</div>
+        <h1 class="display arcane-title text-2xl md:text-3xl flex flex-wrap items-center gap-3 whitespace-nowrap">
+          🐉 Tyranny of Dragons
+          <span class="badge badge-live">LIVE</span>
+        </h1>
+        <div class="flex flex-wrap items-center gap-3 mt-1.5 text-xs">
+          <span>Campaign ID: <span id="camp-id" class="mono font-semibold" style="color:#f6d27a;">-</span></span>
+          <span style="opacity:0.4;">|</span>
+          <span id="sync-indicator" class="sync-indicator"><span class="sync-dot"></span> waiting for first sync…</span>
+        </div>
       </div>
-      <select id="map-backdrop-select" onchange="onMapBackdropChange(this)" class="px-2.5 py-2 text-xs font-semibold" title="เปลี่ยนแผนที่พื้นหลังตามฉากปัจจุบัน">
-        <option value="neverwinter">🗺️ Neverwinter</option>
-        <option value="swordcoast">🌲 Neverwinter Wood</option>
-        <option value="greenest">🔥 Greenest</option>
-        <option value="tiamat">🐉 Rise of Tiamat</option>
-        <option value="tyranny">🔥 Tyranny of Dragons</option>
-      </select>
-      <input id="campaign-id-input" type="text" placeholder="Campaign ID e.g. 7211170" class="px-3 py-2 text-sm w-44" />
-      <button onclick="loadCampaign()" id="load-campaign-btn" class="btn btn-violet px-3.5 py-2 text-sm">Load</button>
-      <button onclick="syncNow()" id="sync-now-btn" class="btn btn-arcane px-3.5 py-2 text-sm">🔄 Sync</button>
-      <button onclick="copyObsOverlayLink()" class="btn px-3.5 py-2 text-sm" title="คัดลอกลิงก์ OBS Browser Source สำหรับซ้อนผลทอยบนแผนที่ Canva">📺 OBS</button>
-      <button onclick="openApiSetup()" class="btn px-3.5 py-2 text-sm">API ⚙️</button>
-      <button id="theme-toggle-btn" onclick="toggleTheme()" class="btn px-3 py-2 text-sm" title="สลับธีม (Adventure Parchment / Midnight Tavern)">🌙</button>
-      <button id="sound-toggle-btn" onclick="toggleSound()" class="btn px-3 py-2 text-sm" title="เปิด/ปิดเสียงแจ้งเตือน">🔊</button>
+      <div class="flex flex-wrap items-center gap-2">
+        <div class="room-pill flex items-center gap-2 px-3 py-1.5 rounded">
+          <span class="text-xs">ห้อง:</span>
+          <span id="room-code-display" class="mono text-sm font-semibold">-</span>
+          <button onclick="toggleRoomCodeVisibility()" id="room-code-eye-btn" class="icon-btn" title="ซ่อน/แสดงรหัสห้อง" style="width:auto; padding:0 8px;"></button>
+          <button onclick="copyRoomInviteLink()" class="icon-btn" title="คัดลอกลิงก์เชิญเข้าห้องนี้" style="width:auto; padding:0 8px;">🔗</button>
+          <button onclick="openRoomModal()" class="icon-btn" title="เปลี่ยน/สร้างห้องใหม่" style="width:auto; padding:0 8px;">✎</button>
+        </div>
+        <button onclick="openMapViewer()" class="btn px-3 py-2 text-xs" title="เปิดดูแผนที่แคมเปญแบบชัดเต็มจอ (Neverwinter / Neverwinter Wood / Greenest)">🗺️ Maps</button>
+        <button onclick="copyObsOverlayLink()" class="btn px-3 py-2 text-xs" title="คัดลอกลิงก์ OBS Browser Source">📺 OBS</button>
+        <button id="theme-toggle-btn" onclick="toggleTheme()" class="btn px-2.5 py-2 text-xs" title="สลับธีม (Adventure Parchment / Midnight Tavern)">🌙</button>
+        <button id="sound-toggle-btn" onclick="toggleSound()" class="btn px-2.5 py-2 text-xs" title="เปิด/ปิดเสียงแจ้งเตือน">🔊</button>
+      </div>
+    </div>
+    <div class="relative z-10 flex flex-wrap items-center gap-2 pt-3 border-t" style="border-color:rgba(240,184,84,0.22);">
+      <input id="campaign-id-input" type="text" placeholder="Campaign ID e.g. 7211170" class="px-3 py-1.5 text-xs w-44" />
+      <button onclick="loadCampaign()" id="load-campaign-btn" class="btn btn-violet px-3 py-1.5 text-xs">Load</button>
+      <button onclick="syncNow()" id="sync-now-btn" class="btn btn-arcane px-3 py-1.5 text-xs">🔄 Sync</button>
+      <button onclick="openApiSetup()" class="btn px-3 py-1.5 text-xs">API ⚙️</button>
     </div>
   </header>
 
@@ -164,10 +165,6 @@
       <h2 class="heading text-lg text-[color:var(--arcane-bright)] flex items-center gap-2">🎲 Dice Log</h2>
       <div class="flex flex-wrap items-center gap-2">
         <span class="text-xs" style="color:var(--ink-dim);">เฉพาะคนที่อยู่ห้องเดียวกันจะเห็นพร้อมกัน</span>
-        <button onclick="sendTestCrit('1')" class="btn btn-rose px-2 py-1 text-[11px]" title="ยิงทดสอบ Nat 1 (3D Alert) ไปยัง Web + OBS">🧪 Test 1</button>
-        <button onclick="sendTestCrit('19')" class="btn btn-arcane px-2 py-1 text-[11px]" title="ยิงทดสอบ Xin Zhao Champion 19 Attack (3D Alert) ไปยัง Web + OBS">🧪 Test 19</button>
-        <button onclick="sendTestCrit('20')" class="btn btn-emerald px-2 py-1 text-[11px]" title="ยิงทดสอบ Nat 20 (3D Alert) ไปยัง Web + OBS">🧪 Test 20</button>
-        <button onclick="sendTestCrit('max')" class="btn btn-violet px-2 py-1 text-[11px]" title="ยิงทดสอบแต้มสูงสุด d12 (3D Alert) ไปยัง Web + OBS">🔥 Test Max</button>
         <button onclick="clearDiceLog()" class="icon-btn" title="เคลียร์เฉพาะรอยที่ DM ทอยเอง (ไม่ลบของที่ sync จาก D&D Beyond)" style="width:auto; padding:0 10px; gap:6px; display:inline-flex;">🧹 <span class="text-xs">เคลียร์</span></button>
       </div>
     </div>
@@ -318,7 +315,25 @@
     </div>
   </div>
 
-  <!-- Room code gate — ต้องใส่รหัสห้องก่อนถึงจะทอยเต๋า/เห็นรอยทอยได้ -->
+  <!-- Campaign Map Atlas Modal (Neverwinter / Neverwinter Wood / Greenest) -->
+  <div id="map-modal-backdrop" class="modal-backdrop hidden" onclick="if(event.target===this) closeMapViewer()">
+    <div class="modal-box" style="max-width: 960px; max-height: 90vh;">
+      <div class="modal-header flex-wrap gap-2">
+        <div class="flex flex-wrap items-center gap-2">
+          <h3 class="heading text-base" style="color:var(--arcane);">🗺️ Campaign Atlas</h3>
+          <button onclick="selectAtlasMap('neverwinter')" data-map-tab="neverwinter" class="btn px-2.5 py-1 text-xs">Neverwinter</button>
+          <button onclick="selectAtlasMap('swordcoast')" data-map-tab="swordcoast" class="btn px-2.5 py-1 text-xs">Neverwinter Wood</button>
+          <button onclick="selectAtlasMap('greenest')" data-map-tab="greenest" class="btn px-2.5 py-1 text-xs">Greenest</button>
+        </div>
+        <button onclick="closeMapViewer()" class="card-icon-btn">✕</button>
+      </div>
+      <div class="p-3" style="background:var(--surface-inset);">
+        <img id="atlas-map-img" src="/assets/map-neverwinter.jpg" alt="Campaign Map" class="w-full h-auto rounded border-2" style="border-color:var(--border-strong); max-height: 74vh; object-fit: contain; background:#140e09;" />
+      </div>
+    </div>
+  </div>
+
+  <!-- Room code gate -->
   <div id="room-modal-backdrop" class="modal-backdrop hidden" onclick="if(event.target===this && window.__room) closeRoomModal()">
     <div class="modal-box">
       <div class="modal-header">
