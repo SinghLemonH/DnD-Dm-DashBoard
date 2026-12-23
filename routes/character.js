@@ -871,21 +871,22 @@ function normalizePartyInventory(raw) {
   };
 
   const items = [];
-  const rawInv = raw.inventory || raw.partyInventory || raw.items || [];
+  const rawInv = raw.partyItems || raw.inventory || raw.partyInventory || raw.items || [];
   if (Array.isArray(rawInv)) {
     rawInv.forEach(it => {
       if (!it) return;
       const def = it.definition || it;
       const name = def.name || it.name;
       if (!name) return;
+      const tagsNote = Array.isArray(def.tags) && def.tags.length > 0 ? def.tags.join(', ') : '';
       items.push({
         id: it.id || def.id || name,
         name: String(name),
         qty: Math.max(1, parseInt(it.quantity, 10) || 1),
-        type: def.filterType || def.type || 'Item',
+        type: def.isCustomItem ? 'Custom' : (def.filterType || def.type || 'Item'),
         rarity: def.rarity || 'Common',
         magic: !!def.magic || (def.rarity && def.rarity !== 'Common'),
-        notes: it.notes || def.notes || ''
+        notes: it.notes || def.notes || tagsNote
       });
     });
   }
