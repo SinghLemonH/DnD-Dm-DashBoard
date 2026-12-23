@@ -139,6 +139,69 @@ function processStateDiff(oldState, newState) {
           }
         }
       }
+
+      // ตรวจจับ Fighter Action Surge & Second Wind จริงจาก D&D Beyond
+      if (oldChar.ddbFighter && newChar.ddbFighter) {
+        const oldAS = oldChar.ddbFighter.actionSurge;
+        const newAS = newChar.ddbFighter.actionSurge;
+        if (oldAS && newAS) {
+          if (newAS.used > oldAS.used) {
+            addCombatLogEntry(`⚡ ${newChar.name} used ACTION SURGE! (${newAS.remaining}/${newAS.max} left)`);
+            if (global.io) {
+              global.io.emit('fighter_skill', {
+                charId: String(newChar.id),
+                charName: newChar.name,
+                skill: 'action_surge',
+                action: 'use',
+                remaining: newAS.remaining,
+                max: newAS.max
+              });
+            }
+          } else if (newAS.used < oldAS.used) {
+            addCombatLogEntry(`⚔️ ${newChar.name} restored Action Surge (${newAS.remaining}/${newAS.max})`);
+            if (global.io) {
+              global.io.emit('fighter_skill', {
+                charId: String(newChar.id),
+                charName: newChar.name,
+                skill: 'action_surge',
+                action: 'restore',
+                remaining: newAS.remaining,
+                max: newAS.max
+              });
+            }
+          }
+        }
+
+        const oldSW = oldChar.ddbFighter.secondWind;
+        const newSW = newChar.ddbFighter.secondWind;
+        if (oldSW && newSW) {
+          if (newSW.used > oldSW.used) {
+            addCombatLogEntry(`💚 ${newChar.name} used SECOND WIND! (${newSW.remaining}/${newSW.max} left)`);
+            if (global.io) {
+              global.io.emit('fighter_skill', {
+                charId: String(newChar.id),
+                charName: newChar.name,
+                skill: 'second_wind',
+                action: 'use',
+                remaining: newSW.remaining,
+                max: newSW.max
+              });
+            }
+          } else if (newSW.used < oldSW.used) {
+            addCombatLogEntry(`💚 ${newChar.name} restored Second Wind (${newSW.remaining}/${newSW.max})`);
+            if (global.io) {
+              global.io.emit('fighter_skill', {
+                charId: String(newChar.id),
+                charName: newChar.name,
+                skill: 'second_wind',
+                action: 'restore',
+                remaining: newSW.remaining,
+                max: newSW.max
+              });
+            }
+          }
+        }
+      }
     }
   });
 }

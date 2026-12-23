@@ -677,6 +677,44 @@ function extractRageSlots(rawData) {
   return { used, max, remaining: Math.max(0, max - used) };
 }
 
+// ดึง Fighter Action Surge & Second Wind Slots จริงจาก D&D Beyond (actions.class -> limitedUse)
+function extractFighterSlots(rawData) {
+  const classes = Array.isArray(rawData.classes) ? rawData.classes : [];
+  const fighter = classes.find(c => /fighter/i.test(c?.definition?.name || ''));
+  const fighterLv = fighter ? (parseInt(fighter.level, 10) || 0) : 0;
+
+  let actionSurgeAct = null;
+  let secondWindAct = null;
+  if (rawData.actions && typeof rawData.actions === 'object') {
+    for (const list of Object.values(rawData.actions)) {
+      if (!Array.isArray(list)) continue;
+      for (const a of list) {
+        if (!a || !a.limitedUse) continue;
+        const nm = String(a.name || '').trim().toLowerCase();
+        if (!actionSurgeAct && nm === 'action surge') actionSurgeAct = a;
+        if (!secondWindAct && nm === 'second wind') secondWindAct = a;
+      }
+    }
+  }
+
+  if (fighterLv <= 0 && !actionSurgeAct && !secondWindAct) return null;
+
+  const parseSlot = (act, fallbackMax) => {
+    if (!act && fallbackMax <= 0) return null;
+    const max = (act && act.limitedUse && parseInt(act.limitedUse.maxUses, 10)) || fallbackMax;
+    const used = Math.min(max, Math.max(0, (act && act.limitedUse && parseInt(act.limitedUse.numberUsed, 10)) || 0));
+    return { used, max, remaining: Math.max(0, max - used) };
+  };
+
+  const asFallback = fighterLv >= 17 ? 2 : (fighterLv >= 2 ? 1 : 0);
+  const swFallback = fighterLv >= 1 ? 1 : 0;
+
+  return {
+    actionSurge: parseSlot(actionSurgeAct, asFallback),
+    secondWind: parseSlot(secondWindAct, swFallback)
+  };
+}
+
 function transformCharacterData(rawData) {
   if (!rawData) return null;
 
@@ -736,6 +774,7 @@ function transformCharacterData(rawData) {
   const passives = extractPassives(abilityChecks);
   const ddbSpellSlots = extractSpellSlots(rawData);
   const ddbRage = extractRageSlots(rawData);
+  const ddbFighter = extractFighterSlots(rawData);
   const origin = extractOrigin(rawData);
 
   const rawCurr = rawData.currencies || {};
@@ -811,6 +850,7 @@ function transformCharacterData(rawData) {
     passives: passives,
     ddbSpellSlots: ddbSpellSlots,
     ddbRage: ddbRage,
+    ddbFighter: ddbFighter,
     deathSaves: deathSaves,
     origin: origin,
     gold: `${gold}g`,
@@ -1033,6 +1073,7 @@ module.exports = {
   isChampionAttackCrit,
   extractSpellSlots,
   extractRageSlots,
+  extractFighterSlots,
   calculateAC,
   calculateAbilityChecks,
   normalizePartyInventory,

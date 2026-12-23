@@ -4,10 +4,25 @@ const {
   isChampionAttackCrit,
   extractSpellSlots,
   extractRageSlots,
+  extractFighterSlots,
   calculateAC,
   calculateAbilityChecks,
   normalizePartyInventory
 } = require('../routes/character');
+
+test('Fighter Action Surge & Second Wind extraction from D&D Beyond actions.class', () => {
+  const f = extractFighterSlots({
+    classes: [{ definition: { name: 'Fighter' }, level: 5 }],
+    actions: {
+      class: [
+        { name: 'Action Surge', limitedUse: { maxUses: 1, numberUsed: 1 } },
+        { name: 'Second Wind', limitedUse: { maxUses: 3, numberUsed: 1 } }
+      ]
+    }
+  });
+  assert.deepEqual(f.actionSurge, { used: 1, max: 1, remaining: 0 });
+  assert.deepEqual(f.secondWind, { used: 1, max: 3, remaining: 2 });
+});
 
 test('Unarmored AC calculates Draconic Resilience (2014 & 2024) and Barbarian Unarmored Defense', () => {
   // Chara (Draconic Sorcerer: DEX +2, CHA +3 -> AC 15)

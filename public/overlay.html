@@ -184,6 +184,9 @@
     <button class="test-btn" onclick="simMana()">Mana Refill</button>
     <button class="test-btn" onclick="simRage()">RAGE! (3D+Fire)</button>
     <button class="test-btn" onclick="simRageCalm()">Rage Calm</button>
+    <button class="test-btn" onclick="simFighter('action_surge', 'use')">Action Surge</button>
+    <button class="test-btn" onclick="simFighter('second_wind', 'use')">Second Wind</button>
+    <button class="test-btn" onclick="simFighter('action_surge', 'restore')">Fighter Rest</button>
   </div>
 
   <div id="banner-stack" class="pos-bottom-right"></div>
@@ -308,6 +311,22 @@
     }
   });
 
+  socket.on('fighter_skill', (ev) => {
+    if (!ev || !window.Crit3D || !window.Crit3D.showFighterSkill) return;
+    window.Crit3D.showFighterSkill({ ...ev, soundEnabled });
+  });
+
+  window.simFighter = function (skill, action) {
+    if (!window.Crit3D || !window.Crit3D.showFighterSkill) return;
+    window.Crit3D.showFighterSkill({
+      charName: 'Xin Zhao',
+      skill,
+      action,
+      remaining: action === 'restore' ? 1 : 0,
+      max: 1,
+      soundEnabled
+    });
+  };
   window.simMana = function () {
     if (!window.Crit3D || !window.Crit3D.showManaRestore) return;
     window.Crit3D.showManaRestore({ charName: 'Calder', totalRestored: 3, levelsRestored: [1, 2], soundEnabled });

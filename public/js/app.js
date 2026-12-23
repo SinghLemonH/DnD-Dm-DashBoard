@@ -805,6 +805,12 @@ const socket = io();
     });
     socket.on('rage_update', handleRageUpdateEvent);
 
+    // เมื่อ Fighter ใช้หรือคืน Action Surge / Second Wind ใน D&D Beyond -> เล่น 3D + UI Stomp Quake / Wind FX
+    socket.on('fighter_skill', (ev) => {
+      if (!ev || !window.Crit3D || !window.Crit3D.showFighterSkill) return;
+      window.Crit3D.showFighterSkill({ ...ev, soundEnabled: isSoundEnabled() });
+    });
+
     // ไอคอน eye/eye-off ใช้ร่วมกันหลายจุด (การ์ด, HP monster, รหัสห้อง ฯลฯ) — ย้ายมาไว้บนสุดเพราะโค้ด room-code ต้องใช้ทันทีตอนโหลดหน้า
     const ICON_EYE = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:block"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>';
     const ICON_EYE_OFF = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:block"><path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-2.16 3.19"/><path d="M6.61 6.61A13.53 13.53 0 0 0 2 12s3 7 10 7a9.75 9.75 0 0 0 4.16-.91"/><line x1="2" y1="2" x2="22" y2="22"/></svg>';
@@ -2673,7 +2679,57 @@ const socket = io();
           </div>`;
       }
 
-      // ตัวละครที่ไม่มี Spell Slot (เช่น Fighter Champion) และไม่ได้ตั้ง manual ไว้
+      // ถ้าเป็นคลาส Fighter ให้แสดง ACTION SURGE & SECOND WIND SLOTS (LIVE จาก D&D Beyond)
+      if (char.ddbFighter && (char.ddbFighter.actionSurge || char.ddbFighter.secondWind)) {
+        const renderFighterRow = (label, slotObj, keySuffix, pipClass) => {
+          if (!slotObj) return '';
+          const rem = Math.max(0, slotObj.max - slotObj.used);
+          const fKey = `${char.id}-fighter-${keySuffix}`;
+          const prevRem = window.__prevSlotRemMap[fKey];
+          window.__prevSlotRemMap[fKey] = rem;
+
+          const pips = Array.from({ length: slotObj.max }, (_, i) => {
+            const isAvail = i < rem;
+            let animCls = '';
+            let delayStyle = '';
+            if (prevRem !== undefined && rem < prevRem && i >= rem && i < prevRem) {
+              animCls = 'pip-just-spent';
+            } else if (prevRem !== undefined && rem > prevRem && i >= prevRem && i < rem) {
+              animCls = 'pip-just-restored';
+              delayStyle = `style="animation-delay:${(i - prevRem) * 110}ms;"`;
+            }
+            return `<span class="fighter-pip ${pipClass} ${isAvail ? 'avail' : 'spent'} ${animCls}" ${delayStyle} title="${label} (${rem}/${slotObj.max})">${isAvail ? '✦' : ''}</span>`;
+          }).join('');
+
+          return `
+            <div class="flex items-center justify-between gap-2 mb-1.5 last:mb-0">
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <span class="text-[11px] font-semibold" style="color:var(--ink-dim); min-width:86px;">${label}</span>
+                ${pips}
+              </div>
+              <span class="mono text-[11px] font-bold" style="color:${rem === 0 ? 'var(--rose)' : 'var(--arcane)'};">${rem}/${slotObj.max}</span>
+            </div>`;
+        };
+
+        const fighterBlockHtml = `
+          <div class="mb-4 p-2.5 rounded-lg fighter-panel">
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-[11px] uppercase font-bold inline-flex items-center gap-1" style="color:var(--arcane);">${dndIco('bolt', 12)} FIGHTER SLOTS <span class="badge" style="font-size:9px;padding:1px 5px;color:var(--emerald);border-color:var(--emerald);">LIVE</span></span>
+            </div>
+            ${renderFighterRow('Action Surge', char.ddbFighter.actionSurge, 'as', 'pip-surge')}
+            ${renderFighterRow('Second Wind', char.ddbFighter.secondWind, 'sw', 'pip-wind')}
+          </div>`;
+
+        if (!hasDdbSlots && manualConfig.length === 0) {
+          return fighterBlockHtml;
+        }
+        // ถ้าเป็น Fighter Multiclass ที่มี Spell Slot ด้วย (เช่น Eldritch Knight) แสดงคู่กันเลย!
+        char.__fighterBlockHtml = fighterBlockHtml;
+      } else {
+        char.__fighterBlockHtml = '';
+      }
+
+      // ตัวละครที่ไม่มี Spell Slot (และไม่ใช่ Barbarian/Fighter) และไม่ได้ตั้ง manual ไว้
       if (!hasDdbSlots && manualConfig.length === 0) {
         return `
           <div class="mb-4 px-2.5 py-1.5 rounded flex items-center justify-between text-[11px]" style="background:var(--surface-inset); border:1px dashed var(--border); color:var(--ink-dim);">
@@ -2724,6 +2780,7 @@ const socket = io();
       }).join('');
 
       return `
+        ${char.__fighterBlockHtml || ''}
         <div class="mb-4 p-2.5 rounded-lg spell-panel">
           <div class="flex items-center justify-between mb-2">
             <span class="text-[11px] uppercase font-bold inline-flex items-center gap-1" style="color:var(--ink-dim);">${dndIco('wand', 12)} Spell Slots ${usingDdb ? '<span class="badge" style="font-size:9px;padding:1px 5px;margin-left:3px;color:var(--emerald);border-color:var(--emerald);">LIVE</span>' : '(manual)'}</span>

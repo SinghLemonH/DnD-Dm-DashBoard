@@ -382,7 +382,37 @@ html[data-theme="midnight"] .card {
 .spell-checkbox.pip-just-spent { animation: pipPopSpend 0.58s cubic-bezier(.22,1,.36,1); }
 .rage-pip.pip-just-spent       { animation: ragePipPopSpend 0.62s cubic-bezier(.22,1,.36,1); }
 .spell-checkbox.pip-just-restored,
-.rage-pip.pip-just-restored    { animation: pipPopRestore 0.5s cubic-bezier(.34,1.56,.64,1) backwards; }
+.rage-pip.pip-just-restored,
+.fighter-pip.pip-just-restored { animation: pipPopRestore 0.5s cubic-bezier(.34,1.56,.64,1) backwards; }
+
+/* ---- Fighter Action Surge & Second Wind Slots ---- */
+.fighter-panel {
+  background: var(--surface-inset);
+  border: 1.5px solid var(--gold);
+}
+.fighter-pip {
+  width: 21px; height: 21px;
+  border-radius: 4px;
+  border: 1.5px solid var(--border-strong);
+  display: inline-flex; align-items: center; justify-content: center;
+  font-size: 11px; font-weight: 800;
+}
+.fighter-pip.pip-surge.avail {
+  background: linear-gradient(180deg, #eab308, #a16207);
+  color: #1c1205;
+  border-color: #fde047;
+}
+.fighter-pip.pip-wind.avail {
+  background: linear-gradient(180deg, #10b981, #047857);
+  color: #ecfdf5;
+  border-color: #6ee7b7;
+}
+.fighter-pip.spent {
+  background: var(--panel);
+  color: transparent;
+  opacity: 0.45;
+}
+.fighter-pip.pip-just-spent { animation: ragePipPopSpend 0.6s cubic-bezier(.22,1,.36,1); }
 
 #swap-alert-stack {
   position: fixed;

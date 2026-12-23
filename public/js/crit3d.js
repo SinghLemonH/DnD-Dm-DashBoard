@@ -420,6 +420,61 @@
         }
         .web-roll-toast.is-zen .web-toast-total { color: #1f6b43; font-size: 20px; }
         html[data-theme="midnight"] .web-roll-toast.is-zen .web-toast-total { color: #86efac; }
+
+        /* ---- Fighter ACTION SURGE (War-Stomp + UI Gravity Drop & Smooth Snap-back) & SECOND WIND ---- */
+        #crit-alert-stage.mode-surge .crit-rays {
+          opacity: 1;
+          background: repeating-conic-gradient(from 0deg, rgba(250, 204, 21, 0.5) 0deg 9deg, rgba(255, 255, 255, 0.25) 9deg 14deg, transparent 14deg 24deg);
+          -webkit-mask-image: radial-gradient(circle, black 26%, transparent 78%);
+          mask-image: radial-gradient(circle, black 26%, transparent 78%);
+        }
+        #crit-alert-stage.mode-surge .crit-ring { border-color: #facc15; border-width: 6px; }
+        #crit-alert-stage.mode-surge .crit-ribbon {
+          border-color: #facc15;
+          background: linear-gradient(180deg, #362807, #171003);
+          color: #fef08a;
+          box-shadow: 0 0 38px rgba(250, 204, 21, 0.55), 0 14px 36px rgba(0, 0, 0, 0.85);
+        }
+        #crit-alert-stage.mode-wind .crit-rays {
+          opacity: 0.92;
+          background: repeating-conic-gradient(from 0deg, rgba(52, 211, 153, 0.42) 0deg 14deg, rgba(167, 243, 208, 0.22) 14deg 20deg, transparent 20deg 32deg);
+          -webkit-mask-image: radial-gradient(circle, black 24%, transparent 74%);
+          mask-image: radial-gradient(circle, black 24%, transparent 74%);
+        }
+        #crit-alert-stage.mode-wind .crit-ring { border-color: #34d399; border-width: 5px; }
+        #crit-alert-stage.mode-wind .crit-ribbon {
+          border-color: #34d399;
+          background: linear-gradient(180deg, #0b3324, #051a12);
+          color: #d1fae5;
+          box-shadow: 0 0 32px rgba(52, 211, 153, 0.45), 0 14px 36px rgba(0, 0, 0, 0.8);
+        }
+
+        /* UI Stomp Quake: ทุก Element บนหน้าจอโดนแรงกระทืบเท้าศึกจนเอียงตกแล้วเด้งกลับนิ่งอย่างทรงพลัง */
+        @keyframes uiStompDropL {
+          0%   { transform: translate3d(0, 0, 0) rotate(0deg); }
+          14%  { transform: translate3d(-5px, 16px, 0) rotate(-2.2deg) scale(0.985); }
+          32%  { transform: translate3d(4px, 9px, 0) rotate(1.4deg); }
+          58%  { transform: translate3d(-2px, -4px, 0) rotate(-0.5deg) scale(1.008); }
+          100% { transform: translate3d(0, 0, 0) rotate(0deg) scale(1); }
+        }
+        @keyframes uiStompDropR {
+          0%   { transform: translate3d(0, 0, 0) rotate(0deg); }
+          14%  { transform: translate3d(6px, 18px, 0) rotate(2.4deg) scale(0.982); }
+          34%  { transform: translate3d(-4px, 10px, 0) rotate(-1.5deg); }
+          60%  { transform: translate3d(2px, -4px, 0) rotate(0.5deg) scale(1.008); }
+          100% { transform: translate3d(0, 0, 0) rotate(0deg) scale(1); }
+        }
+        body.stomp-quake .card:nth-child(odd),
+        body.stomp-quake .panel:nth-child(odd),
+        body.stomp-quake .tiamat-hero,
+        body.stomp-quake .roll-card:nth-child(odd) {
+          animation: uiStompDropL 0.92s cubic-bezier(.22, 1.25, .36, 1) both;
+        }
+        body.stomp-quake .card:nth-child(even),
+        body.stomp-quake .panel:nth-child(even),
+        body.stomp-quake .roll-card:nth-child(even) {
+          animation: uiStompDropR 0.96s cubic-bezier(.22, 1.25, .36, 1) 0.03s both;
+        }
       `;
       document.head.appendChild(style);
     }
@@ -1320,8 +1375,231 @@
   window.addEventListener('pointerdown', unlockAudioOnce, { passive: true });
   window.addEventListener('keydown', unlockAudioOnce, { passive: true });
 
+  // ============================================================
+  // ⚡ FIGHTER ACTION SURGE: เสียงกระทืบเท้าศึกหนักหน่วง + แรงสั่น UI เบี้ยวตกแล้วเด้งกลับ
+  // ============================================================
+  function triggerUiStompQuake() {
+    document.body.classList.remove('stomp-quake');
+    void document.body.offsetWidth;
+    document.body.classList.add('stomp-quake');
+    setTimeout(() => document.body.classList.remove('stomp-quake'), 1100);
+  }
+
+  function playActionSurgeSound(enabled) {
+    const ctx = getAudio(enabled); if (!ctx) return;
+    const now = ctx.currentTime;
+
+    // 1. Massive War-Stomp Ground Impact (Sub-bass seismic drop)
+    const stomp = ctx.createOscillator();
+    const stompGain = ctx.createGain();
+    stomp.type = 'sine';
+    stomp.frequency.setValueAtTime(145, now);
+    stomp.frequency.exponentialRampToValueAtTime(28, now + 0.42);
+    stompGain.gain.setValueAtTime(0.45, now);
+    stompGain.gain.exponentialRampToValueAtTime(0.001, now + 0.58);
+    stomp.connect(stompGain); stompGain.connect(audioDest(ctx));
+    stomp.start(now); stomp.stop(now + 0.62);
+
+    // 2. Ground Crunch / Dirt & Stone Shockwave (Low-pass noise impact)
+    const nDur = 0.55;
+    const nBuf = ctx.createBuffer(1, Math.floor(ctx.sampleRate * nDur), ctx.sampleRate);
+    const nData = nBuf.getChannelData(0);
+    for (let i = 0; i < nData.length; i++) nData[i] = (Math.random() * 2 - 1);
+    const nSrc = ctx.createBufferSource();
+    nSrc.buffer = nBuf;
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.setValueAtTime(620, now);
+    lp.frequency.exponentialRampToValueAtTime(110, now + nDur);
+    const nGain = ctx.createGain();
+    nGain.gain.setValueAtTime(0.32, now);
+    nGain.gain.exponentialRampToValueAtTime(0.001, now + nDur);
+    nSrc.connect(lp); lp.connect(nGain); nGain.connect(audioDest(ctx));
+    nSrc.start(now); nSrc.stop(now + nDur + 0.04);
+
+    // 3. Armor Clang + Surging Heroic Brass Blast (พลังศึกพุ่งทะยาน)
+    [220.0, 329.63, 440.0, 659.25].forEach((freq, i) => {
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      const filt = ctx.createBiquadFilter();
+      filt.type = 'lowpass';
+      filt.frequency.setValueAtTime(1900, now + 0.12);
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(freq, now + 0.12 + i * 0.04);
+      g.gain.setValueAtTime(0.001, now + 0.12 + i * 0.04);
+      g.gain.linearRampToValueAtTime(0.11, now + 0.16 + i * 0.04);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 1.15);
+      osc.connect(filt); filt.connect(g); g.connect(audioDest(ctx));
+      osc.start(now + 0.12 + i * 0.04); osc.stop(now + 1.2);
+    });
+  }
+
+  // 💚 FIGHTER SECOND WIND: เสียงสูดลมหายใจฟื้นพลัง + คอร์ดมรกตสดชื่น
+  function playSecondWindSound(enabled) {
+    const ctx = getAudio(enabled); if (!ctx) return;
+    const now = ctx.currentTime;
+    const dur = 1.25;
+
+    // Wind breath whoosh
+    const wBuf = ctx.createBuffer(1, Math.floor(ctx.sampleRate * dur), ctx.sampleRate);
+    const wData = wBuf.getChannelData(0);
+    for (let i = 0; i < wData.length; i++) wData[i] = (Math.random() * 2 - 1);
+    const wSrc = ctx.createBufferSource();
+    wSrc.buffer = wBuf;
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.Q.value = 3.2;
+    bp.frequency.setValueAtTime(280, now);
+    bp.frequency.exponentialRampToValueAtTime(1250, now + 0.65);
+    bp.frequency.exponentialRampToValueAtTime(480, now + dur);
+    const wGain = ctx.createGain();
+    wGain.gain.setValueAtTime(0.001, now);
+    wGain.gain.linearRampToValueAtTime(0.14, now + 0.28);
+    wGain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+    wSrc.connect(bp); bp.connect(wGain); wGain.connect(audioDest(ctx));
+    wSrc.start(now); wSrc.stop(now + dur + 0.05);
+
+    // Warm revitalizing major chord (F4 - A4 - C5 - F5)
+    [349.23, 440.0, 523.25, 698.46].forEach((freq, i) => {
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = 'triangle';
+      const t = now + 0.12 + i * 0.09;
+      osc.frequency.setValueAtTime(freq, t);
+      g.gain.setValueAtTime(0.001, t);
+      g.gain.linearRampToValueAtTime(0.11, t + 0.05);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 1.15);
+      osc.connect(g); g.connect(audioDest(ctx));
+      osc.start(t); osc.stop(t + 1.2);
+    });
+  }
+
+  // ⚔️ FIGHTER RESTORE: เสียงลับดาบ/พร้อมรบคมๆ สดชื่นตอนได้ Slot คืน
+  function playFighterRestoreSound(enabled) {
+    const ctx = getAudio(enabled); if (!ctx) return;
+    const now = ctx.currentTime;
+    [587.33, 880.0, 1174.66].forEach((freq, i) => {
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = 'triangle';
+      const t = now + i * 0.1;
+      osc.frequency.setValueAtTime(freq, t);
+      g.gain.setValueAtTime(0.001, t);
+      g.gain.linearRampToValueAtTime(0.08, t + 0.03);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.85);
+      osc.connect(g); g.connect(audioDest(ctx));
+      osc.start(t); osc.stop(t + 0.9);
+    });
+  }
+
+  function showFighterSkill({ charName = 'Fighter', skill = 'action_surge', action = 'use', remaining = 0, max = 1, soundEnabled = true }) {
+    ensureStylesAndDom();
+    if (action === 'restore') {
+      playFighterRestoreSound(soundEnabled);
+      let stack = document.getElementById('web-dice-toast-stack');
+      if (!stack) {
+        stack = document.createElement('div');
+        stack.id = 'web-dice-toast-stack';
+        document.body.appendChild(stack);
+      }
+      const isAS = skill === 'action_surge';
+      const SVG_SWORD = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 17.5 3 6V3h3l11.5 11.5"/><path d="m13 19 6-6M16 16l4 4M19 21l2-2"/></svg>';
+      const card = document.createElement('div');
+      card.className = 'web-roll-toast is-zen';
+      card.innerHTML = `
+        <div class="web-toast-die">${SVG_SWORD}</div>
+        <div class="web-toast-meta">
+          <div class="web-toast-head">
+            <span class="web-toast-name">${escapeHtml(charName)}</span>
+            <span class="web-toast-tag">BATTLE READY</span>
+          </div>
+          <div class="web-toast-sub">ฟื้นฟู ${isAS ? 'Action Surge' : 'Second Wind'} พร้อมรบแล้ว</div>
+        </div>
+        <div class="web-toast-total">${remaining}/${max}</div>
+      `;
+      stack.appendChild(card);
+      while (stack.children.length > 3) stack.firstElementChild.remove();
+      setTimeout(() => { card.classList.add('leaving'); setTimeout(() => card.remove(), 440); }, 4200);
+      return;
+    }
+
+    ensureThree();
+    if (!threeRenderer) return;
+    if (critAnimId) cancelAnimationFrame(critAnimId);
+    if (critHideTimer) clearTimeout(critHideTimer);
+    if (dieGroup) { threeScene.remove(dieGroup); dieGroup = null; }
+
+    const isSurge = skill === 'action_surge';
+    if (isSurge) {
+      triggerUiStompQuake();
+      playActionSurgeSound(soundEnabled);
+    } else {
+      playSecondWindSound(soundEnabled);
+    }
+
+    dieGroup = new THREE.Group();
+    const coreGeo = isSurge ? new THREE.OctahedronGeometry(1.05, 0) : new THREE.DodecahedronGeometry(0.95, 0);
+    const coreColor = isSurge ? 0xca8a04 : 0x059669;
+    const edgeColor = isSurge ? 0xfef08a : 0x6ee7b7;
+    const coreMat = new THREE.MeshStandardMaterial({
+      color: coreColor, emissive: coreColor, emissiveIntensity: 0.55,
+      roughness: 0.22, metalness: 0.72, flatShading: true
+    });
+    const coreHolder = new THREE.Group();
+    coreHolder.add(
+      new THREE.Mesh(coreGeo, coreMat),
+      new THREE.LineSegments(new THREE.EdgesGeometry(coreGeo), new THREE.LineBasicMaterial({ color: edgeColor }))
+    );
+    dieGroup.add(coreHolder);
+
+    const ring = new THREE.Mesh(
+      new THREE.TorusGeometry(1.36, 0.04, 8, 36),
+      new THREE.MeshBasicMaterial({ color: edgeColor })
+    );
+    ring.rotation.x = Math.PI / 2.2;
+    dieGroup.add(ring);
+
+    const spriteMat = new THREE.SpriteMaterial({
+      map: makeNumberTexture(isSurge ? 'SURGE' : 'WIND', isSurge ? '#fef9c3' : '#d1fae5'),
+      transparent: true, depthTest: false
+    });
+    faceSprite = new THREE.Sprite(spriteMat);
+    faceSprite.scale.set(1.22, 1.22, 1);
+    faceSprite.position.set(0, 0, 1.38);
+    dieGroup.add(faceSprite);
+    threeScene.add(dieGroup);
+
+    const stage = document.getElementById('crit-alert-stage');
+    stage.className = `active mode-${isSurge ? 'surge' : 'wind'}`;
+    document.getElementById('crit-title').textContent = isSurge ? 'ACTION SURGE!' : 'SECOND WIND!';
+    document.getElementById('crit-subtitle').textContent = charName;
+    document.getElementById('crit-formula').textContent = `${isSurge ? 'Action Surge' : 'Second Wind'} · เหลือ ${remaining}/${max} ช่อง`;
+
+    const start = performance.now();
+    function tick(now) {
+      const elapsed = (now - start) / 1000;
+      coreHolder.rotation.y += isSurge ? 0.08 : 0.035;
+      coreHolder.rotation.x += isSurge ? 0.045 : 0.02;
+      ring.rotation.z += isSurge ? 0.07 : -0.04;
+      const pop = elapsed < 0.26
+        ? 0.25 + 0.92 * Math.sin((elapsed / 0.26) * (Math.PI / 2))
+        : 1.02 + Math.sin(elapsed * (isSurge ? 10 : 4)) * 0.04;
+      dieGroup.scale.setScalar(pop);
+      faceSprite.material.opacity = elapsed > 0.2 ? Math.min(1, (elapsed - 0.2) * 3.8) : 0;
+      threeRenderer.render(threeScene, threeCam);
+      critAnimId = requestAnimationFrame(tick);
+    }
+    critAnimId = requestAnimationFrame(tick);
+
+    critHideTimer = setTimeout(() => {
+      stage.classList.remove('active');
+      setTimeout(() => { if (critAnimId) { cancelAnimationFrame(critAnimId); critAnimId = null; } }, 300);
+    }, 3900);
+  }
+
   window.Crit3D = {
     show, triggerFromEntry, show2DToast, showSpellCast, showManaRestore,
-    showRageBurst, showRageCalmRestore, setRageFireBorder, setVolume, getVolume
+    showRageBurst, showRageCalmRestore, setRageFireBorder, showFighterSkill, triggerUiStompQuake,
+    setVolume, getVolume
   };
 })();
