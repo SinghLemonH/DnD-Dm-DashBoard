@@ -7,6 +7,20 @@ const socket = io();
     function dndIco(name, size = 14) {
       return window.DnDIcons ? window.DnDIcons.icon(name, size) : '';
     }
+    function escHtml(s) {
+      return String(s == null ? '' : s).replace(/[&<>"']/g, ch => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[ch]));
+    }
+    socket.on('auth_status', (st) => {
+      const banner = document.getElementById('auth-warning-banner');
+      const txt = document.getElementById('auth-warning-text');
+      if (!banner) return;
+      if (st && st.ok === false) {
+        if (txt && st.message) txt.textContent = st.message;
+        banner.classList.remove('hidden');
+      } else {
+        banner.classList.add('hidden');
+      }
+    });
     function applyTheme(theme) {
       const isMidnight = theme === 'midnight';
       document.documentElement.setAttribute('data-theme', isMidnight ? 'midnight' : 'adventure');
@@ -969,12 +983,23 @@ const socket = io();
       btn.disabled = true;
       btn.innerText = 'กำลังโหลด...';
       try {
-        const response = await fetch('/api/campaign/load', {
+        const headers = { 'Content-Type': 'application/json' };
+        let response = await fetch('/api/campaign/load', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers,
           body: JSON.stringify({ campaignId })
         });
-        const result = await response.json();
+        let result = await response.json();
+        if (response.status === 403 && result.requiresPin) {
+          const pin = prompt('🔒 กรุณาใส่ DM PIN เพื่อโหลดแคมเปญใหม่:');
+          if (!pin) return;
+          response = await fetch('/api/campaign/load', {
+            method: 'POST',
+            headers: { ...headers, 'x-dm-pin': pin },
+            body: JSON.stringify({ campaignId, pin })
+          });
+          result = await response.json();
+        }
         if (result.success) {
           localStorage.removeItem(getOrderStorageKey());
           alert(`✅ โหลดแคมเปญสำเร็จ พบตัวละคร ${result.characterIds.length} ตัว กำลังรีเฟรช...`);
@@ -1011,12 +1036,23 @@ const socket = io();
       const newCookie = prompt("🔑 วางค่า DDB_COOKIE ลงที่นี่:\n\nไม่ต้องใส่ Auth token แล้ว ระบบจะขอให้อัตโนมัติ");
       if (!newCookie) return;
       try {
-        const response = await fetch('/api/settings', {
+        const headers = { 'Content-Type': 'application/json' };
+        let response = await fetch('/api/settings', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers,
           body: JSON.stringify({ cookie: newCookie })
         });
-        const result = await response.json();
+        let result = await response.json();
+        if (response.status === 403 && result.requiresPin) {
+          const pin = prompt('🔒 กรุณาใส่ DM PIN เพื่ออัปเดต Cookie:');
+          if (!pin) return;
+          response = await fetch('/api/settings', {
+            method: 'POST',
+            headers: { ...headers, 'x-dm-pin': pin },
+            body: JSON.stringify({ cookie: newCookie, pin })
+          });
+          result = await response.json();
+        }
         if (result.success) {
           alert("✅ อัปเดต Cookie เรียบร้อยแล้ว! กำลังเชื่อมต่อใหม่...");
           window.location.reload();
@@ -1105,7 +1141,7 @@ const socket = io();
     // ============================================================
     function formatDiceEntry(entry) {
       const time = new Date(entry.time).toLocaleString('th-TH', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', second: '2-digit' });
-      const labelTxt = entry.label ? ` : <em>${entry.label}</em>` : '';
+      const labelTxt = entry.label ? ` : <em>${escHtml(entry.label)}</em>` : '';
       const sourceTag = entry.source === 'ddb'
         ? ' <span class="badge" style="font-size:9px; padding:1px 6px; background:rgba(216,193,122,0.12); color:var(--gold,#d8c17a); border-color:var(--gold,#d8c17a);" title="ทอยจริงจาก D&D Beyond">🔗 D&D Beyond</span>'
         : '';
@@ -2093,7 +2129,7 @@ const socket = io();
       const hiddenCharacters = orderedCharacters.filter(c => hiddenSet.has(String(c.id)));
 
       hiddenTray.innerHTML = hiddenCharacters.map(c => `
-        <span class="hidden-chip">👻 ${c.name} <button onclick="unhideCard('${c.id}')">show</button></span>
+        <span class="hidden-chip">${escHtml(c.name)} <button onclick="unhideCard('${c.id}')">show</button></span>
       `).join('');
 
       if (visibleCharacters.length === 0) {
@@ -2125,7 +2161,7 @@ const socket = io();
         const items = (char.inventory && char.inventory.length > 0) ? char.inventory : ['No items in inventory'];
         const inventoryListHtml = items.map(item => {
           const qty = item.includes('Potion') || item.includes('Scroll') ? '×1' : '-';
-          return `<div class="flex justify-between items-center py-1.5 border-b text-sm" style="border-color:var(--border); color:var(--ink);"><span>${item}</span><span class="mono text-xs" style="color:var(--ink-dim);">${qty}</span></div>`;
+          return `<div class="flex justify-between items-center py-1.5 border-b text-sm" style="border-color:var(--border); color:var(--ink);"><span>${escHtml(item)}</span><span class="mono text-xs" style="color:var(--ink-dim);">${qty}</span></div>`;
         }).join('');
 
         // เทียบ HP กับรอบก่อนหน้า เพื่อเลือกแอนิเมชันของการ์ด และเลขลอยดาเมจ/ฮีล
@@ -2236,8 +2272,8 @@ const socket = io();
                         ${avatar}
                     </div>
                     <div class="min-w-0 flex-1">
-                        <h2 class="heading font-bold text-base leading-tight truncate" title="${char.name}" style="color:var(--ink);">${char.name}</h2>
-                        <p class="text-xs mt-0.5 leading-snug break-words" style="color:var(--ink-dim);">${char.classSummary || `${char.class} · Lv ${char.level}`}</p>
+                        <h2 class="heading font-bold text-base leading-tight truncate" title="${escHtml(char.name)}" style="color:var(--ink);">${escHtml(char.name)}</h2>
+                        <p class="text-xs mt-0.5 leading-snug break-words" style="color:var(--ink-dim);">${escHtml(char.classSummary || `${char.class} · Lv ${char.level}`)}</p>
                     </div>
                 </div>
                 <button onclick="hideCard('${char.id}')" class="icon-btn shrink-0" title="ซ่อนการ์ดนี้">${ICON_EYE_OFF}</button>

@@ -220,6 +220,9 @@ router.get('/', (req, res) => {
 });
 
 router.get('/party-inventory-debug', async (req, res) => {
+  if (process.env.NODE_ENV === 'production') {
+    return res.status(403).json({ error: 'Debug endpoint is disabled in production' });
+  }
   try {
     const campId = (process.env.CAMPAIGN_ID || '').trim();
     if (!campId) return res.status(400).json({ error: 'No CAMPAIGN_ID' });

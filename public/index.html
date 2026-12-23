@@ -67,6 +67,11 @@
     </div>
   </header>
 
+  <div id="auth-warning-banner" class="hidden mb-6 px-4 py-3 rounded-lg flex flex-wrap items-center justify-between gap-3" style="background:rgba(158,36,36,0.92); border:2px solid #f0b854; color:#fff7e6; box-shadow:4px 4px 0 rgba(0,0,0,0.5);">
+    <div class="text-xs sm:text-sm font-semibold" id="auth-warning-text">DDB_COOKIE หมดอายุหรือไม่ถูกต้อง กรุณาอัปเดต Cookie ใหม่ที่ปุ่ม API</div>
+    <button onclick="openApiSetup()" class="btn btn-arcane px-3 py-1 text-xs">อัปเดต Cookie ทันที</button>
+  </div>
+
   <div class="rule mb-8"></div>
 
   <section id="party-section" class="mb-4">

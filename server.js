@@ -14,8 +14,21 @@ const app = express();
 app.use(cors());
 app.use(express.json());
 
+// Serve immutable-like campaign assets with 7-day browser cache for instant repeat loads
+app.use('/assets', express.static(path.join(__dirname, 'public', 'assets'), { maxAge: '7d' }));
 // Serve static files from public directory
 app.use(express.static(path.join(__dirname, 'public')));
+
+// Optional DM PIN guard (ตั้งค่า DM_PIN ใน Environment ของ Render เพื่อล็อกปุ่ม API / Load Campaign)
+function requireDmPin(req, res, next) {
+  const configuredPin = (process.env.DM_PIN || '').trim();
+  if (!configuredPin) return next();
+  const provided = String(req.headers['x-dm-pin'] || req.body?.pin || '').trim();
+  if (provided !== configuredPin) {
+    return res.status(403).json({ error: 'ต้องใส่ DM PIN ให้ถูกต้องก่อนดำเนินการนี้', requiresPin: true });
+  }
+  return next();
+}
 
 // Helper: อัปเดตไฟล์ .env เฉพาะเมื่อมีไฟล์อยู่จริง (บน Cloud Hosting เช่น Render/HF Spaces จะไม่มีไฟล์ .env บน disk)
 function tryPersistEnv(updates) {
@@ -91,7 +104,7 @@ app.get('/api/monsters', async (req, res) => {
 });
 
 // API สำหรับรับค่า Cookie และ Auth ใหม่จากหน้า Dashboard
-app.post('/api/settings', (req, res) => {
+app.post('/api/settings', requireDmPin, (req, res) => {
   const { cookie, auth } = req.body;
 
   if (!cookie) {
@@ -127,7 +140,7 @@ app.post('/api/settings', (req, res) => {
 });
 
 // API สำหรับโหลดแคมเปญใหม่จาก Campaign ID (ดึงรายชื่อตัวละครอัตโนมัติ)
-app.post('/api/campaign/load', async (req, res) => {
+app.post('/api/campaign/load', requireDmPin, async (req, res) => {
   const { campaignId } = req.body;
 
   if (!campaignId || !/^\d+$/.test(String(campaignId).trim())) {
@@ -343,6 +356,7 @@ io.on('connection', (socket) => {
       socket.emit('stash_init', partyStashByRoom.get(room) || null);
       socket.emit('hands_init', handsStateByRoom.get(room) || {});
       socket.emit('rage_init', rageStateByRoom.get(room) || {});
+      socket.emit('auth_status', characterRoutes.getAuthStatus());
     } catch (e) {
       console.error('Error handling join_room:', e.message);
     }

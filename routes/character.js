@@ -4,8 +4,27 @@ const router = express.Router();
 
 // ============ Auto-refresh cobalt-token (DDB_AUTH) ============
 let refreshTimer = null;
+let authHealthy = true;
+let authErrorMessage = '';
+
+function getAuthStatus() {
+  return { ok: authHealthy, message: authErrorMessage };
+}
+
+function setAuthStatus(ok, message = '') {
+  const changed = authHealthy !== ok || authErrorMessage !== message;
+  authHealthy = ok;
+  authErrorMessage = message;
+  if (changed && global.io) {
+    global.io.emit('auth_status', getAuthStatus());
+  }
+}
 
 async function refreshAuthToken() {
+  if (!process.env.DDB_COOKIE || process.env.DDB_COOKIE.trim() === '-') {
+    setAuthStatus(false, 'ยังไม่ได้ตั้งค่า DDB_COOKIE กรุณาอัปเดตที่ปุ่ม API');
+    return null;
+  }
   try {
     const response = await axios.post(
       'https://auth-service.dndbeyond.com/v1/cobalt-token',
@@ -24,6 +43,7 @@ async function refreshAuthToken() {
     if (!newToken) throw new Error('ไม่พบ token ใน response');
 
     process.env.DDB_AUTH = newToken;
+    setAuthStatus(true, '');
     console.log('🔄 [Auth] Refreshed DDB_AUTH token successfully');
 
     const ttlMs = ((response.data.ttl || 300) - 30) * 1000;
@@ -32,6 +52,7 @@ async function refreshAuthToken() {
     return newToken;
   } catch (error) {
     console.error('❌ [Auth] Failed to refresh cobalt-token:', error.message);
+    setAuthStatus(false, 'DDB_COOKIE หมดอายุหรือไม่ถูกต้อง กรุณาอัปเดต Cookie ใหม่ที่ปุ่ม API');
     scheduleNextRefresh(60000);
     return null;
   }
@@ -807,6 +828,9 @@ router.get('/:id', async (req, res) => {
 });
 
 router.get('/:id/debug', async (req, res) => {
+  if (process.env.NODE_ENV === 'production') {
+    return res.status(403).json({ error: 'Debug endpoint is disabled in production' });
+  }
   try {
     const info = await fetchRawDebugInfo(req.params.id);
     res.json(info);
@@ -927,8 +951,12 @@ module.exports = {
   fetchFromDDB,
   refreshAuthToken,
   startAuthAutoRefresh,
+  getAuthStatus,
   fetchGameLog,
   isChampionAttackCrit,
+  extractSpellSlots,
+  extractRageSlots,
+  normalizePartyInventory,
   fetchPartyInventory,
   fetchPartyInventoryRaw
 };

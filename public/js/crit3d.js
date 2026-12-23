@@ -1311,6 +1311,15 @@
     }, 4500);
   }
 
+  // ปลดล็อก Web Audio อัตโนมัติทันทีที่ผู้ใช้คลิกหรือกดปุ่มครั้งแรกบนหน้าเว็บ (แก้ Browser Autoplay Policy)
+  function unlockAudioOnce() {
+    try { getAudio(true); } catch (e) {}
+    window.removeEventListener('pointerdown', unlockAudioOnce);
+    window.removeEventListener('keydown', unlockAudioOnce);
+  }
+  window.addEventListener('pointerdown', unlockAudioOnce, { passive: true });
+  window.addEventListener('keydown', unlockAudioOnce, { passive: true });
+
   window.Crit3D = {
     show, triggerFromEntry, show2DToast, showSpellCast, showManaRestore,
     showRageBurst, showRageCalmRestore, setRageFireBorder, setVolume, getVolume
