@@ -147,16 +147,55 @@ const socket = io();
       if (window.__room) socket.emit('stash_update', partyStash);
     }
     let __ddbInvFilter = 'all';
+    let __ddbCharFilter = 'all';
     window.__lastPartyInventory = { coins: { pp: 0, gp: 0, ep: 0, sp: 0, cp: 0 }, items: [] };
 
     function switchTreasuryTab(tab) {
-      const tabs = ['partyinv', 'ddb', 'manual'];
+      const tabs = ['partyinv', 'ddb'];
+      const target = tabs.includes(tab) ? tab : 'partyinv';
       tabs.forEach(t => {
         const pane = document.getElementById(`treasury-pane-${t}`);
         const btn = document.getElementById(`treasury-tab-${t}`);
-        const active = t === tab;
+        const active = t === target;
         if (pane) pane.classList.toggle('hidden', !active);
-        if (btn) btn.classList.toggle('btn-arcane', active);
+        if (btn) btn.classList.toggle('is-active', active);
+      });
+    }
+
+    function setDdbCharFilter(charId) {
+      __ddbCharFilter = String(charId || 'all');
+      renderDdbCharFilterBar();
+      renderDdbPartyInventory();
+      renderDdbMemberCoinsHighlight();
+    }
+
+    function renderDdbCharFilterBar() {
+      const bar = document.getElementById('ddb-char-filter-bar');
+      if (!bar) return;
+      const chars = window.__lastCharacters || [];
+      const esc = (s) => String(s || '').replace(/[&<>"']/g, ch => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[ch]));
+      const shortName = (n) => {
+        const s = String(n || '').trim();
+        const first = s.split(/\s+/)[0];
+        return first.length >= 3 ? first : s.slice(0, 12);
+      };
+      const chips = [
+        `<button type="button" onclick="setDdbCharFilter('all')" class="char-filter-chip ${__ddbCharFilter === 'all' ? 'is-active' : ''}">ทุกคน (${chars.length})</button>`,
+        ...chars.map(ch => {
+          const cid = String(ch.id);
+          const active = __ddbCharFilter === cid;
+          return `<button type="button" onclick="setDdbCharFilter('${esc(cid)}')" class="char-filter-chip ${active ? 'is-active' : ''}" title="${esc(ch.name)}">${esc(shortName(ch.name))}</button>`;
+        })
+      ];
+      bar.innerHTML = chips.join('');
+    }
+
+    function renderDdbMemberCoinsHighlight() {
+      document.querySelectorAll('[data-member-coin-id]').forEach(row => {
+        const cid = row.getAttribute('data-member-coin-id');
+        const active = __ddbCharFilter !== 'all' && __ddbCharFilter === cid;
+        row.style.borderColor = active ? 'var(--rose)' : '';
+        row.style.background = active ? 'rgba(184, 46, 46, 0.08)' : '';
       });
     }
 
@@ -226,7 +265,7 @@ const socket = io();
         if (c.ep) parts.push(`${c.ep}ep`);
         if (c.sp) parts.push(`${c.sp}sp`);
         if (c.cp) parts.push(`${c.cp}cp`);
-        memberRows.push({ name: ch.name, text: parts.join(' · ') });
+        memberRows.push({ id: String(ch.id), name: ch.name, text: parts.join(' · ') });
       });
 
       ['pp', 'gp', 'ep', 'sp', 'cp'].forEach(k => {
@@ -239,24 +278,29 @@ const socket = io();
         if (memberRows.length === 0) {
           memberList.innerHTML = `<div class="text-xs py-4 text-center" style="color:var(--ink-dim);">รอ sync ข้อมูลจาก D&amp;D Beyond…</div>`;
         } else {
+          const esc = (s) => String(s || '').replace(/[&<>"']/g, ch => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[ch]));
           memberList.innerHTML = memberRows.map(m => `
-            <div class="stash-item-row flex items-center justify-between px-3 py-1.5 text-xs">
-              <span class="font-semibold truncate" style="color:var(--ink);">${m.name}</span>
+            <button type="button" data-member-coin-id="${esc(m.id)}" onclick="setDdbCharFilter(__ddbCharFilter === '${esc(m.id)}' ? 'all' : '${esc(m.id)}')" class="stash-item-row w-full flex items-center justify-between px-3 py-1.5 text-xs text-left cursor-pointer">
+              <span class="font-semibold truncate" style="color:var(--ink);">${esc(m.name)}</span>
               <span class="mono font-bold shrink-0" style="color:var(--arcane);">${m.text}</span>
-            </div>
+            </button>
           `).join('');
         }
       }
 
+      renderDdbCharFilterBar();
+      renderDdbMemberCoinsHighlight();
       renderDdbPartyInventory();
       updateTreasuryGrandTotal();
     }
 
     function renderDdbPartyInventory() {
       const list = document.getElementById('ddb-party-items-list');
+      const countEl = document.getElementById('ddb-inv-count');
       if (!list) return;
       const chars = window.__lastCharacters || [];
       if (chars.length === 0) {
+        if (countEl) countEl.textContent = '0';
         list.innerHTML = `<div class="text-xs py-6 text-center" style="color:var(--ink-dim);">รอ sync ข้อมูลไอเท็มจาก D&amp;D Beyond…</div>`;
         return;
       }
@@ -264,6 +308,7 @@ const socket = io();
       const q = String((document.getElementById('ddb-inv-search') && document.getElementById('ddb-inv-search').value) || '').trim().toLowerCase();
       const rows = [];
       chars.forEach(ch => {
+        if (__ddbCharFilter !== 'all' && String(ch.id) !== __ddbCharFilter) return;
         const details = Array.isArray(ch.inventoryDetails) && ch.inventoryDetails.length > 0
           ? ch.inventoryDetails
           : (ch.inventory || []).map(name => ({ name, qty: 1, type: 'Gear', rarity: 'Common', magic: false }));
@@ -288,6 +333,8 @@ const socket = io();
           });
         });
       });
+
+      if (countEl) countEl.textContent = String(rows.length);
 
       if (rows.length === 0) {
         list.innerHTML = `<div class="text-xs py-6 text-center" style="color:var(--ink-dim);">ไม่พบไอเท็มที่ตรงกับตัวกรอง</div>`;
@@ -322,9 +369,7 @@ const socket = io();
       }, 0);
       const piC = (window.__lastPartyInventory && window.__lastPartyInventory.coins) || {};
       const piGpEq = (piC.pp || 0) * 10 + (piC.gp || 0) + (piC.ep || 0) * 0.5 + (piC.sp || 0) * 0.1 + (piC.cp || 0) * 0.01;
-      const c = partyStash.coins || {};
-      const stashGpEq = (c.pp || 0) * 10 + (c.gp || 0) + (c.sp || 0) * 0.1 + (c.cp || 0) * 0.01;
-      const total = Math.round((partyGp + piGpEq + stashGpEq) * 100) / 100;
+      const total = Math.round((partyGp + piGpEq) * 100) / 100;
       el.innerHTML = `${dndIco('coins', 13)} รวมทั้งตี้: ${total.toLocaleString()} gp (กองกลาง ${Math.round(piGpEq * 100) / 100} gp)`;
     }
     function renderPartyStash() {

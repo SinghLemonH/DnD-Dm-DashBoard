@@ -503,6 +503,47 @@
           height: 100vh;
           filter: drop-shadow(0 0 8px rgba(254, 240, 138, 0.85)) drop-shadow(0 0 2px rgba(0, 0, 0, 0.9));
         }
+
+        /* ---- Barbarian Rage: Ground-Smash Bruised Crater Overlay + Rapid Screen Shake ---- */
+        @keyframes rageBruisePulse {
+          0%   { opacity: 0.25; transform: scale(0.92); }
+          18%  { opacity: 1; transform: scale(1.03); }
+          100% { opacity: 0.78; transform: scale(1); }
+        }
+        @keyframes rageBruiseFade {
+          0%   { opacity: 0.92; transform: scale(1); }
+          100% { opacity: 0; transform: scale(1.04); }
+        }
+        @keyframes rageHitShake {
+          0%   { transform: translate3d(0, 0, 0); }
+          20%  { transform: translate3d(-11px, 9px, 0) rotate(-1.2deg); }
+          45%  { transform: translate3d(10px, -7px, 0) rotate(1.1deg); }
+          70%  { transform: translate3d(-6px, 5px, 0) rotate(-0.5deg); }
+          100% { transform: translate3d(0, 0, 0) rotate(0deg); }
+        }
+        body.rage-hit-quake {
+          animation: rageHitShake 0.24s cubic-bezier(.36,.07,.19,.97) both;
+        }
+        #rage-bruise-overlay {
+          position: fixed;
+          inset: 0;
+          z-index: 9997;
+          pointer-events: none;
+          opacity: 0;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          background: radial-gradient(circle at 50% 50%, rgba(120, 16, 8, 0.44) 0%, rgba(45, 8, 4, 0.28) 38%, transparent 72%);
+        }
+        #rage-bruise-overlay.hit-1 { opacity: 0.58; animation: rageBruisePulse 0.22s ease-out forwards; }
+        #rage-bruise-overlay.hit-2 { opacity: 0.82; animation: rageBruisePulse 0.22s ease-out forwards; }
+        #rage-bruise-overlay.hit-3 { opacity: 1; animation: rageBruisePulse 0.28s ease-out forwards; }
+        #rage-bruise-overlay.fading { animation: rageBruiseFade 1.8s ease-out forwards; }
+        #rage-bruise-overlay svg {
+          width: 100vw;
+          height: 100vh;
+          filter: drop-shadow(0 0 14px rgba(180, 28, 12, 0.85)) drop-shadow(0 2px 3px rgba(0, 0, 0, 0.95));
+        }
       `;
       document.head.appendChild(style);
     }
@@ -1270,6 +1311,109 @@
     el.classList.toggle('active', !!active);
   }
 
+  let rageBruiseFadeTimer = null;
+  function triggerRageGroundSmash(hitNum) {
+    ensureStylesAndDom();
+    let el = document.getElementById('rage-bruise-overlay');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'rage-bruise-overlay';
+      el.innerHTML = `
+        <svg viewBox="0 0 1000 600" preserveAspectRatio="none" fill="none">
+          <defs>
+            <radialGradient id="rageBruiseGrad" cx="50%" cy="50%" r="42%">
+              <stop offset="0%" stop-color="#1a0402" stop-opacity="0.72"/>
+              <stop offset="35%" stop-color="#6b1008" stop-opacity="0.48"/>
+              <stop offset="72%" stop-color="#3b0905" stop-opacity="0.18"/>
+              <stop offset="100%" stop-color="#000000" stop-opacity="0"/>
+            </radialGradient>
+          </defs>
+          <!-- รอยช้ำทุบพื้นดินตรงกลาง (Blunt crater bruise) -->
+          <ellipse cx="500" cy="300" rx="250" ry="185" fill="url(#rageBruiseGrad)"/>
+          <ellipse cx="500" cy="300" rx="110" ry="82" fill="rgba(20, 4, 2, 0.42)" stroke="#a82610" stroke-width="5" stroke-dasharray="28 14 18 10" opacity="0.82"/>
+          <!-- รอยแตกดินหนาทึบแบบทุบพื้น (ไม่แตกเป็นเศษแก้วแหลม) -->
+          <g stroke="#240704" stroke-width="7.5" stroke-linecap="round" stroke-linejoin="round" opacity="0.88">
+            <path d="M500,300 L445,252 L402,228 L355,185"/>
+            <path d="M500,300 L562,258 L618,225 L665,190"/>
+            <path d="M500,300 L578,325 L645,355 L702,382"/>
+            <path d="M500,300 L465,368 L430,422 L392,468"/>
+            <path d="M500,300 L418,328 L350,352 L292,380"/>
+            <path d="M500,300 L516,226 L532,165"/>
+          </g>
+          <!-- ขอบเรืองแสงแดงส้มช้ำๆ ตามแนวรอยแตกพื้น -->
+          <g stroke="#e04319" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" opacity="0.78">
+            <path d="M500,300 L445,252 L402,228 L355,185"/>
+            <path d="M500,300 L562,258 L618,225 L665,190"/>
+            <path d="M500,300 L578,325 L645,355 L702,382"/>
+            <path d="M500,300 L465,368 L430,422 L392,468"/>
+            <path d="M500,300 L418,328 L350,352 L292,380"/>
+            <path d="M500,300 L516,226 L532,165"/>
+          </g>
+          <!-- เศษดิน/รอยช้ำรอบๆ -->
+          <g fill="#2b0804" opacity="0.65">
+            <circle cx="430" cy="240" r="7"/>
+            <circle cx="585" cy="245" r="9"/>
+            <circle cx="615" cy="342" r="8"/>
+            <circle cx="445" cy="382" r="10"/>
+            <circle cx="385" cy="336" r="6"/>
+          </g>
+        </svg>
+      `;
+      document.body.appendChild(el);
+    }
+    if (rageBruiseFadeTimer) clearTimeout(rageBruiseFadeTimer);
+    el.classList.remove('hit-1', 'hit-2', 'hit-3', 'fading');
+    void el.offsetWidth;
+    el.classList.add(`hit-${Math.min(3, Math.max(1, hitNum))}`);
+
+    // สั่นหน้าจอและทุก element แรงๆ ตามจังหวะทุบ
+    document.body.classList.remove('rage-hit-quake');
+    void document.body.offsetWidth;
+    document.body.classList.add('rage-hit-quake');
+    setTimeout(() => document.body.classList.remove('rage-hit-quake'), 260);
+    if (hitNum === 3) {
+      triggerUiStompQuake();
+      rageBruiseFadeTimer = setTimeout(() => {
+        el.classList.remove('hit-1', 'hit-2', 'hit-3');
+        el.classList.add('fading');
+        setTimeout(() => el.classList.remove('fading'), 1850);
+      }, 1500);
+    }
+  }
+
+  function playRageSlamThud(enabled, hitNum = 1) {
+    const ctx = getAudio(enabled); if (!ctx) return;
+    const now = ctx.currentTime;
+    const power = 0.28 + hitNum * 0.08;
+    // Heavy blunt ground-pound thud
+    const osc = ctx.createOscillator();
+    const g = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(125 + hitNum * 12, now);
+    osc.frequency.exponentialRampToValueAtTime(26, now + 0.24);
+    g.gain.setValueAtTime(power, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.30);
+    osc.connect(g); g.connect(audioDest(ctx));
+    osc.start(now); osc.stop(now + 0.32);
+
+    // Earthy blunt crunch noise
+    const dur = 0.22;
+    const buf = ctx.createBuffer(1, Math.floor(ctx.sampleRate * dur), ctx.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < data.length; i++) data[i] = (Math.random() * 2 - 1);
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.setValueAtTime(380, now);
+    lp.frequency.exponentialRampToValueAtTime(85, now + dur);
+    const ng = ctx.createGain();
+    ng.gain.setValueAtTime(power * 0.72, now);
+    ng.gain.exponentialRampToValueAtTime(0.001, now + dur);
+    src.connect(lp); lp.connect(ng); ng.connect(audioDest(ctx));
+    src.start(now); src.stop(now + dur + 0.03);
+  }
+
   function showRageBurst({ charName = 'Barbarian', remaining = 2, max = 3, soundEnabled = true }) {
     ensureStylesAndDom();
     ensureThree();
@@ -1335,18 +1479,53 @@
     playRageMetalSound(soundEnabled);
 
     const start = performance.now();
+    let hitCount = 0;
+    dieGroup.position.z = -4.2;
+
     function tick(now) {
       const elapsed = (now - start) / 1000;
-      coreHolder.rotation.x += 0.06;
-      coreHolder.rotation.y += 0.085;
-      r1.rotation.z += 0.07;
-      r2.rotation.z -= 0.055;
-      r2.rotation.x += 0.03;
-      const pulse = elapsed < 0.28
-        ? 0.25 + 0.95 * Math.sin((elapsed / 0.28) * (Math.PI / 2))
-        : 1.05 + Math.sin(elapsed * 14) * 0.05;
-      dieGroup.scale.setScalar(pulse);
-      faceSprite.material.opacity = elapsed > 0.2 ? Math.min(1, (elapsed - 0.2) * 4) : 0;
+      coreHolder.rotation.x += 0.07;
+      coreHolder.rotation.y += 0.095;
+      r1.rotation.z += 0.08;
+      r2.rotation.z -= 0.06;
+      r2.rotation.x += 0.035;
+
+      // ทุบจอ 3 รอบไวๆ: Hit 1 (0.15s) -> Hit 2 (0.39s) -> Hit 3 (0.63s) แล้วเด้งกลับมากลางจอ
+      if (elapsed < 0.15) {
+        const t = elapsed / 0.15;
+        const e = t * t * t;
+        dieGroup.position.z = -4.2 + 6.5 * e;
+        dieGroup.scale.setScalar(0.6 + 0.72 * e);
+      } else if (elapsed < 0.27) {
+        if (hitCount < 1) { hitCount = 1; triggerRageGroundSmash(1); playRageSlamThud(soundEnabled, 1); }
+        const t = (elapsed - 0.15) / 0.12;
+        dieGroup.position.z = 2.3 - 4.8 * t;
+        dieGroup.scale.setScalar(1.32 - 0.52 * t);
+      } else if (elapsed < 0.39) {
+        const t = (elapsed - 0.27) / 0.12;
+        const e = t * t * t;
+        dieGroup.position.z = -2.5 + 4.95 * e;
+        dieGroup.scale.setScalar(0.8 + 0.58 * e);
+      } else if (elapsed < 0.51) {
+        if (hitCount < 2) { hitCount = 2; triggerRageGroundSmash(2); playRageSlamThud(soundEnabled, 2); }
+        const t = (elapsed - 0.39) / 0.12;
+        dieGroup.position.z = 2.45 - 5.25 * t;
+        dieGroup.scale.setScalar(1.38 - 0.58 * t);
+      } else if (elapsed < 0.63) {
+        const t = (elapsed - 0.51) / 0.12;
+        const e = t * t * t;
+        dieGroup.position.z = -2.8 + 5.45 * e;
+        dieGroup.scale.setScalar(0.8 + 0.68 * e);
+      } else {
+        if (hitCount < 3) { hitCount = 3; triggerRageGroundSmash(3); playRageSlamThud(soundEnabled, 3); }
+        const after = elapsed - 0.63;
+        const recoil = Math.min(1, after / 0.36);
+        const easeOut = 1 - Math.pow(1 - recoil, 3);
+        dieGroup.position.z = 2.65 * (1 - easeOut);
+        dieGroup.scale.setScalar(1.48 - 0.42 * easeOut + Math.sin(after * 14) * 0.045);
+      }
+
+      faceSprite.material.opacity = elapsed > 0.68 ? Math.min(1, (elapsed - 0.68) * 4) : 0;
       threeRenderer.render(threeScene, threeCam);
       critAnimId = requestAnimationFrame(tick);
     }
@@ -1460,19 +1639,29 @@
     const ctx = getAudio(enabled); if (!ctx) return;
     const now = ctx.currentTime;
 
-    // 1. Massive War-Stomp Ground Impact (Sub-bass seismic drop)
-    const stomp = ctx.createOscillator();
-    const stompGain = ctx.createGain();
-    stomp.type = 'sine';
-    stomp.frequency.setValueAtTime(145, now);
-    stomp.frequency.exponentialRampToValueAtTime(28, now + 0.42);
-    stompGain.gain.setValueAtTime(0.45, now);
-    stompGain.gain.exponentialRampToValueAtTime(0.001, now + 0.58);
-    stomp.connect(stompGain); stompGain.connect(audioDest(ctx));
-    stomp.start(now); stomp.stop(now + 0.62);
+    // 1. Massive Heavy Slam Impact (เสียงทุบหนักๆ แน่นๆ 2 เลเยอร์: Sub-bass + Body punch)
+    const slamSub = ctx.createOscillator();
+    const slamSubGain = ctx.createGain();
+    slamSub.type = 'sine';
+    slamSub.frequency.setValueAtTime(155, now);
+    slamSub.frequency.exponentialRampToValueAtTime(24, now + 0.44);
+    slamSubGain.gain.setValueAtTime(0.52, now);
+    slamSubGain.gain.exponentialRampToValueAtTime(0.001, now + 0.62);
+    slamSub.connect(slamSubGain); slamSubGain.connect(audioDest(ctx));
+    slamSub.start(now); slamSub.stop(now + 0.65);
 
-    // 2. Ground Crunch + Sharp Glass-Shatter Crack!
-    const nDur = 0.55;
+    const slamBody = ctx.createOscillator();
+    const slamBodyGain = ctx.createGain();
+    slamBody.type = 'triangle';
+    slamBody.frequency.setValueAtTime(240, now);
+    slamBody.frequency.exponentialRampToValueAtTime(48, now + 0.18);
+    slamBodyGain.gain.setValueAtTime(0.32, now);
+    slamBodyGain.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+    slamBody.connect(slamBodyGain); slamBodyGain.connect(audioDest(ctx));
+    slamBody.start(now); slamBody.stop(now + 0.26);
+
+    // 2. Heavy Blunt Impact Thud Noise (เสียงกระแทกหนักๆ ไม่แหลมเป็นแก้ว)
+    const nDur = 0.42;
     const nBuf = ctx.createBuffer(1, Math.floor(ctx.sampleRate * nDur), ctx.sampleRate);
     const nData = nBuf.getChannelData(0);
     for (let i = 0; i < nData.length; i++) nData[i] = (Math.random() * 2 - 1);
@@ -1480,42 +1669,42 @@
     nSrc.buffer = nBuf;
     const lp = ctx.createBiquadFilter();
     lp.type = 'lowpass';
-    lp.frequency.setValueAtTime(620, now);
-    lp.frequency.exponentialRampToValueAtTime(110, now + nDur);
+    lp.frequency.setValueAtTime(460, now);
+    lp.frequency.exponentialRampToValueAtTime(85, now + nDur);
     const nGain = ctx.createGain();
-    nGain.gain.setValueAtTime(0.32, now);
+    nGain.gain.setValueAtTime(0.38, now);
     nGain.gain.exponentialRampToValueAtTime(0.001, now + nDur);
     nSrc.connect(lp); lp.connect(nGain); nGain.connect(audioDest(ctx));
     nSrc.start(now); nSrc.stop(now + nDur + 0.04);
 
-    // High crystalline glass-shatter crackle burst
-    [2800, 3950, 5200, 6400].forEach((freq, i) => {
+    // 3. Epic Warrior War Horn (ซาว Horn นักรบทุ้มก้องทรงพลัง สั่งบุกศึก!)
+    const hornStart = now + 0.08;
+    const hornDur = 1.65;
+    const hornVoices = [
+      { f: 73.42,  gain: 0.18, scoop: -6 },   // D2 deep war-horn bass
+      { f: 146.83, gain: 0.16, scoop: -10 },  // D3 main warrior horn
+      { f: 147.85, gain: 0.11, scoop: -10 },  // D3 detuned chorus for huge brass ensemble
+      { f: 220.00, gain: 0.13, scoop: -12 },  // A3 heroic 5th horn
+      { f: 221.20, gain: 0.09, scoop: -12 }   // A3 detuned chorus
+    ];
+    hornVoices.forEach(v => {
       const osc = ctx.createOscillator();
-      const g = ctx.createGain();
-      osc.type = 'triangle';
-      const t = now + 0.02 + i * 0.025;
-      osc.frequency.setValueAtTime(freq, t);
-      osc.frequency.exponentialRampToValueAtTime(freq * 0.45, t + 0.16);
-      g.gain.setValueAtTime(0.09, t);
-      g.gain.exponentialRampToValueAtTime(0.001, t + 0.18);
-      osc.connect(g); g.connect(audioDest(ctx));
-      osc.start(t); osc.stop(t + 0.2);
-    });
-
-    // 3. Armor Clang + Surging Heroic Brass Blast (พลังศึกพุ่งทะยาน)
-    [220.0, 329.63, 440.0, 659.25].forEach((freq, i) => {
-      const osc = ctx.createOscillator();
-      const g = ctx.createGain();
       const filt = ctx.createBiquadFilter();
-      filt.type = 'lowpass';
-      filt.frequency.setValueAtTime(1900, now + 0.12);
+      const g = ctx.createGain();
       osc.type = 'sawtooth';
-      osc.frequency.setValueAtTime(freq, now + 0.12 + i * 0.04);
-      g.gain.setValueAtTime(0.001, now + 0.12 + i * 0.04);
-      g.gain.linearRampToValueAtTime(0.11, now + 0.16 + i * 0.04);
-      g.gain.exponentialRampToValueAtTime(0.001, now + 1.15);
+      osc.frequency.setValueAtTime(v.f + v.scoop, hornStart);
+      osc.frequency.exponentialRampToValueAtTime(v.f, hornStart + 0.16);
+      filt.type = 'lowpass';
+      filt.Q.value = 2.4;
+      filt.frequency.setValueAtTime(320, hornStart);
+      filt.frequency.exponentialRampToValueAtTime(1280, hornStart + 0.34);
+      filt.frequency.exponentialRampToValueAtTime(620, hornStart + hornDur);
+      g.gain.setValueAtTime(0.001, hornStart);
+      g.gain.linearRampToValueAtTime(v.gain, hornStart + 0.18);
+      g.gain.setValueAtTime(v.gain * 0.92, hornStart + 0.95);
+      g.gain.exponentialRampToValueAtTime(0.001, hornStart + hornDur);
       osc.connect(filt); filt.connect(g); g.connect(audioDest(ctx));
-      osc.start(now + 0.12 + i * 0.04); osc.stop(now + 1.2);
+      osc.start(hornStart); osc.stop(hornStart + hornDur + 0.06);
     });
   }
 
