@@ -729,12 +729,12 @@ async function fetchFromDDB(characterId, isRetry = false) {
     const response = await axios.get(
       `https://character-service.dndbeyond.com/character/v5/character/${characterId}`,
       {
+        params: { _: Date.now() },
         headers: {
           'Cookie': process.env.DDB_COOKIE,
-          'Authorization': `Bearer ${process.env.DDB_AUTH}`
+          'Authorization': `Bearer ${process.env.DDB_AUTH}`,
+          'Cache-Control': 'no-cache'
         },
-        // ถ้าไม่ตั้ง timeout ตัวละครคนเดียวที่ D&D Beyond ตอบช้า/ค้าง จะทำให้
-        // Promise.all ใน pollOnce() รอทั้งชุดช้าตามไปด้วย ทั้งที่คนอื่นพร้อมแล้ว
         timeout: 8000
       }
     );
@@ -771,6 +771,25 @@ async function fetchRawDebugInfo(characterId) {
     race: raw.race ?? '(field not present)',
     background: raw.background ?? '(field not present)',
     alignmentId: raw.alignmentId ?? '(field not present)',
+    rageMatches: (() => {
+      const out = [];
+      if (raw.actions) {
+        Object.entries(raw.actions).forEach(([cat, list]) => {
+          if (!Array.isArray(list)) return;
+          list.filter(a => a && /rage/i.test(a.name || '')).forEach(a => {
+            out.push({ cat, id: a.id, name: a.name, limitedUse: a.limitedUse });
+          });
+        });
+      }
+      if (Array.isArray(raw.classes)) {
+        raw.classes.forEach(c => {
+          (c.classFeatures || []).filter(f => f && /rage/i.test(f.definition?.name || '')).forEach(f => {
+            out.push({ cat: 'classFeature', id: f.definition?.id, name: f.definition?.name, limitedUse: f.definition?.limitedUse });
+          });
+        });
+      }
+      return out;
+    })(),
     // ตัวอย่าง modifier ทั้งหมด (ตัดมาบางส่วนเพื่อไม่ให้ยาวเกินไป) ไว้ตรวจสอบชื่อ subType จริง
     sampleModifiers: (() => {
       const all = [];
