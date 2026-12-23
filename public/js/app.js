@@ -385,6 +385,256 @@ const socket = io();
       renderPartyStash();
     });
 
+    // ============================================================
+    // 🤲 ของที่ตัวละครถือในมือ (ซ้าย / ขวา / สองมือ) + Pop Alert เสีย -1 Action
+    // ============================================================
+    let handsStateMap = {};
+    const openHandsEditors = new Set();
+
+    function getHandsStorageKey() {
+      return `dm-dashboard-hands-${window.__room || 'default'}`;
+    }
+    function loadLocalHands() {
+      try { return JSON.parse(localStorage.getItem(getHandsStorageKey())) || {}; } catch (e) { return {}; }
+    }
+    function saveLocalHands() {
+      try { localStorage.setItem(getHandsStorageKey(), JSON.stringify(handsStateMap)); } catch (e) {}
+    }
+    function getCharHands(charId) {
+      return handsStateMap[String(charId)] || { mode: '1h', left: '', right: '', twoHand: '' };
+    }
+    function toggleHandsEditor(charId) {
+      const id = String(charId);
+      if (openHandsEditors.has(id)) openHandsEditors.delete(id);
+      else openHandsEditors.add(id);
+      if (window.__lastCharacters) renderCharacters(window.__lastCharacters);
+    }
+    function getCharInventoryOptions(char) {
+      const details = Array.isArray(char.inventoryDetails) && char.inventoryDetails.length > 0
+        ? char.inventoryDetails
+        : (char.inventory || []).map(name => ({ name, type: 'Gear', twoHanded: false, versatile: false, equipped: false }));
+      // เรียงอาวุธ โล่ และของที่ equipped ไว้บนสุดเพื่อให้ DM เลือกง่าย
+      const seen = new Set();
+      const unique = [];
+      details.forEach(it => {
+        if (!it.name || seen.has(it.name)) return;
+        seen.add(it.name);
+        unique.push(it);
+      });
+      unique.sort((a, b) => {
+        const score = (x) => {
+          const t = String(x.type || '').toLowerCase();
+          if (t.includes('weapon') || t.includes('shield')) return 0;
+          if (x.equipped) return 1;
+          if (/(potion|scroll|water|torch|lantern|wand|rod|staff|focus|instrument|lute|lyre)/i.test(x.name)) return 2;
+          return 3;
+        };
+        return score(a) - score(b) || a.name.localeCompare(b.name);
+      });
+      return unique;
+    }
+
+    function playWeaponSwapCue() {
+      if (!isSoundEnabled()) return;
+      try {
+        const ctx = getAudioCtx();
+        const now = ctx.currentTime;
+        // เสียงชัก/สลับอาวุธโลหะสั้นๆ
+        [760, 1280].forEach((freq, i) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(freq, now + i * 0.05);
+          osc.frequency.exponentialRampToValueAtTime(freq * 1.22, now + i * 0.05 + 0.12);
+          gain.gain.setValueAtTime(0.12, now + i * 0.05);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.05 + 0.16);
+          osc.connect(gain); gain.connect(ctx.destination);
+          osc.start(now + i * 0.05); osc.stop(now + i * 0.05 + 0.18);
+        });
+      } catch (e) {}
+    }
+
+    function showWeaponSwapAlert(charName, hands) {
+      playWeaponSwapCue();
+      let wrap = document.getElementById('swap-alert-stack');
+      if (!wrap) {
+        wrap = document.createElement('div');
+        wrap.id = 'swap-alert-stack';
+        document.body.appendChild(wrap);
+      }
+      const desc = hands.mode === '2h'
+        ? `🤲 สองมือ: ${hands.twoHand || 'มือเปล่า'}`
+        : `🤚 ซ้าย: ${hands.left || 'ว่าง'} · ✋ ขวา: ${hands.right || 'ว่าง'}`;
+      const esc = (s) => String(s || '').replace(/[&<>"']/g, ch => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[ch]));
+      const toast = document.createElement('div');
+      toast.className = 'swap-alert-toast';
+      toast.innerHTML = `
+        <div class="swap-alert-badge">-1 ACTION</div>
+        <div class="min-w-0 flex-1">
+          <div class="text-sm font-bold" style="color:var(--ink);">⚔️ ${esc(charName)} สลับของในมือ!</div>
+          <div class="text-xs mt-0.5" style="color:var(--ink-dim);">${esc(desc)}</div>
+        </div>
+      `;
+      wrap.appendChild(toast);
+      while (wrap.children.length > 3) wrap.firstElementChild.remove();
+      setTimeout(() => {
+        toast.classList.add('leaving');
+        setTimeout(() => toast.remove(), 380);
+      }, 4500);
+    }
+
+    function onHandsModeSwitch(charId, mode) {
+      const id = String(charId);
+      const cur = { ...getCharHands(id), mode: mode === '2h' ? '2h' : '1h' };
+      handsStateMap[id] = cur;
+      if (window.__lastCharacters) renderCharacters(window.__lastCharacters);
+    }
+
+    function saveCharHands(charId, charName) {
+      const id = String(charId);
+      const prev = getCharHands(id);
+      const modeEl = document.getElementById(`hands-mode-${id}`);
+      let mode = (modeEl && modeEl.value === '2h') ? '2h' : '1h';
+      let left = '';
+      let right = '';
+      let twoHand = '';
+
+      const chars = window.__lastCharacters || [];
+      const char = chars.find(c => String(c.id) === id);
+      const items = char ? getCharInventoryOptions(char) : [];
+      const isTwoHandItem = (itemName) => {
+        const found = items.find(i => i.name === itemName);
+        return !!(found && found.twoHanded);
+      };
+
+      if (mode === '2h') {
+        const el2h = document.getElementById(`hands-2h-${id}`);
+        twoHand = (el2h && el2h.value) || '';
+      } else {
+        const elL = document.getElementById(`hands-left-${id}`);
+        const elR = document.getElementById(`hands-right-${id}`);
+        left = (elL && elL.value) || '';
+        right = (elR && elR.value) || '';
+        // ถ้าเลือกอาวุธ 2 มือ (เช่น Greataxe / Longbow) ในช่องซ้ายหรือขวา ให้สลับเป็นโหมดสองมืออัตโนมัติ
+        if (isTwoHandItem(left)) {
+          mode = '2h'; twoHand = left; left = ''; right = '';
+        } else if (isTwoHandItem(right)) {
+          mode = '2h'; twoHand = right; left = ''; right = '';
+        }
+      }
+
+      const next = { mode, left, right, twoHand };
+      const changed = prev.mode !== next.mode || prev.left !== next.left || prev.right !== next.right || prev.twoHand !== next.twoHand;
+      const hadSomethingBefore = !!(prev.left || prev.right || prev.twoHand);
+      const hasSomethingNow = !!(next.left || next.right || next.twoHand);
+      const swapped = changed && (hadSomethingBefore || hasSomethingNow);
+
+      handsStateMap[id] = next;
+      saveLocalHands();
+      openHandsEditors.delete(id);
+
+      if (window.__room) {
+        socket.emit('hands_update', { charId: id, charName, hands: next, swapped });
+      } else {
+        if (swapped) showWeaponSwapAlert(charName, next);
+      }
+      if (window.__lastCharacters) renderCharacters(window.__lastCharacters);
+    }
+
+    function renderHeldHandsSection(char) {
+      const id = String(char.id);
+      const h = getCharHands(id);
+      const isEditing = openHandsEditors.has(id);
+      const esc = (s) => String(s || '').replace(/[&<>"']/g, ch => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[ch]));
+
+      const summaryHtml = h.mode === '2h'
+        ? `<div class="hands-pill hands-pill-2h"><span>🤲 สองมือ (2H)</span><strong class="truncate">${esc(h.twoHand || 'มือเปล่า')}</strong></div>`
+        : `<div class="grid grid-cols-2 gap-1.5">
+             <div class="hands-pill"><span>🤚 ซ้าย</span><strong class="truncate">${esc(h.left || 'ว่าง')}</strong></div>
+             <div class="hands-pill"><span>✋ ขวา</span><strong class="truncate">${esc(h.right || 'ว่าง')}</strong></div>
+           </div>`;
+
+      if (!isEditing) {
+        return `
+          <div class="hands-box mb-4 p-2.5">
+            <div class="flex items-center justify-between mb-1.5">
+              <span class="text-[10px] uppercase font-bold tracking-wider" style="color:var(--ink-dim);">🤲 ของที่ถือในมือ</span>
+              <button onclick="toggleHandsEditor('${id}')" class="btn-ghost text-[10px] px-2 py-0.5" title="สลับของในมือ (แจ้งเตือน -1 Action)">✎ สลับของ</button>
+            </div>
+            ${summaryHtml}
+          </div>`;
+      }
+
+      const items = getCharInventoryOptions(char);
+      const makeOpts = (selected, only2hFilter) => {
+        const filtered = only2hFilter
+          ? items.filter(it => it.twoHanded || it.versatile || /weapon|staff|bow|axe|sword|spear|halberd/i.test(it.type + ' ' + it.name))
+          : items;
+        const list = filtered.length > 0 ? filtered : items;
+        const opts = [`<option value="">(มือเปล่า)</option>`];
+        list.forEach(it => {
+          const tag = it.twoHanded ? ' [2H]' : (it.versatile ? ' [1H/2H]' : '');
+          const sel = it.name === selected ? 'selected' : '';
+          opts.push(`<option value="${esc(it.name)}" ${sel}>${esc(it.name)}${tag}</option>`);
+        });
+        return opts.join('');
+      };
+
+      const editorFields = h.mode === '2h'
+        ? `<div class="mb-2">
+             <label class="block text-[10px] mb-1" style="color:var(--ink-dim);">🤲 อาวุธสองมือ (2H)</label>
+             <select id="hands-2h-${id}" class="w-full px-2 py-1 text-xs">${makeOpts(h.twoHand, true)}</select>
+           </div>`
+        : `<div class="grid grid-cols-2 gap-1.5 mb-2">
+             <div>
+               <label class="block text-[10px] mb-1" style="color:var(--ink-dim);">🤚 มือซ้าย</label>
+               <select id="hands-left-${id}" class="w-full px-1.5 py-1 text-xs">${makeOpts(h.left, false)}</select>
+             </div>
+             <div>
+               <label class="block text-[10px] mb-1" style="color:var(--ink-dim);">✋ มือขวา</label>
+               <select id="hands-right-${id}" class="w-full px-1.5 py-1 text-xs">${makeOpts(h.right, false)}</select>
+             </div>
+           </div>`;
+
+      return `
+        <div class="hands-box mb-4 p-2.5">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-[10px] uppercase font-bold tracking-wider" style="color:var(--arcane);">🤲 เลือกของที่ถือ</span>
+            <button onclick="toggleHandsEditor('${id}')" class="text-xs" style="color:var(--ink-dim);" title="ยกเลิก">✕</button>
+          </div>
+          <input type="hidden" id="hands-mode-${id}" value="${h.mode}" />
+          <div class="grid grid-cols-2 gap-1 mb-2">
+            <button type="button" onclick="onHandsModeSwitch('${id}', '1h')" class="btn ${h.mode === '1h' ? 'btn-arcane' : ''} py-1 text-[11px]">🤚✋ แยกซ้าย-ขวา</button>
+            <button type="button" onclick="onHandsModeSwitch('${id}', '2h')" class="btn ${h.mode === '2h' ? 'btn-arcane' : ''} py-1 text-[11px]">🤲 จับสองมือ (2H)</button>
+          </div>
+          ${editorFields}
+          <button type="button" onclick="saveCharHands('${id}', '${esc(char.name).replace(/'/g, "\\'")}')" class="btn btn-rose w-full py-1.5 text-xs">⚔️ ยืนยันสลับของ (-1 Action)</button>
+        </div>`;
+    }
+
+    socket.on('hands_init', (serverHands) => {
+      if (serverHands && Object.keys(serverHands).length > 0) {
+        handsStateMap = serverHands;
+        saveLocalHands();
+      } else {
+        const local = loadLocalHands();
+        if (local && Object.keys(local).length > 0) {
+          handsStateMap = local;
+        }
+      }
+      if (window.__lastCharacters) renderCharacters(window.__lastCharacters);
+    });
+
+    socket.on('hands_update', (payload) => {
+      if (!payload || !payload.charId || !payload.hands) return;
+      handsStateMap[String(payload.charId)] = payload.hands;
+      saveLocalHands();
+      if (payload.swapped) {
+        showWeaponSwapAlert(payload.charName || 'Adventurer', payload.hands);
+      }
+      if (window.__lastCharacters) renderCharacters(window.__lastCharacters);
+    });
+
     // ไอคอน eye/eye-off ใช้ร่วมกันหลายจุด (การ์ด, HP monster, รหัสห้อง ฯลฯ) — ย้ายมาไว้บนสุดเพราะโค้ด room-code ต้องใช้ทันทีตอนโหลดหน้า
     const ICON_EYE = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:block"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>';
     const ICON_EYE_OFF = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:block"><path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-2.16 3.19"/><path d="M6.61 6.61A13.53 13.53 0 0 0 2 12s3 7 10 7a9.75 9.75 0 0 0 4.16-.91"/><line x1="2" y1="2" x2="22" y2="22"/></svg>';
@@ -1780,6 +2030,7 @@ const socket = io();
         }
 
         const spellSectionHtml = renderSpellSlotSection(char);
+        const heldHandsHtml = renderHeldHandsSection(char);
         const acOverride = getAcOverride(char.id);
         const displayAc = acOverride !== null ? acOverride : char.ac;
         const isCritical = hpPercent > 0 && hpPercent <= 25 && !isDown;
@@ -1834,6 +2085,7 @@ const socket = io();
                 <div class="passive-pill" title="Passive Insight"><span class="passive-label">INS</span><span class="mono font-bold">${char.passives.insight}</span></div>
             </div>` : ''}
 
+            <div>${heldHandsHtml}</div>
             <div>${spellSectionHtml}</div>
 
             <div class="flex flex-wrap gap-1 mb-4 min-h-[20px]">${conditionsHtml}</div>

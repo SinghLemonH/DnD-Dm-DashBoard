@@ -280,6 +280,83 @@ html[data-theme="midnight"] .card {
   border-radius: 6px;
 }
 
+/* ---- Equipped Hands on Party Cards & -1 Action Swap Alert ---- */
+.hands-box {
+  background: var(--surface-inset);
+  border: 1.5px solid var(--border);
+  border-radius: 6px;
+}
+.hands-pill {
+  background: var(--panel);
+  border: 1.5px solid var(--border);
+  border-radius: 5px;
+  padding: 4px 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  font-size: 11px;
+  min-width: 0;
+}
+.hands-pill span {
+  font-size: 9px;
+  font-weight: 700;
+  color: var(--ink-dim);
+}
+.hands-pill strong {
+  color: var(--ink);
+  font-weight: 700;
+}
+.hands-pill-2h {
+  border-color: var(--gold);
+}
+
+#swap-alert-stack {
+  position: fixed;
+  top: 20px;
+  right: 20px;
+  z-index: 9500;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 330px;
+  max-width: calc(100vw - 28px);
+  pointer-events: none;
+}
+@keyframes swapToastIn {
+  0% { opacity: 0; transform: translateY(-14px) scale(0.95); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes swapToastOut {
+  0% { opacity: 1; transform: translateY(0); }
+  100% { opacity: 0; transform: translateY(-10px); }
+}
+.swap-alert-toast {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 13px;
+  border-radius: 8px;
+  background: var(--panel);
+  border: 2.5px solid var(--rose);
+  border-left: 6px solid var(--rose);
+  box-shadow: 4px 4px 0 var(--shadow-hard), 0 8px 22px rgba(0, 0, 0, 0.45);
+  animation: swapToastIn 0.25s cubic-bezier(.22,1,.36,1) forwards;
+}
+.swap-alert-toast.leaving {
+  animation: swapToastOut 0.36s ease-in forwards;
+}
+.swap-alert-badge {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  font-weight: 800;
+  padding: 5px 8px;
+  border-radius: 5px;
+  background: var(--rose);
+  color: #ffffff;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
 .room-pill {
   background: rgba(34, 21, 12, 0.88);
   border: 2px solid #8c6230;

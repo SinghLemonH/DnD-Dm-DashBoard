@@ -256,6 +256,7 @@ function sanitizeRoomCode(raw) {
 const trackerStateByRoom = new Map(); // roomCode -> { combatants, currentTurnIndex, roundNumber }
 const owlbearUsedByRoom = new Map(); // roomCode -> boolean (Shared Command: 1 ครั้ง/รอบ)
 const partyStashByRoom = new Map(); // roomCode -> { coins: { pp, gp, sp, cp }, items: [] }
+const handsStateByRoom = new Map(); // roomCode -> { [charId]: { mode: '1h'|'2h', left, right, twoHand } }
 const MAX_TRACKER_COMBATANTS = 60;
 
 function sanitizeStashState(payload) {
@@ -334,6 +335,7 @@ io.on('connection', (socket) => {
       socket.emit('tracker_init', getRoomTrackerState(room));
       socket.emit('owlbear_state', { used: !!owlbearUsedByRoom.get(room) });
       socket.emit('stash_init', partyStashByRoom.get(room) || null);
+      socket.emit('hands_init', handsStateByRoom.get(room) || {});
     } catch (e) {
       console.error('Error handling join_room:', e.message);
     }
@@ -468,6 +470,33 @@ io.on('connection', (socket) => {
       io.to(room).emit('dice_rolled', entry);
     } catch (e) {
       console.error('Error handling test_crit_roll:', e.message);
+    }
+  });
+
+  // ของที่ตัวละครถืออยู่ในมือ (ซ้าย / ขวา / สองมือ) + แจ้งเตือน -1 Action เมื่อสลับอาวุธ
+  socket.on('hands_update', (payload) => {
+    try {
+      const room = socket.data.room;
+      if (!room || !payload || !payload.charId || !payload.hands) return;
+      const charId = String(payload.charId).slice(0, 40);
+      const h = payload.hands;
+      const clean = {
+        mode: h.mode === '2h' ? '2h' : '1h',
+        left: String(h.left || '').trim().slice(0, 80),
+        right: String(h.right || '').trim().slice(0, 80),
+        twoHand: String(h.twoHand || '').trim().slice(0, 80)
+      };
+      if (!handsStateByRoom.has(room)) handsStateByRoom.set(room, {});
+      handsStateByRoom.get(room)[charId] = clean;
+
+      io.to(room).emit('hands_update', {
+        charId,
+        charName: String(payload.charName || 'Adventurer').slice(0, 60),
+        hands: clean,
+        swapped: !!payload.swapped
+      });
+    } catch (e) {
+      console.error('Error handling hands_update:', e.message);
     }
   });
 

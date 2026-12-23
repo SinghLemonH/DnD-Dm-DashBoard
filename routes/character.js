@@ -536,14 +536,23 @@ function transformCharacterData(rawData) {
   const inventoryDetails = Array.isArray(rawData.inventory)
     ? rawData.inventory
         .filter(i => i && i.definition && i.definition.name)
-        .map(i => ({
-          name: i.definition.name,
-          qty: Math.max(1, parseInt(i.quantity, 10) || 1),
-          type: i.definition.filterType || i.definition.type || 'Gear',
-          rarity: i.definition.rarity || 'Common',
-          magic: !!i.definition.magic,
-          equipped: !!i.equipped
-        }))
+        .map(i => {
+          const def = i.definition;
+          const propNames = Array.isArray(def.properties) ? def.properties.map(p => String(p.name || '').toLowerCase()) : [];
+          const nameLow = String(def.name || '').toLowerCase();
+          const twoHanded = propNames.includes('two-handed') || /(greataxe|greatsword|longbow|shortbow|halberd|glaive|pike|maul|heavy crossbow|light crossbow|greatclub|lance)/i.test(nameLow);
+          const versatile = propNames.includes('versatile') || /(spear|longsword|quarterstaff|battleaxe|warhammer|trident)/i.test(nameLow);
+          return {
+            name: def.name,
+            qty: Math.max(1, parseInt(i.quantity, 10) || 1),
+            type: def.filterType || def.type || 'Gear',
+            rarity: def.rarity || 'Common',
+            magic: !!def.magic,
+            equipped: !!i.equipped,
+            twoHanded,
+            versatile
+          };
+        })
     : [];
 
   // D&D Beyond's condition IDs — the old map only had 6 of 15 entries and had
