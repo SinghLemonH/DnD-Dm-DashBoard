@@ -253,6 +253,33 @@ html[data-theme="midnight"] .card {
   box-shadow: 2px 2px 0 rgba(36, 20, 8, 0.25);
 }
 
+/* ---- Party Treasury Coins & Shared Loot ---- */
+.coin-box {
+  background: var(--panel-2);
+  border: 2px solid var(--border);
+  border-radius: 7px;
+  padding: 8px;
+  box-shadow: 2px 2px 0 rgba(36, 20, 8, 0.22);
+}
+.coin-tag {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px;
+  font-weight: 800;
+  padding: 1px 6px;
+  border-radius: 4px;
+  border: 1.5px solid var(--border-strong);
+}
+.coin-pp { background: #d6e4f0; color: #1b3650; }
+.coin-gp { background: #f2c95c; color: #362006; }
+.coin-sp { background: #d8dce0; color: #262c33; }
+.coin-cp { background: #d99562; color: #331807; }
+
+.stash-item-row {
+  background: var(--panel-2);
+  border: 1.5px solid var(--border);
+  border-radius: 6px;
+}
+
 .room-pill {
   background: rgba(34, 21, 12, 0.88);
   border: 2px solid #8c6230;

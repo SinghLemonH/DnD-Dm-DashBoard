@@ -18,6 +18,7 @@
   <nav id="floating-nav" class="floating-nav">
     <a href="#party-section" class="floating-nav-link" onclick="return jumpTo(event,'party-section')"><span>🛡️</span> Party</a>
     <a href="#owlbear-section" class="floating-nav-link" onclick="return jumpTo(event,'owlbear-section')"><span>🦉</span> Owlbear</a>
+    <a href="#treasury-section" class="floating-nav-link" onclick="return jumpTo(event,'treasury-section')"><span>🪙</span> Treasury</a>
     <a href="#dice-log-section" class="floating-nav-link" onclick="return jumpTo(event,'dice-log-section')"><span>🎲</span> Dice</a>
     <a href="#combat-log-section" class="floating-nav-link" onclick="return jumpTo(event,'combat-log-section')"><span>📜</span> Log</a>
     <a href="#initiative-section" class="floating-nav-link" onclick="return jumpTo(event,'initiative-section')"><span>⚔️</span> Initiative</a>
@@ -153,6 +154,108 @@
           </p>
         </div>
         <div class="text-[11px] mono pt-2 border-t" style="border-color:var(--border); color:var(--ink-dim);">Safe Disengage · 20 ft.</div>
+      </div>
+    </div>
+  </section>
+
+  <div class="rule my-8"></div>
+
+  <!-- ============ PARTY TREASURY & SHARED LOOT ============ -->
+  <section id="treasury-section" class="panel overflow-hidden mb-8">
+    <div class="panel-header px-5 py-4 flex flex-wrap items-center justify-between gap-3">
+      <div>
+        <h2 class="heading text-lg flex items-center gap-2" style="color:var(--arcane);">
+          🪙 กองกลางปาร์ตี้
+          <span class="badge" style="background:var(--gold); color:#241508; border-color:var(--border-strong);">PARTY TREASURY</span>
+        </h2>
+        <p class="text-xs mt-1" style="color:var(--ink-dim);">คลังเงินและไอเท็มส่วนกลางของปาร์ตี้ ซิงค์เรียลไทม์ทั้งห้องและสำรองอัตโนมัติในเครื่อง</p>
+      </div>
+      <div id="treasury-grand-total" class="badge mono text-xs" style="background:var(--surface-inset); color:var(--arcane); border-color:var(--gold); padding:5px 10px;">
+        💰 รวมทั้งตี้ + กองกลาง: 0 gp
+      </div>
+    </div>
+
+    <div class="p-5 grid grid-cols-1 lg:grid-cols-12 gap-5">
+      <!-- Coins Column -->
+      <div class="lg:col-span-5 space-y-3">
+        <div class="text-xs uppercase font-bold tracking-wider" style="color:var(--ink-dim);">💰 คลังเหรียญกองกลาง</div>
+        <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-2 gap-2.5">
+          <div class="coin-box">
+            <div class="flex items-center justify-between mb-1">
+              <span class="coin-tag coin-pp">PP</span>
+              <span class="text-[10px]" style="color:var(--ink-dim);">Platinum</span>
+            </div>
+            <input id="stash-coin-pp" type="number" min="0" value="0" onchange="setStashCoin('pp', this.value)" class="w-full px-2 py-1 text-base font-bold mono text-center mb-1.5" />
+            <div class="flex justify-center gap-1">
+              <button onclick="adjustStashCoin('pp', -1)" class="btn btn-rose px-2 py-0.5 text-[11px]">-1</button>
+              <button onclick="adjustStashCoin('pp', 1)" class="btn btn-emerald px-2 py-0.5 text-[11px]">+1</button>
+            </div>
+          </div>
+
+          <div class="coin-box">
+            <div class="flex items-center justify-between mb-1">
+              <span class="coin-tag coin-gp">GP</span>
+              <span class="text-[10px]" style="color:var(--ink-dim);">Gold</span>
+            </div>
+            <input id="stash-coin-gp" type="number" min="0" value="0" onchange="setStashCoin('gp', this.value)" class="w-full px-2 py-1 text-base font-bold mono text-center mb-1.5" />
+            <div class="flex justify-center gap-1">
+              <button onclick="adjustStashCoin('gp', -10)" class="btn btn-rose px-1.5 py-0.5 text-[11px]">-10</button>
+              <button onclick="adjustStashCoin('gp', -1)" class="btn btn-rose px-1.5 py-0.5 text-[11px]">-1</button>
+              <button onclick="adjustStashCoin('gp', 1)" class="btn btn-emerald px-1.5 py-0.5 text-[11px]">+1</button>
+              <button onclick="adjustStashCoin('gp', 10)" class="btn btn-emerald px-1.5 py-0.5 text-[11px]">+10</button>
+            </div>
+          </div>
+
+          <div class="coin-box">
+            <div class="flex items-center justify-between mb-1">
+              <span class="coin-tag coin-sp">SP</span>
+              <span class="text-[10px]" style="color:var(--ink-dim);">Silver</span>
+            </div>
+            <input id="stash-coin-sp" type="number" min="0" value="0" onchange="setStashCoin('sp', this.value)" class="w-full px-2 py-1 text-base font-bold mono text-center mb-1.5" />
+            <div class="flex justify-center gap-1">
+              <button onclick="adjustStashCoin('sp', -10)" class="btn btn-rose px-1.5 py-0.5 text-[11px]">-10</button>
+              <button onclick="adjustStashCoin('sp', 10)" class="btn btn-emerald px-1.5 py-0.5 text-[11px]">+10</button>
+            </div>
+          </div>
+
+          <div class="coin-box">
+            <div class="flex items-center justify-between mb-1">
+              <span class="coin-tag coin-cp">CP</span>
+              <span class="text-[10px]" style="color:var(--ink-dim);">Copper</span>
+            </div>
+            <input id="stash-coin-cp" type="number" min="0" value="0" onchange="setStashCoin('cp', this.value)" class="w-full px-2 py-1 text-base font-bold mono text-center mb-1.5" />
+            <div class="flex justify-center gap-1">
+              <button onclick="adjustStashCoin('cp', -10)" class="btn btn-rose px-1.5 py-0.5 text-[11px]">-10</button>
+              <button onclick="adjustStashCoin('cp', 10)" class="btn btn-emerald px-1.5 py-0.5 text-[11px]">+10</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-1.5 pt-2 border-t" style="border-color:var(--border);">
+          <input id="stash-quick-amt" type="number" min="1" placeholder="จำนวน" class="px-2.5 py-1.5 text-xs mono w-24" />
+          <select id="stash-quick-unit" class="px-2 py-1.5 text-xs font-bold">
+            <option value="gp">GP</option>
+            <option value="pp">PP</option>
+            <option value="sp">SP</option>
+            <option value="cp">CP</option>
+          </select>
+          <button onclick="quickStashMoney(1)" class="btn btn-emerald px-2.5 py-1.5 text-xs">+ รับเข้า</button>
+          <button onclick="quickStashMoney(-1)" class="btn btn-rose px-2.5 py-1.5 text-xs">- จ่ายออก</button>
+        </div>
+      </div>
+
+      <!-- Shared Items Column -->
+      <div class="lg:col-span-7 flex flex-col">
+        <div class="text-xs uppercase font-bold tracking-wider mb-3" style="color:var(--ink-dim);">🎒 ไอเท็มกองกลาง &amp; Quest Items</div>
+        <div class="flex flex-wrap items-center gap-2 mb-3">
+          <input id="stash-item-name" type="text" placeholder="ชื่อไอเท็ม เช่น Holy Water, Healing Potion" class="px-3 py-1.5 text-xs flex-1 min-w-[160px]" onkeydown="if(event.key==='Enter') addStashItem()" />
+          <input id="stash-item-qty" type="number" min="1" value="1" class="px-2 py-1.5 text-xs mono w-16 text-center" title="จำนวน" />
+          <input id="stash-item-note" type="text" placeholder="โน้ต (ไม่บังคับ)" class="px-2.5 py-1.5 text-xs w-36" onkeydown="if(event.key==='Enter') addStashItem()" />
+          <button onclick="addStashItem()" class="btn btn-arcane px-3 py-1.5 text-xs whitespace-nowrap">+ เพิ่ม</button>
+        </div>
+        <div id="stash-items-list" class="space-y-2 max-h-60 overflow-y-auto scrollbar-fantasy pr-1">
+          <div class="text-xs py-6 text-center" style="color:var(--ink-dim);">ยังไม่มีไอเท็มในกองกลาง เพิ่มของส่วนกลางหรือ Quest Item ด้านบนได้เลย</div>
+        </div>
       </div>
     </div>
   </section>

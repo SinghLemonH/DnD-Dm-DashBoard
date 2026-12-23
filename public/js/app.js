@@ -105,6 +105,152 @@ const socket = io();
       renderOwlbearStatus();
     });
 
+    // ============================================================
+    // 🪙 กองกลางปาร์ตี้ (Party Treasury & Shared Loot — ซิงค์ทั้งห้อง + สำรองในเครื่อง)
+    // ============================================================
+    let partyStash = { coins: { pp: 0, gp: 0, sp: 0, cp: 0 }, items: [] };
+
+    function getStashStorageKey() {
+      return `dm-dashboard-stash-${window.__room || 'default'}`;
+    }
+    function loadLocalStash() {
+      try {
+        const raw = localStorage.getItem(getStashStorageKey());
+        if (!raw) return null;
+        const parsed = JSON.parse(raw);
+        if (parsed && parsed.coins && Array.isArray(parsed.items)) return parsed;
+      } catch (e) {}
+      return null;
+    }
+    function saveLocalStash() {
+      try { localStorage.setItem(getStashStorageKey(), JSON.stringify(partyStash)); } catch (e) {}
+    }
+    function persistStash() {
+      saveLocalStash();
+      if (window.__room) socket.emit('stash_update', partyStash);
+    }
+    function updateTreasuryGrandTotal() {
+      const el = document.getElementById('treasury-grand-total');
+      if (!el) return;
+      const chars = window.__lastCharacters || [];
+      const partyGp = chars.reduce((sum, c) => sum + (parseFloat(String(c.gold || '0').replace(/[^0-9.]/g, '')) || 0), 0);
+      const c = partyStash.coins || {};
+      const stashGpEq = (c.pp || 0) * 10 + (c.gp || 0) + (c.sp || 0) * 0.1 + (c.cp || 0) * 0.01;
+      const total = Math.round((partyGp + stashGpEq) * 100) / 100;
+      el.textContent = `💰 รวมทั้งตี้ + กองกลาง: ${total.toLocaleString()} gp (กองกลาง ${Math.round(stashGpEq * 100) / 100} gp)`;
+    }
+    function renderPartyStash() {
+      const c = partyStash.coins || { pp: 0, gp: 0, sp: 0, cp: 0 };
+      ['pp', 'gp', 'sp', 'cp'].forEach(k => {
+        const inp = document.getElementById(`stash-coin-${k}`);
+        if (inp) inp.value = c[k] || 0;
+      });
+      updateTreasuryGrandTotal();
+
+      const list = document.getElementById('stash-items-list');
+      if (!list) return;
+      if (!partyStash.items || partyStash.items.length === 0) {
+        list.innerHTML = `<div class="text-xs py-6 text-center" style="color:var(--ink-dim);">ยังไม่มีไอเท็มในกองกลาง เพิ่มของส่วนกลางหรือ Quest Item ด้านบนได้เลย</div>`;
+        return;
+      }
+      const esc = (s) => String(s || '').replace(/[&<>"']/g, ch => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[ch]));
+      list.innerHTML = partyStash.items.map(it => `
+        <div class="stash-item-row flex items-center justify-between gap-2 px-3 py-2">
+          <div class="min-w-0 flex-1">
+            <div class="text-sm font-semibold truncate" style="color:var(--ink);">${esc(it.name)}</div>
+            ${it.note ? `<div class="text-[11px] truncate" style="color:var(--ink-dim);">${esc(it.note)}</div>` : ''}
+          </div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button onclick="adjustStashItemQty('${it.id}', -1)" class="icon-btn" style="width:24px;height:24px;font-size:12px;" title="ลดจำนวน">-</button>
+            <span class="mono text-xs font-bold px-1.5" style="color:var(--arcane);">×${it.qty}</span>
+            <button onclick="adjustStashItemQty('${it.id}', 1)" class="icon-btn" style="width:24px;height:24px;font-size:12px;" title="เพิ่มจำนวน">+</button>
+            <button onclick="removeStashItem('${it.id}')" class="icon-btn" style="width:24px;height:24px;font-size:11px;color:var(--rose);" title="ลบไอเท็มนี้">✕</button>
+          </div>
+        </div>
+      `).join('');
+    }
+    function setStashCoin(unit, val) {
+      partyStash.coins[unit] = Math.max(0, parseInt(val, 10) || 0);
+      persistStash();
+      renderPartyStash();
+    }
+    function adjustStashCoin(unit, delta) {
+      partyStash.coins[unit] = Math.max(0, (partyStash.coins[unit] || 0) + delta);
+      persistStash();
+      renderPartyStash();
+    }
+    function quickStashMoney(sign) {
+      const amtEl = document.getElementById('stash-quick-amt');
+      const unitEl = document.getElementById('stash-quick-unit');
+      const amt = parseInt(amtEl && amtEl.value, 10);
+      if (!amt || amt <= 0) return;
+      const unit = (unitEl && unitEl.value) || 'gp';
+      adjustStashCoin(unit, sign * amt);
+      amtEl.value = '';
+    }
+    function addStashItem() {
+      const nameEl = document.getElementById('stash-item-name');
+      const qtyEl = document.getElementById('stash-item-qty');
+      const noteEl = document.getElementById('stash-item-note');
+      const name = String((nameEl && nameEl.value) || '').trim();
+      if (!name) return;
+      const qty = Math.max(1, parseInt(qtyEl && qtyEl.value, 10) || 1);
+      const note = String((noteEl && noteEl.value) || '').trim();
+
+      const existing = partyStash.items.find(i => i.name.toLowerCase() === name.toLowerCase() && (i.note || '') === note);
+      if (existing) {
+        existing.qty += qty;
+      } else {
+        partyStash.items.unshift({
+          id: 'item-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+          name, qty, note
+        });
+      }
+      if (nameEl) nameEl.value = '';
+      if (qtyEl) qtyEl.value = '1';
+      if (noteEl) noteEl.value = '';
+      persistStash();
+      renderPartyStash();
+    }
+    function adjustStashItemQty(id, delta) {
+      const idx = partyStash.items.findIndex(i => i.id === id);
+      if (idx === -1) return;
+      const next = partyStash.items[idx].qty + delta;
+      if (next <= 0) {
+        partyStash.items.splice(idx, 1);
+      } else {
+        partyStash.items[idx].qty = next;
+      }
+      persistStash();
+      renderPartyStash();
+    }
+    function removeStashItem(id) {
+      partyStash.items = partyStash.items.filter(i => i.id !== id);
+      persistStash();
+      renderPartyStash();
+    }
+
+    socket.on('stash_init', (serverState) => {
+      if (serverState && serverState.coins) {
+        partyStash = serverState;
+        saveLocalStash();
+      } else {
+        // ถ้าเซิร์ฟเวอร์เพิ่งตื่นและยังว่าง ให้กู้จากสำรองในเครื่องแล้วซิงค์กลับเข้าห้องอัตโนมัติ
+        const local = loadLocalStash();
+        if (local) {
+          partyStash = local;
+          if (window.__room) socket.emit('stash_update', partyStash);
+        }
+      }
+      renderPartyStash();
+    });
+    socket.on('stash_update', (serverState) => {
+      if (!serverState || !serverState.coins) return;
+      partyStash = serverState;
+      saveLocalStash();
+      renderPartyStash();
+    });
+
     // ไอคอน eye/eye-off ใช้ร่วมกันหลายจุด (การ์ด, HP monster, รหัสห้อง ฯลฯ) — ย้ายมาไว้บนสุดเพราะโค้ด room-code ต้องใช้ทันทีตอนโหลดหน้า
     const ICON_EYE = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:block"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>';
     const ICON_EYE_OFF = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:block"><path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-2.16 3.19"/><path d="M6.61 6.61A13.53 13.53 0 0 0 2 12s3 7 10 7a9.75 9.75 0 0 0 4.16-.91"/><line x1="2" y1="2" x2="22" y2="22"/></svg>';
@@ -1568,6 +1714,7 @@ const socket = io();
 
       grid.innerHTML = htmlString;
       if (grid.classList.contains('fit-all')) updateFitAllColumnCount();
+      if (typeof updateTreasuryGrandTotal === 'function') updateTreasuryGrandTotal();
 
       // สร้างเลขดาเมจ/ฮีลลอยขึ้นเหนือการ์ดที่ HP เปลี่ยน
       grid.querySelectorAll('.char-card[data-hp-delta]').forEach(cardEl => {

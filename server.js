@@ -255,7 +255,32 @@ function sanitizeRoomCode(raw) {
 // ของเครื่องตัวเองอีกต่อไป
 const trackerStateByRoom = new Map(); // roomCode -> { combatants, currentTurnIndex, roundNumber }
 const owlbearUsedByRoom = new Map(); // roomCode -> boolean (Shared Command: 1 ครั้ง/รอบ)
+const partyStashByRoom = new Map(); // roomCode -> { coins: { pp, gp, sp, cp }, items: [] }
 const MAX_TRACKER_COMBATANTS = 60;
+
+function sanitizeStashState(payload) {
+  if (!payload || typeof payload !== 'object') return null;
+  const c = payload.coins || {};
+  const clampCoin = (v) => Math.max(0, Math.min(9999999, parseInt(v, 10) || 0));
+  const rawItems = Array.isArray(payload.items) ? payload.items.slice(0, 100) : [];
+  const items = rawItems
+    .filter(it => it && String(it.name || '').trim())
+    .map(it => ({
+      id: String(it.id || `item-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`).slice(0, 40),
+      name: String(it.name).trim().slice(0, 80),
+      qty: Math.max(1, Math.min(9999, parseInt(it.qty, 10) || 1)),
+      note: String(it.note || '').trim().slice(0, 80)
+    }));
+  return {
+    coins: {
+      pp: clampCoin(c.pp),
+      gp: clampCoin(c.gp),
+      sp: clampCoin(c.sp),
+      cp: clampCoin(c.cp)
+    },
+    items
+  };
+}
 
 function getRoomTrackerState(room) {
   return trackerStateByRoom.get(room) || { combatants: [], currentTurnIndex: 0, roundNumber: 1 };
@@ -308,6 +333,7 @@ io.on('connection', (socket) => {
       // ส่งสถานะ Initiative Tracker ล่าสุดของห้องนี้ให้คนที่เพิ่งเข้ามา (หรือ [] ถ้ายังไม่มีใครตั้งอะไรไว้)
       socket.emit('tracker_init', getRoomTrackerState(room));
       socket.emit('owlbear_state', { used: !!owlbearUsedByRoom.get(room) });
+      socket.emit('stash_init', partyStashByRoom.get(room) || null);
     } catch (e) {
       console.error('Error handling join_room:', e.message);
     }
@@ -442,6 +468,20 @@ io.on('connection', (socket) => {
       io.to(room).emit('dice_rolled', entry);
     } catch (e) {
       console.error('Error handling test_crit_roll:', e.message);
+    }
+  });
+
+  // กองกลางปาร์ตี้ (Party Treasury & Shared Loot) ซิงค์ทุกคนในห้อง
+  socket.on('stash_update', (payload) => {
+    try {
+      const room = socket.data.room;
+      if (!room) return;
+      const state = sanitizeStashState(payload);
+      if (!state) return;
+      partyStashByRoom.set(room, state);
+      socket.to(room).emit('stash_update', state);
+    } catch (e) {
+      console.error('Error handling stash_update:', e.message);
     }
   });
 
