@@ -332,6 +332,10 @@ io.on('connection', (socket) => {
       const isChampionCrit = characterRoutes.isChampionAttackCrit(roller, label, '', sides, count, rolls, getChampionNames());
       const isCrit = isNat20 || isChampionCrit;
       const isFumble = sides === 20 && count === 1 && rolls[0] === 1;
+      const maxDieCount = (sides > 0 && sides !== 20)
+        ? rolls.filter(v => v === sides).length
+        : 0;
+      const isMaxRoll = maxDieCount > 0;
       const expr = `${count}d${sides}${modifier ? (modifier > 0 ? `+${modifier}` : modifier) : ''}`;
 
       const entry = {
@@ -339,9 +343,9 @@ io.on('connection', (socket) => {
         source: 'dashboard',
         roller, label,
         time: new Date().toISOString(),
-        isCrit, isChampionCrit, isFumble,
+        isCrit, isChampionCrit, isFumble, isMaxRoll,
         clientRollId,
-        rolls: [{ expr, total, values: rolls, isCrit, isChampionCrit, isFumble }]
+        rolls: [{ expr, sides, total, values: rolls, isCrit, isChampionCrit, isFumble, isMaxRoll, maxDieCount }]
       };
 
       pushDashboardEntry(room, entry);
@@ -400,8 +404,8 @@ io.on('connection', (socket) => {
           roller: 'Chara (Test)',
           label: 'Stealth Check',
           time: new Date().toISOString(),
-          isCrit: false, isChampionCrit: false, isFumble: true,
-          rolls: [{ expr: '1d20+2', total: 3, values: [1], isCrit: false, isChampionCrit: false, isFumble: true }]
+          isCrit: false, isChampionCrit: false, isFumble: true, isMaxRoll: false,
+          rolls: [{ expr: '1d20+2', sides: 20, total: 3, values: [1], isCrit: false, isChampionCrit: false, isFumble: true, isMaxRoll: false, maxDieCount: 0 }]
         };
       } else if (kind === '19') {
         entry = {
@@ -410,8 +414,18 @@ io.on('connection', (socket) => {
           roller: 'Xin Zhao (Test)',
           label: 'Spear · Attack',
           time: new Date().toISOString(),
-          isCrit: true, isChampionCrit: true, isFumble: false,
-          rolls: [{ expr: '1d20+6', total: 25, values: [19], rollType: 'to hit', isCrit: true, isChampionCrit: true, isFumble: false }]
+          isCrit: true, isChampionCrit: true, isFumble: false, isMaxRoll: false,
+          rolls: [{ expr: '1d20+6', sides: 20, total: 25, values: [19], rollType: 'to hit', isCrit: true, isChampionCrit: true, isFumble: false, isMaxRoll: false, maxDieCount: 0 }]
+        };
+      } else if (kind === 'max') {
+        entry = {
+          id: `test-${Date.now()}-max`,
+          source: 'dashboard',
+          roller: 'CharV (Test)',
+          label: 'Greataxe Damage',
+          time: new Date().toISOString(),
+          isCrit: false, isChampionCrit: false, isFumble: false, isMaxRoll: true,
+          rolls: [{ expr: '2d12+4', sides: 12, total: 23, values: [12, 7], rollType: 'damage', isCrit: false, isChampionCrit: false, isFumble: false, isMaxRoll: true, maxDieCount: 1 }]
         };
       } else {
         entry = {
@@ -420,8 +434,8 @@ io.on('connection', (socket) => {
           roller: 'CharV (Test)',
           label: 'Greataxe · Attack',
           time: new Date().toISOString(),
-          isCrit: true, isChampionCrit: false, isFumble: false,
-          rolls: [{ expr: '1d20+6', total: 26, values: [20], rollType: 'to hit', isCrit: true, isChampionCrit: false, isFumble: false }]
+          isCrit: true, isChampionCrit: false, isFumble: false, isMaxRoll: false,
+          rolls: [{ expr: '1d20+6', sides: 20, total: 26, values: [20], rollType: 'to hit', isCrit: true, isChampionCrit: false, isFumble: false, isMaxRoll: false, maxDieCount: 0 }]
         };
       }
       // ยิงตรงเข้าห้อง (OBS Overlay ที่ต่อ ?room=... จะเด้ง 3D Alert + เสียงทันที โดยไม่รกประวัติถาวร)

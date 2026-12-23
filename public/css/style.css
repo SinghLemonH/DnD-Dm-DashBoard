@@ -80,22 +80,79 @@
 * { box-sizing: border-box; }
 
 body {
+  position: relative;
   background-color: var(--desk-bg);
-  background-image:
-    radial-gradient(ellipse 80% 45% at 50% 0%, var(--desk-glow), transparent 70%),
-    repeating-linear-gradient(
-      180deg,
-      var(--desk-plank-1) 0px,
-      var(--desk-plank-1) 2px,
-      transparent 2px,
-      transparent 38px,
-      var(--desk-plank-2) 38px,
-      var(--desk-plank-2) 40px
-    );
   color: var(--ink);
   font-family: 'Inter', sans-serif;
   min-height: 100vh;
   transition: background-color 0.25s ease, color 0.2s ease;
+}
+
+/* Campaign Map Illustrated Backdrop (Neverwinter / Sword Coast / Greenest / Tiamat) */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -2;
+  background-image: var(--map-bg-url, url('/assets/map-neverwinter.jpg'));
+  background-size: cover;
+  background-position: center;
+  background-attachment: fixed;
+  opacity: 0.34;
+  filter: saturate(0.95) contrast(1.05);
+  transition: background-image 0.35s ease;
+}
+[data-theme="midnight"] body::before,
+html[data-theme="midnight"] body::before {
+  opacity: 0.20;
+  filter: saturate(0.8) brightness(0.75);
+}
+
+/* Atmospheric Tiamat Ember & Vignette Overlay */
+body::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background:
+    radial-gradient(ellipse 80% 50% at 50% 0%, rgba(190, 56, 32, 0.20), transparent 65%),
+    radial-gradient(ellipse 90% 80% at 50% 50%, rgba(20, 12, 7, 0.45), rgba(14, 8, 5, 0.88));
+  pointer-events: none;
+}
+
+/* Tiamat Campaign Hero Banner */
+.tiamat-hero {
+  position: relative;
+  overflow: hidden;
+  border-radius: 10px;
+  border: 2.5px solid #c98b1e;
+  background: linear-gradient(105deg, rgba(24, 12, 8, 0.94) 0%, rgba(44, 16, 12, 0.84) 55%, rgba(20, 12, 8, 0.92) 100%);
+  box-shadow: 5px 5px 0 rgba(10, 5, 2, 0.78), 0 12px 30px rgba(0, 0, 0, 0.48);
+}
+.tiamat-hero::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-image: url('/assets/tiamat-rise.jpg');
+  background-size: cover;
+  background-position: center 22%;
+  opacity: 0.36;
+  pointer-events: none;
+}
+/* 5 Chromatic Dragon Heads accent strip along bottom of Hero Banner */
+.tiamat-hero::after {
+  content: '';
+  position: absolute;
+  left: 0; right: 0; bottom: 0;
+  height: 4px;
+  background: linear-gradient(90deg, #b82424 0%, #2b6cb0 25%, #2f855a 50%, #2d3748 75%, #e2e8f0 100%);
+  pointer-events: none;
+}
+
+header select {
+  background: #2b1a0e;
+  border-color: #8c6230;
+  color: #f6e7c8;
 }
 
 /* Header & top section titles sit directly on the dark oak desk */

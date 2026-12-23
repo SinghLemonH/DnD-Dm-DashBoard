@@ -139,7 +139,12 @@ function normalizeGameLogMessages(messages, championNames = []) {
         const isChampCrit = isChampionAttackCrit(roller, label, rollType, sides, count, values, championNames);
         const isCrit = isNat20 || isChampCrit;
         const isFumble = sides === 20 && count === 1 && values[0] === 1;
-        return { expr, total, values, rollType, isCrit, isChampionCrit: isChampCrit, isFumble };
+        // ตรวจแต้มสูงสุดของลูกเต๋าชนิดอื่นๆ (d4, d6, d8, d10, d12, d100) แม้ทอยหลายลูกพร้อมกัน
+        const maxDieCount = (sides > 0 && sides !== 20 && Array.isArray(values))
+          ? values.filter(v => v === sides).length
+          : 0;
+        const isMaxRoll = maxDieCount > 0;
+        return { expr, sides, total, values, rollType, isCrit, isChampionCrit: isChampCrit, isFumble, isMaxRoll, maxDieCount };
       });
 
       return {
@@ -151,6 +156,7 @@ function normalizeGameLogMessages(messages, championNames = []) {
         isCrit: rollsOut.some(r => r.isCrit),
         isChampionCrit: rollsOut.some(r => r.isChampionCrit),
         isFumble: rollsOut.some(r => r.isFumble) && !rollsOut.some(r => r.isCrit),
+        isMaxRoll: rollsOut.some(r => r.isMaxRoll),
         rolls: rollsOut
       };
     })

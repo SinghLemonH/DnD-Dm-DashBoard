@@ -7,6 +7,7 @@
 <script src="https://cdn.tailwindcss.com"></script>
 <script src="/socket.io/socket.io.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="/js/crit3d.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
@@ -23,24 +24,32 @@
     <button onclick="jumpToTop()" class="floating-nav-link floating-nav-top" title="กลับขึ้นบนสุด">⬆️</button>
   </nav>
 
-  <header class="mb-8 flex flex-col md:flex-row md:items-center justify-between gap-4">
-    <div>
+  <header class="tiamat-hero mb-8 p-5 md:p-6 flex flex-col xl:flex-row xl:items-center justify-between gap-4">
+    <div class="relative z-10">
+      <div class="text-[11px] uppercase tracking-[0.2em] font-bold mb-1" style="color:#f0b854;">Hoard of the Dragon Queen · The Rise of Tiamat</div>
       <h1 class="display arcane-title text-2xl md:text-3xl flex items-center gap-3">
-        ⚔️ DM DnD Dashboard
+        🐉 Tyranny of Dragons
         <span class="badge badge-live">LIVE</span>
       </h1>
-      <p class="text-sm mt-1" style="color:var(--ink-dim);">Campaign ID: <span id="camp-id" class="mono" style="color:var(--violet-bright);">—</span></p>
+      <p class="text-sm mt-1">Campaign ID: <span id="camp-id" class="mono" style="color:#f6d27a;">-</span></p>
       <p id="sync-indicator" class="sync-indicator mt-1"><span class="sync-dot"></span> waiting for first sync…</p>
     </div>
-    <div class="flex flex-wrap items-center gap-2">
+    <div class="relative z-10 flex flex-wrap items-center gap-2">
       <div class="room-pill flex items-center gap-2 px-3 py-1.5 rounded">
-        <span class="text-xs" style="color:var(--ink-dim);">ห้อง:</span>
-        <span id="room-code-display" class="mono text-sm font-semibold" style="color:var(--gold);">—</span>
-        <button onclick="toggleRoomCodeVisibility()" id="room-code-eye-btn" class="icon-btn" title="ซ่อน/แสดงรหัสห้อง (กันคนเห็นจอหลุด เช่นตอนแชร์สกรีน)" style="width:auto; padding:0 8px;"></button>
+        <span class="text-xs">ห้อง:</span>
+        <span id="room-code-display" class="mono text-sm font-semibold">-</span>
+        <button onclick="toggleRoomCodeVisibility()" id="room-code-eye-btn" class="icon-btn" title="ซ่อน/แสดงรหัสห้อง" style="width:auto; padding:0 8px;"></button>
         <button onclick="copyRoomInviteLink()" class="icon-btn" title="คัดลอกลิงก์เชิญเข้าห้องนี้" style="width:auto; padding:0 8px;">🔗</button>
         <button onclick="openRoomModal()" class="icon-btn" title="เปลี่ยน/สร้างห้องใหม่" style="width:auto; padding:0 8px;">✎</button>
       </div>
-      <input id="campaign-id-input" type="text" placeholder="Campaign ID e.g. 7211170" class="px-3 py-2 text-sm w-48" />
+      <select id="map-backdrop-select" onchange="onMapBackdropChange(this)" class="px-2.5 py-2 text-xs font-semibold" title="เปลี่ยนแผนที่พื้นหลังตามฉากปัจจุบัน">
+        <option value="neverwinter">🗺️ Neverwinter</option>
+        <option value="swordcoast">🌲 Neverwinter Wood</option>
+        <option value="greenest">🔥 Greenest</option>
+        <option value="tiamat">🐉 Rise of Tiamat</option>
+        <option value="tyranny">🔥 Tyranny of Dragons</option>
+      </select>
+      <input id="campaign-id-input" type="text" placeholder="Campaign ID e.g. 7211170" class="px-3 py-2 text-sm w-44" />
       <button onclick="loadCampaign()" id="load-campaign-btn" class="btn btn-violet px-3.5 py-2 text-sm">Load</button>
       <button onclick="syncNow()" id="sync-now-btn" class="btn btn-arcane px-3.5 py-2 text-sm">🔄 Sync</button>
       <button onclick="copyObsOverlayLink()" class="btn px-3.5 py-2 text-sm" title="คัดลอกลิงก์ OBS Browser Source สำหรับซ้อนผลทอยบนแผนที่ Canva">📺 OBS</button>
@@ -155,9 +164,10 @@
       <h2 class="heading text-lg text-[color:var(--arcane-bright)] flex items-center gap-2">🎲 Dice Log</h2>
       <div class="flex flex-wrap items-center gap-2">
         <span class="text-xs" style="color:var(--ink-dim);">เฉพาะคนที่อยู่ห้องเดียวกันจะเห็นพร้อมกัน</span>
-        <button onclick="sendTestCrit('1')" class="btn btn-rose px-2 py-1 text-[11px]" title="ยิงทดสอบ Nat 1 (3D Alert) ไปยัง OBS">🧪 Test 1</button>
-        <button onclick="sendTestCrit('19')" class="btn btn-arcane px-2 py-1 text-[11px]" title="ยิงทดสอบ Xin Zhao Champion 19 Attack (3D Alert) ไปยัง OBS">🧪 Test 19</button>
-        <button onclick="sendTestCrit('20')" class="btn btn-emerald px-2 py-1 text-[11px]" title="ยิงทดสอบ Nat 20 (3D Alert) ไปยัง OBS">🧪 Test 20</button>
+        <button onclick="sendTestCrit('1')" class="btn btn-rose px-2 py-1 text-[11px]" title="ยิงทดสอบ Nat 1 (3D Alert) ไปยัง Web + OBS">🧪 Test 1</button>
+        <button onclick="sendTestCrit('19')" class="btn btn-arcane px-2 py-1 text-[11px]" title="ยิงทดสอบ Xin Zhao Champion 19 Attack (3D Alert) ไปยัง Web + OBS">🧪 Test 19</button>
+        <button onclick="sendTestCrit('20')" class="btn btn-emerald px-2 py-1 text-[11px]" title="ยิงทดสอบ Nat 20 (3D Alert) ไปยัง Web + OBS">🧪 Test 20</button>
+        <button onclick="sendTestCrit('max')" class="btn btn-violet px-2 py-1 text-[11px]" title="ยิงทดสอบแต้มสูงสุด d12 (3D Alert) ไปยัง Web + OBS">🔥 Test Max</button>
         <button onclick="clearDiceLog()" class="icon-btn" title="เคลียร์เฉพาะรอยที่ DM ทอยเอง (ไม่ลบของที่ sync จาก D&D Beyond)" style="width:auto; padding:0 10px; gap:6px; display:inline-flex;">🧹 <span class="text-xs">เคลียร์</span></button>
       </div>
     </div>
@@ -203,7 +213,7 @@
     </div>
 
     <div id="dice-log-list" class="px-5 py-3">
-      <div class="log-entry">ยังไม่มีใครทอยลูกเต๋าเลย — กดปุ่ม d20 ด้านบนเพื่อเริ่ม!</div>
+      <div class="log-entry">ยังไม่มีใครทอยลูกเต๋า กดปุ่ม d20 ด้านบนเพื่อเริ่มได้เลย!</div>
     </div>
   </section>
 
@@ -216,7 +226,7 @@
       <span class="text-xs" style="color:var(--ink-dim);">อัปเดตอัตโนมัติทุกครั้งที่ sync</span>
     </div>
     <div id="combat-log-list" class="px-5 py-3">
-      <div class="log-entry">ยังไม่มีเหตุการณ์ — เริ่ม sync เพื่อดู log</div>
+      <div class="log-entry">ยังไม่มีเหตุการณ์ เริ่ม sync เพื่อดู log</div>
     </div>
   </section>
 
@@ -227,7 +237,7 @@
     <div class="panel-header px-5 py-4 flex flex-wrap items-center justify-between gap-3">
       <h2 class="heading text-lg text-[color:var(--arcane-bright)] flex items-center gap-2">
         ⚔️ Initiative Order
-        <span class="mono text-sm" style="color:var(--ink-dim);">— Round <span id="round-counter">1</span></span>
+        <span class="mono text-sm" style="color:var(--ink-dim);">· Round <span id="round-counter">1</span></span>
       </h2>
       <div class="flex flex-wrap items-center gap-2">
         <button onclick="nextTurn()" class="btn btn-arcane px-4 py-2 text-sm">Next turn ▶</button>
@@ -241,7 +251,7 @@
         <div>
           <label class="block text-xs mb-1" style="color:var(--ink-dim);">Add player from party</label>
           <select id="add-player-select" onchange="onPlayerSelectChange()" class="px-3 py-2 text-sm w-48">
-            <option value="">— choose a player —</option>
+            <option value="">choose a player</option>
           </select>
         </div>
         <div>
@@ -316,7 +326,7 @@
         <button onclick="closeRoomModal()" id="room-modal-close-btn" class="card-icon-btn" style="display:none;">✕</button>
       </div>
       <div class="px-1 py-2">
-        <p class="text-sm mb-3" style="color:var(--ink-dim);">ใส่ "รหัสห้อง" เพื่อแยกวงทอยเต๋าจากคนอื่นที่เปิดเว็บเดียวกัน — เฉพาะคนที่รู้รหัสเดียวกันเท่านั้นที่จะเห็นผลทอยของกันและกัน</p>
+        <p class="text-sm mb-3" style="color:var(--ink-dim);">ใส่ "รหัสห้อง" เพื่อแยกวงทอยเต๋ากับกลุ่มอื่น เฉพาะคนที่รู้รหัสเดียวกันจะเห็นผลทอยของกันและกัน</p>
         <label class="block text-xs mb-1" style="color:var(--ink-dim);">รหัสห้อง</label>
         <input id="room-code-input" type="text" placeholder="เช่น dragon-table หรือกด 🎲 สุ่มให้" class="px-3 py-2 text-sm w-full mono" maxlength="40" onkeydown="if(event.key==='Enter') submitRoomCode()" />
         <div class="field-error mt-2" id="room-modal-error"></div>

@@ -25,6 +25,34 @@ const socket = io();
       applyTheme(saved);
     })();
 
+    // ============================================================
+    // 🗺️ Campaign Map Backdrop Switcher (Neverwinter / Sword Coast / Greenest / Tiamat)
+    // ============================================================
+    const MAP_STORAGE_KEY = 'dm-dashboard-map-backdrop';
+    const MAP_ASSETS = {
+      neverwinter: '/assets/map-neverwinter.jpg',
+      swordcoast:  '/assets/map-swordcoast.jpg',
+      greenest:    '/assets/map-greenest.jpg',
+      tiamat:      '/assets/tiamat-rise.jpg',
+      tyranny:     '/assets/tiamat-tyranny.jpg'
+    };
+    function applyMapBackdrop(mapId) {
+      const key = MAP_ASSETS[mapId] ? mapId : 'neverwinter';
+      document.documentElement.style.setProperty('--map-bg-url', `url('${MAP_ASSETS[key]}')`);
+      const sel = document.getElementById('map-backdrop-select');
+      if (sel) sel.value = key;
+    }
+    function onMapBackdropChange(select) {
+      const val = select.value;
+      try { localStorage.setItem(MAP_STORAGE_KEY, val); } catch (e) {}
+      applyMapBackdrop(val);
+    }
+    (function initMapBackdrop() {
+      let saved = 'neverwinter';
+      try { saved = localStorage.getItem(MAP_STORAGE_KEY) || 'neverwinter'; } catch (e) {}
+      applyMapBackdrop(saved);
+    })();
+
     // คัดลอกลิงก์ OBS Browser Source Overlay (พื้นใส + 2D Banner + 3D Crit Alert)
     function copyObsOverlayLink() {
       const url = new URL('/overlay.html', window.location.origin);
@@ -96,7 +124,7 @@ const socket = io();
     function renderRoomCodeDisplay() {
       const displayEl = document.getElementById('room-code-display');
       if (displayEl) {
-        displayEl.textContent = !window.__room ? '—' : (window.__roomCodeHidden ? '•'.repeat(Math.min(10, window.__room.length)) : window.__room);
+        displayEl.textContent = !window.__room ? '-' : (window.__roomCodeHidden ? '•'.repeat(Math.min(10, window.__room.length)) : window.__room);
       }
       const btn = document.getElementById('room-code-eye-btn');
       if (btn) btn.innerHTML = window.__roomCodeHidden ? ICON_EYE_OFF : ICON_EYE;
@@ -159,7 +187,7 @@ const socket = io();
       const url = new URL(window.location.href);
       url.searchParams.set('room', window.__room);
       navigator.clipboard.writeText(url.toString())
-        .then(() => alert('📋 คัดลอกลิงก์เชิญเข้าห้องแล้ว — ส่งให้เพื่อนที่ต้องการให้เห็นผลทอยห้องนี้ได้เลย'))
+        .then(() => alert('📋 คัดลอกลิงก์เชิญเข้าห้องแล้ว ส่งให้เพื่อนเข้าห้องนี้ได้เลย'))
         .catch(() => alert('ลิงก์ห้องนี้คือ: ' + url.toString()));
     }
 
@@ -391,7 +419,7 @@ const socket = io();
     // ============================================================
     function formatDiceEntry(entry) {
       const time = new Date(entry.time).toLocaleString('th-TH', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', second: '2-digit' });
-      const labelTxt = entry.label ? ` — <em>${entry.label}</em>` : '';
+      const labelTxt = entry.label ? ` : <em>${entry.label}</em>` : '';
       const sourceTag = entry.source === 'ddb'
         ? ' <span class="badge" style="font-size:9px; padding:1px 6px; background:rgba(216,193,122,0.12); color:var(--gold,#d8c17a); border-color:var(--gold,#d8c17a);" title="ทอยจริงจาก D&D Beyond">🔗 D&D Beyond</span>'
         : '';
@@ -402,7 +430,10 @@ const socket = io();
       }).join('');
 
       const exprHtml = entry.rolls.map(r => {
-        const critTag = r.isChampionCrit ? ' ⚔️ CHAMPION CRIT 19!' : (r.isCrit ? ' ✨ NAT 20!' : (r.isFumble ? ' 💀 NAT 1' : ''));
+        const critTag = r.isChampionCrit ? ' ⚔️ CHAMPION CRIT 19!'
+          : (r.isCrit ? ' ✨ NAT 20!'
+          : (r.isFumble ? ' 💀 NAT 1'
+          : (r.isMaxRoll ? ` 🔥 MAX d${r.sides || ''}!` : '')));
         const valuesDetail = r.values && r.values.length > 1 ? ` (${r.values.join(', ')})` : '';
         return `<span class="mono">${r.expr}</span>${valuesDetail}${critTag}`;
       }).join(' + ');
@@ -420,7 +451,7 @@ const socket = io();
     function renderDiceLogHistory(entries) {
       const list = document.getElementById('dice-log-list');
       if (!entries || entries.length === 0) {
-        list.innerHTML = '<div class="log-entry">ยังไม่มีใครทอยลูกเต๋าเลย — กดปุ่ม d20 ด้านบนเพื่อเริ่ม!</div>';
+        list.innerHTML = '<div class="log-entry">ยังไม่มีใครทอยลูกเต๋า กดปุ่ม d20 ด้านบนเพื่อเริ่มได้เลย!</div>';
         return;
       }
       list.innerHTML = [...entries].reverse().map(formatDiceEntry).join('');
@@ -451,11 +482,22 @@ const socket = io();
     socket.on('dice_rolled', (entry) => {
       prependDiceEntry(entry);
       const pending = window.__pendingDiceRoll;
+      let triggeredSpecial3D = false;
+
+      // ป๊อป 3D Alert บนหน้าเว็บหลักด้วยเมื่อได้ Nat 20, Champion 19 (Attack), Nat 1, หรือแต้มสูงสุดของลูกเต๋าใดๆ
+      if (window.Crit3D) {
+        triggeredSpecial3D = window.Crit3D.triggerFromEntry(entry, { soundEnabled: isSoundEnabled() });
+      }
+
       if (pending && entry.clientRollId && entry.clientRollId === pending.id) {
         window.__pendingDiceRoll = null;
+        if (triggeredSpecial3D) {
+          // ถ้าติด 3D Critical / Max Alert แล้ว ปิดหน้าต่างเต๋าปกติเพื่อไม่ให้ซ้อนกัน
+          closeDice3DOverlay();
+          return;
+        }
         const r = (entry.rolls && entry.rolls[0]) || null;
         const label = r ? String(r.total) : '?';
-        // หาว่าหน้าไหนของลูกเต๋าตรงกับผลทอยจริง (ก่อนบวก modifier) เพื่อหมุนลูกเต๋าให้หน้านั้นหันเข้ากล้อง
         let faceValues = null;
         if (r && r.values && r.values.length) {
           faceValues = pending.sides === 100
@@ -1365,7 +1407,7 @@ const socket = io();
         const btnLabel = isInvOpen ? 'Hide inventory' : 'Show inventory';
         const items = (char.inventory && char.inventory.length > 0) ? char.inventory : ['No items in inventory'];
         const inventoryListHtml = items.map(item => {
-          const qty = item.includes('Potion') || item.includes('Scroll') ? '×1' : '—';
+          const qty = item.includes('Potion') || item.includes('Scroll') ? '×1' : '-';
           return `<div class="flex justify-between items-center py-1.5 border-b text-sm" style="border-color:var(--border); color:var(--ink);"><span>${item}</span><span class="mono text-xs" style="color:var(--ink-dim);">${qty}</span></div>`;
         }).join('');
 
@@ -1444,7 +1486,7 @@ const socket = io();
           const failPips = [0, 1, 2].map(i => `<span class="death-pip ${deathSaves.fail > i ? 'fail-on' : ''}">✕</span>`).join('');
           const statusLabel = isDead
             ? `<span class="badge" style="background:rgba(226,112,138,0.15); color:var(--rose-bright); border-color:var(--rose);">DEAD</span>`
-            : `<span class="badge" style="background:rgba(226,112,138,0.15); color:var(--rose-bright); border-color:var(--rose);">DOWN — DYING</span>`;
+            : `<span class="badge" style="background:rgba(226,112,138,0.15); color:var(--rose-bright); border-color:var(--rose);">DOWN · DYING</span>`;
           deathSaveSection = `
             <div class="mb-4 p-3" style="border:1px solid var(--rose); border-radius:10px; background:rgba(226,112,138,0.06);">
               <div class="flex items-center justify-between mb-2">${statusLabel}<span class="hint-text text-[10px]" style="color:var(--ink-dim);">🔗 synced from D&D Beyond</span></div>

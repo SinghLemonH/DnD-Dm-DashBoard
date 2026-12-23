@@ -3,9 +3,10 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>DM DnD — OBS Dice Overlay</title>
+<title>DM DnD OBS Dice Overlay</title>
 <script src="/socket.io/socket.io.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="/js/crit3d.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;800;900&family=Inter:wght@500;600;700;800&family=JetBrains+Mono:wght@600;700;800&display=swap" rel="stylesheet" />
@@ -74,20 +75,20 @@
     border-left-color: #f2be42;
     background: linear-gradient(135deg, #fbf0cf, #f3dc9b);
   }
-  body.theme-dark .roll-card.is-crit {
-    background: linear-gradient(135deg, #322410, #23180c);
+  body.theme-dark .roll-card.is-crit { background: linear-gradient(135deg, #322410, #23180c); }
+  .roll-card.is-maxroll {
+    border-color: #2d88c4;
+    border-left-color: #4ec3ff;
+    background: linear-gradient(135deg, #e1f4ff, #c2e7fc);
   }
+  body.theme-dark .roll-card.is-maxroll { background: linear-gradient(135deg, #102a40, #0a1b2b); }
   .roll-card.is-fumble {
     border-color: #9e2626;
     border-left-color: #d43838;
     background: linear-gradient(135deg, #f5d8d4, #ecc0ba);
   }
-  body.theme-dark .roll-card.is-fumble {
-    background: linear-gradient(135deg, #331414, #210d0d);
-  }
-  .roll-card.leaving {
-    animation: bannerOut 0.45s ease-in forwards;
-  }
+  body.theme-dark .roll-card.is-fumble { background: linear-gradient(135deg, #331414, #210d0d); }
+  .roll-card.leaving { animation: bannerOut 0.45s ease-in forwards; }
 
   .die-badge-2d {
     width: 46px; height: 46px;
@@ -100,6 +101,7 @@
     animation: spinDie2d 0.52s cubic-bezier(.22,1,.36,1);
   }
   .roll-card.is-crit .die-badge-2d { background: #52340b; border-color: #f2be42; color: #ffe082; }
+  .roll-card.is-maxroll .die-badge-2d { background: #0f3859; border-color: #4ec3ff; color: #b8ebff; }
   .roll-card.is-fumble .die-badge-2d { background: #4a1212; border-color: #e04f4f; color: #ff9e9e; }
 
   .roll-meta { flex: 1; min-width: 0; }
@@ -121,17 +123,8 @@
     text-transform: uppercase;
   }
   body.theme-dark .roll-source { background: rgba(240, 192, 90, 0.15); color: #e0ad48; }
-  .roll-sub {
-    font-size: 12px;
-    opacity: 0.82;
-    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-  }
-  .roll-expr {
-    font-family: 'JetBrains Mono', monospace;
-    font-size: 11px;
-    opacity: 0.72;
-    margin-top: 2px;
-  }
+  .roll-sub { font-size: 12px; opacity: 0.82; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .roll-expr { font-family: 'JetBrains Mono', monospace; font-size: 11px; opacity: 0.72; margin-top: 2px; }
   .roll-total {
     font-family: 'JetBrains Mono', monospace;
     font-weight: 800;
@@ -144,162 +137,11 @@
   body.theme-dark .roll-total { color: #f5c969; }
   .roll-card.is-crit .roll-total { color: #a66900; }
   body.theme-dark .roll-card.is-crit .roll-total { color: #ffe07d; }
+  .roll-card.is-maxroll .roll-total { color: #0e5f96; }
+  body.theme-dark .roll-card.is-maxroll .roll-total { color: #7cd8ff; }
   .roll-card.is-fumble .roll-total { color: #9e1b1b; }
   body.theme-dark .roll-card.is-fumble .roll-total { color: #ff7a7a; }
 
-  /* ---- 3D Critical Alert Center-Screen Pop-up (Nat 20 / Champion 19 / Nat 1) ---- */
-  #crit-alert-stage {
-    position: fixed;
-    inset: 0;
-    z-index: 100;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    pointer-events: none;
-    opacity: 0;
-    transition: opacity 0.25s ease;
-  }
-  #crit-alert-stage.active { opacity: 1; }
-
-  .crit-burst-wrap {
-    position: relative;
-    width: 340px;
-    height: 290px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-  }
-
-  @keyframes raysSpin {
-    from { transform: rotate(0deg) scale(0.95); }
-    to   { transform: rotate(360deg) scale(1.05); }
-  }
-  @keyframes ringBlast {
-    0%   { transform: scale(0.35); opacity: 0.95; border-width: 6px; }
-    100% { transform: scale(1.7); opacity: 0; border-width: 1px; }
-  }
-  @keyframes critShake {
-    0%, 100% { transform: translate(0, 0); }
-    12% { transform: translate(-10px, 4px) rotate(-2deg); }
-    25% { transform: translate(10px, -4px) rotate(2deg); }
-    38% { transform: translate(-8px, -3px) rotate(-1.5deg); }
-    52% { transform: translate(8px, 3px) rotate(1.5deg); }
-    68% { transform: translate(-4px, 2px); }
-    84% { transform: translate(4px, -2px); }
-  }
-  @keyframes ribbonPop {
-    0%   { opacity: 0; transform: translateY(18px) scale(0.75); }
-    60%  { opacity: 1; transform: translateY(-4px) scale(1.04); }
-    100% { opacity: 1; transform: translateY(0) scale(1); }
-  }
-
-  .crit-rays {
-    position: absolute;
-    width: 300px; height: 300px;
-    border-radius: 50%;
-    opacity: 0;
-    animation: raysSpin 10s linear infinite;
-  }
-  #crit-alert-stage.mode-crit .crit-rays {
-    opacity: 0.85;
-    background: repeating-conic-gradient(
-      from 0deg,
-      rgba(255, 212, 82, 0.36) 0deg 14deg,
-      transparent 14deg 30deg
-    );
-    -webkit-mask-image: radial-gradient(circle, black 25%, transparent 72%);
-    mask-image: radial-gradient(circle, black 25%, transparent 72%);
-  }
-  #crit-alert-stage.mode-champion .crit-rays {
-    opacity: 0.9;
-    background: repeating-conic-gradient(
-      from 0deg,
-      rgba(255, 110, 64, 0.42) 0deg 12deg,
-      rgba(255, 206, 84, 0.25) 12deg 18deg,
-      transparent 18deg 30deg
-    );
-    -webkit-mask-image: radial-gradient(circle, black 25%, transparent 72%);
-    mask-image: radial-gradient(circle, black 25%, transparent 72%);
-  }
-  #crit-alert-stage.mode-fumble .crit-rays {
-    opacity: 0.85;
-    background: radial-gradient(circle, rgba(190, 24, 24, 0.48) 0%, rgba(45, 5, 5, 0.25) 55%, transparent 74%);
-    animation: none;
-  }
-
-  .crit-ring {
-    position: absolute;
-    width: 190px; height: 190px;
-    border-radius: 50%;
-    border: 4px solid #ffd452;
-    opacity: 0;
-  }
-  #crit-alert-stage.active .crit-ring {
-    animation: ringBlast 0.95s cubic-bezier(.16,1,.3,1) forwards;
-  }
-  #crit-alert-stage.mode-champion .crit-ring { border-color: #ff7b3b; }
-  #crit-alert-stage.mode-fumble .crit-ring { border-color: #e03c3c; }
-
-  #crit-3d-wrap {
-    position: relative;
-    z-index: 2;
-    width: 260px;
-    height: 260px;
-  }
-  #crit-alert-stage.mode-fumble #crit-3d-wrap {
-    animation: critShake 0.65s ease-in-out 0.7s;
-  }
-
-  .crit-ribbon {
-    position: relative;
-    z-index: 3;
-    margin-top: -18px;
-    padding: 12px 28px;
-    border-radius: 8px;
-    text-align: center;
-    border: 3px solid #f4c44e;
-    background: linear-gradient(180deg, #321f0b, #1d1106);
-    color: #ffe8a3;
-    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.7), 4px 4px 0 #0e0702;
-    opacity: 0;
-  }
-  #crit-alert-stage.active .crit-ribbon {
-    animation: ribbonPop 0.42s cubic-bezier(.22,1,.36,1) 0.15s forwards;
-  }
-  #crit-alert-stage.mode-champion .crit-ribbon {
-    border-color: #ff8c42;
-    background: linear-gradient(180deg, #3d160c, #1f0a06);
-    color: #ffd79a;
-  }
-  #crit-alert-stage.mode-fumble .crit-ribbon {
-    border-color: #d93838;
-    background: linear-gradient(180deg, #380d0d, #1c0505);
-    color: #ffb3b3;
-  }
-
-  .crit-title {
-    font-family: 'Cinzel', Georgia, serif;
-    font-weight: 900;
-    font-size: 26px;
-    letter-spacing: 0.08em;
-    line-height: 1.1;
-    text-shadow: 0 2px 10px rgba(0,0,0,0.75);
-  }
-  .crit-subtitle {
-    margin-top: 4px;
-    font-size: 14px;
-    font-weight: 700;
-    opacity: 0.92;
-  }
-  .crit-formula {
-    margin-top: 2px;
-    font-family: 'JetBrains Mono', monospace;
-    font-size: 12px;
-    opacity: 0.78;
-  }
-
-  /* ---- Test Toolbar (visible ONLY when ?test=1) ---- */
   #test-toolbar {
     position: fixed;
     top: 14px; left: 50%;
@@ -330,26 +172,14 @@
 <body>
 
   <div id="test-toolbar">
-    <button class="test-btn" onclick="simRoll('normal')">🎲 Test Normal (2D)</button>
-    <button class="test-btn" onclick="simRoll('crit')">✨ Test Nat 20 (3D)</button>
-    <button class="test-btn" onclick="simRoll('champion')">⚔️ Test Xin Zhao 19 Attack (3D)</button>
-    <button class="test-btn" onclick="simRoll('fumble')">💀 Test Nat 1 (3D)</button>
+    <button class="test-btn" onclick="simRoll('normal')">🎲 Normal (2D)</button>
+    <button class="test-btn" onclick="simRoll('crit')">✨ Nat 20 (3D)</button>
+    <button class="test-btn" onclick="simRoll('champion')">⚔️ Xin Zhao 19 (3D)</button>
+    <button class="test-btn" onclick="simRoll('max')">🔥 Max d12 (3D)</button>
+    <button class="test-btn" onclick="simRoll('fumble')">💀 Nat 1 (3D)</button>
   </div>
 
   <div id="banner-stack" class="pos-bottom-right"></div>
-
-  <div id="crit-alert-stage">
-    <div class="crit-burst-wrap">
-      <div class="crit-rays"></div>
-      <div class="crit-ring"></div>
-      <div id="crit-3d-wrap"></div>
-    </div>
-    <div class="crit-ribbon">
-      <div id="crit-title" class="crit-title">CRITICAL HIT!</div>
-      <div id="crit-subtitle" class="crit-subtitle"></div>
-      <div id="crit-formula" class="crit-formula"></div>
-    </div>
-  </div>
 
 <script>
 (function () {
@@ -365,255 +195,32 @@
   stack.className = `pos-${['bottom-right','bottom-left','top-right','top-left'].includes(pos) ? pos : 'bottom-right'}`;
   if (isTest) document.getElementById('test-toolbar').classList.add('show');
 
-  // ============================================================
-  // 🔊 Distinct Web Audio API Sound Effects (Normal / Nat 20 / Champion 19 / Nat 1)
-  // ============================================================
   let audioCtx = null;
-  function getAudio() {
-    if (!soundEnabled) return null;
+  function playNormalClack() {
+    if (!soundEnabled) return;
     try {
       if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
       if (audioCtx.state === 'suspended') audioCtx.resume();
-      return audioCtx;
-    } catch (e) { return null; }
+      const now = audioCtx.currentTime;
+      [0, 0.07].forEach((offset, i) => {
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(i === 0 ? 280 : 380, now + offset);
+        osc.frequency.exponentialRampToValueAtTime(95, now + offset + 0.06);
+        gain.gain.setValueAtTime(0.16, now + offset);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + offset + 0.07);
+        osc.connect(gain); gain.connect(audioCtx.destination);
+        osc.start(now + offset); osc.stop(now + offset + 0.08);
+      });
+    } catch (e) {}
   }
 
-  function playNormalClack() {
-    const ctx = getAudio(); if (!ctx) return;
-    const now = ctx.currentTime;
-    [0, 0.07].forEach((offset, i) => {
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = 'triangle';
-      osc.frequency.setValueAtTime(i === 0 ? 280 : 380, now + offset);
-      osc.frequency.exponentialRampToValueAtTime(95, now + offset + 0.06);
-      gain.gain.setValueAtTime(0.16, now + offset);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + offset + 0.07);
-      osc.connect(gain); gain.connect(ctx.destination);
-      osc.start(now + offset); osc.stop(now + offset + 0.08);
-    });
-  }
-
-  // Nat 20: Heroic golden brass fanfare + sparkling chimes
-  function playNat20Sound() {
-    const ctx = getAudio(); if (!ctx) return;
-    const now = ctx.currentTime;
-    const notes = [523.25, 659.25, 783.99, 1046.50]; // C5 E5 G5 C6
-    notes.forEach((freq, i) => {
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = 'sawtooth';
-      const filter = ctx.createBiquadFilter();
-      filter.type = 'lowpass';
-      filter.frequency.setValueAtTime(2400, now + i * 0.09);
-      osc.frequency.setValueAtTime(freq, now + i * 0.09);
-      gain.gain.setValueAtTime(0.001, now + i * 0.09);
-      gain.gain.linearRampToValueAtTime(0.14, now + i * 0.09 + 0.03);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.09 + 0.9);
-      osc.connect(filter); filter.connect(gain); gain.connect(ctx.destination);
-      osc.start(now + i * 0.09); osc.stop(now + i * 0.09 + 0.95);
-    });
-    // High golden shimmer chime
-    [1567.98, 2093.00].forEach((freq, i) => {
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(freq, now + 0.28 + i * 0.1);
-      gain.gain.setValueAtTime(0.12, now + 0.28 + i * 0.1);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 1.4);
-      osc.connect(gain); gain.connect(ctx.destination);
-      osc.start(now + 0.28 + i * 0.1); osc.stop(now + 1.45);
-    });
-  }
-
-  // Champion 19 Attack Crit: Metallic blade ring + blazing power chord
-  function playChampionCritSound() {
-    const ctx = getAudio(); if (!ctx) return;
-    const now = ctx.currentTime;
-    // Metallic sword clang harmonics
-    [1180, 1790, 2640].forEach((freq) => {
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = 'triangle';
-      osc.frequency.setValueAtTime(freq, now);
-      osc.frequency.exponentialRampToValueAtTime(freq * 0.92, now + 0.55);
-      gain.gain.setValueAtTime(0.11, now);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.6);
-      osc.connect(gain); gain.connect(ctx.destination);
-      osc.start(now); osc.stop(now + 0.65);
-    });
-    // Heroic D-major strike chord
-    [293.66, 440.00, 587.33, 739.99].forEach((freq, i) => {
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = 'sawtooth';
-      const filter = ctx.createBiquadFilter();
-      filter.type = 'lowpass';
-      filter.frequency.setValueAtTime(2000, now + 0.08);
-      osc.frequency.setValueAtTime(freq, now + 0.08 + i * 0.05);
-      gain.gain.setValueAtTime(0.11, now + 0.08 + i * 0.05);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 1.15);
-      osc.connect(filter); filter.connect(gain); gain.connect(ctx.destination);
-      osc.start(now + 0.08 + i * 0.05); osc.stop(now + 1.2);
-    });
-  }
-
-  // Nat 1 Fumble: Ominous descending doom horn + low shatter rumble
-  function playNat1Sound() {
-    const ctx = getAudio(); if (!ctx) return;
-    const now = ctx.currentTime;
-    // Descending dissonant tritone horn
-    [[220, 146.83], [155.56, 103.83]].forEach(([f1, f2], idx) => {
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      const filter = ctx.createBiquadFilter();
-      filter.type = 'lowpass';
-      filter.frequency.setValueAtTime(650, now);
-      osc.type = 'sawtooth';
-      const t = now + idx * 0.22;
-      osc.frequency.setValueAtTime(f1, t);
-      osc.frequency.exponentialRampToValueAtTime(f2, t + 0.55);
-      gain.gain.setValueAtTime(0.16, t);
-      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.65);
-      osc.connect(filter); filter.connect(gain); gain.connect(ctx.destination);
-      osc.start(t); osc.stop(t + 0.7);
-    });
-    // Sub bass thud
-    const sub = ctx.createOscillator();
-    const subGain = ctx.createGain();
-    sub.type = 'sine';
-    sub.frequency.setValueAtTime(95, now);
-    sub.frequency.exponentialRampToValueAtTime(34, now + 0.55);
-    subGain.gain.setValueAtTime(0.28, now);
-    subGain.gain.exponentialRampToValueAtTime(0.001, now + 0.6);
-    sub.connect(subGain); subGain.connect(ctx.destination);
-    sub.start(now); sub.stop(now + 0.65);
-  }
-
-  // ============================================================
-  // 🎲 Three.js 3D Critical d20 Renderer (activates ONLY on Crit/Fumble)
-  // ============================================================
-  let threeScene, threeCam, threeRenderer, dieGroup, faceSprite;
-  let critAnimId = null;
-  let critHideTimer = null;
-
-  function makeNumberTexture(text, colorHex) {
-    const c = document.createElement('canvas');
-    c.width = 256; c.height = 256;
-    const g = c.getContext('2d');
-    g.clearRect(0, 0, 256, 256);
-    g.fillStyle = colorHex;
-    g.font = '900 132px "JetBrains Mono", monospace';
-    g.textAlign = 'center';
-    g.textBaseline = 'middle';
-    g.shadowColor = 'rgba(0,0,0,0.85)';
-    g.shadowBlur = 12;
-    g.fillText(text, 128, 134);
-    const tex = new THREE.CanvasTexture(c);
-    tex.needsUpdate = true;
-    return tex;
-  }
-
-  function ensureThree() {
-    if (threeRenderer) return;
-    const wrap = document.getElementById('crit-3d-wrap');
-    threeScene = new THREE.Scene();
-    threeCam = new THREE.PerspectiveCamera(38, 1, 0.1, 100);
-    threeCam.position.set(0, 0, 4.4);
-    threeRenderer = new THREE.WebGLRenderer({ alpha: true, antialias: true });
-    threeRenderer.setSize(260, 260);
-    threeRenderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-    threeRenderer.setClearColor(0x000000, 0);
-    wrap.appendChild(threeRenderer.domElement);
-
-    const amb = new THREE.AmbientLight(0xffffff, 0.75);
-    const key = new THREE.DirectionalLight(0xfff1cc, 1.35);
-    key.position.set(3, 4, 5);
-    const rim = new THREE.DirectionalLight(0xff9b54, 0.85);
-    rim.position.set(-4, -2, 2);
-    threeScene.add(amb, key, rim);
-  }
-
-  function show3DCritAlert(mode, dieNumber, roller, label, expr, total) {
-    ensureThree();
-    if (critAnimId) cancelAnimationFrame(critAnimId);
-    if (critHideTimer) clearTimeout(critHideTimer);
-
-    if (dieGroup) {
-      threeScene.remove(dieGroup);
-      dieGroup = null;
-    }
-
-    const palette = mode === 'fumble'
-      ? { body: 0x5c1111, edge: 0xff5a5a, text: '#ffcccc', title: 'CRITICAL FAIL · NAT 1' }
-      : mode === 'champion'
-        ? { body: 0x8f2414, edge: 0xffcc4d, text: '#ffe699', title: '⚔️ CHAMPION CRIT · 19!' }
-        : { body: 0xb87e14, edge: 0xfff0a6, text: '#fff7d6', title: '✦ CRITICAL HIT · NAT 20 ✦' };
-
-    dieGroup = new THREE.Group();
-    const geo = new THREE.IcosahedronGeometry(1.18, 0);
-    const mat = new THREE.MeshStandardMaterial({
-      color: palette.body,
-      roughness: 0.28,
-      metalness: 0.65,
-      flatShading: true
-    });
-    const mesh = new THREE.Mesh(geo, mat);
-    const edges = new THREE.LineSegments(
-      new THREE.EdgesGeometry(geo),
-      new THREE.LineBasicMaterial({ color: palette.edge, linewidth: 2 })
-    );
-    dieGroup.add(mesh, edges);
-
-    const spriteMat = new THREE.SpriteMaterial({
-      map: makeNumberTexture(String(dieNumber), palette.text),
-      transparent: true,
-      depthTest: false
-    });
-    faceSprite = new THREE.Sprite(spriteMat);
-    faceSprite.scale.set(1.15, 1.15, 1);
-    faceSprite.position.set(0, 0, 1.25);
-    threeScene.add(dieGroup);
-    dieGroup.add(faceSprite);
-
-    const stage = document.getElementById('crit-alert-stage');
-    stage.className = `active mode-${mode}`;
-    document.getElementById('crit-title').textContent = palette.title;
-    document.getElementById('crit-subtitle').textContent = `${roller}${label ? ' — ' + label : ''}`;
-    document.getElementById('crit-formula').textContent = `${expr} = ${total}`;
-
-    if (mode === 'fumble') playNat1Sound();
-    else if (mode === 'champion') playChampionCritSound();
-    else playNat20Sound();
-
-    const start = performance.now();
-    function tick(now) {
-      const elapsed = (now - start) / 1000;
-      const spinDecay = Math.max(0.015, Math.exp(-elapsed * 2.2) * 0.24);
-      dieGroup.rotation.x += spinDecay;
-      dieGroup.rotation.y += spinDecay * 1.35;
-      const popScale = elapsed < 0.35
-        ? 0.25 + 0.85 * Math.sin((elapsed / 0.35) * (Math.PI / 2))
-        : 1 + Math.sin(elapsed * 3) * 0.03;
-      dieGroup.scale.setScalar(popScale);
-      faceSprite.material.opacity = elapsed > 0.45 ? Math.min(1, (elapsed - 0.45) * 3) : 0;
-      threeRenderer.render(threeScene, threeCam);
-      critAnimId = requestAnimationFrame(tick);
-    }
-    critAnimId = requestAnimationFrame(tick);
-
-    critHideTimer = setTimeout(() => {
-      stage.classList.remove('active');
-      setTimeout(() => {
-        if (critAnimId) { cancelAnimationFrame(critAnimId); critAnimId = null; }
-      }, 300);
-    }, 4400);
-  }
-
-  // ============================================================
-  // 🛡️ 2D Adventure Banner Queue
-  // ============================================================
   const SVG_D20 = '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M12 2 21 8 21 16 12 22 3 16 3 8Z"/><path d="M12 2 12 9"/><path d="M3 8 12 9 21 8"/><path d="M3 16 12 9 21 16"/><path d="M12 9 12 22"/></svg>';
+
+  function escapeHtml(s) {
+    return String(s || '').replace(/[&<>"']/g, ch => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[ch]));
+  }
 
   function show2DBanner(entry) {
     const first = (entry.rolls && entry.rolls[0]) || { expr: 'd20', total: 0, values: [] };
@@ -625,10 +232,14 @@
       return `${r.expr}${vals}`;
     }).join(' · ');
 
+    const isMax = !!entry.isMaxRoll && !entry.isCrit && !entry.isFumble;
     const card = document.createElement('div');
-    card.className = `roll-card ${entry.isCrit ? 'is-crit' : ''} ${entry.isFumble ? 'is-fumble' : ''}`;
+    card.className = `roll-card ${entry.isCrit ? 'is-crit' : ''} ${entry.isFumble ? 'is-fumble' : ''} ${isMax ? 'is-maxroll' : ''}`;
     const srcLabel = entry.source === 'ddb' ? 'D&D Beyond' : 'DM';
-    const badgeTag = entry.isChampionCrit ? '⚔️ CRIT 19' : (entry.isCrit ? '✨ NAT 20' : (entry.isFumble ? '💀 NAT 1' : srcLabel));
+    const badgeTag = entry.isChampionCrit ? '⚔️ CRIT 19'
+      : (entry.isCrit ? '✨ NAT 20'
+      : (entry.isFumble ? '💀 NAT 1'
+      : (isMax ? '🔥 MAX' : srcLabel)));
 
     card.innerHTML = `
       <div class="die-badge-2d">${SVG_D20}</div>
@@ -644,9 +255,7 @@
     `;
 
     stack.appendChild(card);
-    while (stack.children.length > 4) {
-      stack.firstElementChild.remove();
-    }
+    while (stack.children.length > 4) stack.firstElementChild.remove();
 
     setTimeout(() => {
       card.classList.add('leaving');
@@ -654,48 +263,30 @@
     }, 5500);
   }
 
-  function escapeHtml(s) {
-    return String(s || '').replace(/[&<>"']/g, ch => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[ch]));
-  }
-
   function handleIncomingRoll(entry) {
     if (!entry) return;
     show2DBanner(entry);
-
-    const critRoll = (entry.rolls || []).find(r => r.isCrit || r.isChampionCrit);
-    const fumbleRoll = (entry.rolls || []).find(r => r.isFumble);
-
-    if (entry.isChampionCrit || (critRoll && critRoll.isChampionCrit)) {
-      const r = critRoll || entry.rolls[0];
-      show3DCritAlert('champion', 19, entry.roller, entry.label, r.expr, r.total);
-    } else if (entry.isCrit || critRoll) {
-      const r = critRoll || entry.rolls[0];
-      show3DCritAlert('crit', 20, entry.roller, entry.label, r.expr, r.total);
-    } else if (entry.isFumble || fumbleRoll) {
-      const r = fumbleRoll || entry.rolls[0];
-      show3DCritAlert('fumble', 1, entry.roller, entry.label, r.expr, r.total);
-    } else {
-      playNormalClack();
-    }
+    const triggered3D = window.Crit3D && window.Crit3D.triggerFromEntry(entry, { soundEnabled });
+    if (!triggered3D) playNormalClack();
   }
 
-  // ---- Socket.IO Connection ----
   const socket = io();
   socket.on('connect', () => {
     if (room) socket.emit('join_room', { room });
   });
   socket.on('dice_rolled', handleIncomingRoll);
 
-  // ---- Test Triggers (when ?test=1) ----
   window.simRoll = function (kind) {
     if (kind === 'normal') {
-      handleIncomingRoll({ source: 'ddb', roller: 'Calder', label: 'Fire Bolt', isCrit: false, isFumble: false, rolls: [{ expr: '1d20+6', values: [13], total: 19 }] });
+      handleIncomingRoll({ source: 'ddb', roller: 'Calder', label: 'Fire Bolt', isCrit: false, isFumble: false, rolls: [{ expr: '1d20+6', sides: 20, values: [13], total: 19 }] });
     } else if (kind === 'crit') {
-      handleIncomingRoll({ source: 'ddb', roller: 'CharV', label: 'Greataxe Attack', isCrit: true, isFumble: false, rolls: [{ expr: '1d20+6', values: [20], total: 26, isCrit: true }] });
+      handleIncomingRoll({ source: 'ddb', roller: 'CharV', label: 'Greataxe Attack', isCrit: true, isFumble: false, rolls: [{ expr: '1d20+6', sides: 20, values: [20], total: 26, isCrit: true }] });
     } else if (kind === 'champion') {
-      handleIncomingRoll({ source: 'ddb', roller: 'Xin Zhao', label: 'Spear · Attack', isCrit: true, isChampionCrit: true, isFumble: false, rolls: [{ expr: '1d20+6', values: [19], total: 25, isCrit: true, isChampionCrit: true }] });
+      handleIncomingRoll({ source: 'ddb', roller: 'Xin Zhao', label: 'Spear Attack', isCrit: true, isChampionCrit: true, isFumble: false, rolls: [{ expr: '1d20+6', sides: 20, values: [19], total: 25, isCrit: true, isChampionCrit: true }] });
+    } else if (kind === 'max') {
+      handleIncomingRoll({ source: 'ddb', roller: 'CharV', label: 'Greataxe Damage', isCrit: false, isFumble: false, isMaxRoll: true, rolls: [{ expr: '2d12+4', sides: 12, values: [12, 7], total: 23, isMaxRoll: true, maxDieCount: 1 }] });
     } else if (kind === 'fumble') {
-      handleIncomingRoll({ source: 'ddb', roller: 'Chara', label: 'Stealth Check', isCrit: false, isFumble: true, rolls: [{ expr: '1d20+2', values: [1], total: 3, isFumble: true }] });
+      handleIncomingRoll({ source: 'ddb', roller: 'Chara', label: 'Stealth Check', isCrit: false, isFumble: true, rolls: [{ expr: '1d20+2', sides: 20, values: [1], total: 3, isFumble: true }] });
     }
   };
 })();
