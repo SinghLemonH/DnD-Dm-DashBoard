@@ -1,0 +1,485 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DM DnD OBS Party HUD</title>
+  <script src="/socket.io/socket.io.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;800&family=Inter:wght@500;600;700;800&family=JetBrains+Mono:wght@600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%;
+      height: 100%;
+      background: transparent !important;
+      overflow: hidden;
+      font-family: 'Inter', system-ui, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      user-select: none;
+    }
+
+    :root {
+      --hud-bg: rgba(24, 16, 10, 0.90);
+      --hud-border: rgba(196, 148, 72, 0.55);
+      --hud-ink: #f6ead4;
+      --hud-dim: #bfa886;
+      --hud-inset: rgba(12, 8, 5, 0.55);
+      --hud-ac-bg: rgba(196, 148, 72, 0.16);
+      --hud-ac-ink: #f7d27a;
+      --hud-shadow: 0 6px 18px rgba(0, 0, 0, 0.55), 2px 2px 0 rgba(0, 0, 0, 0.65);
+      --hp-ok: #34a867;
+      --hp-mid: #e09f24;
+      --hp-low: #dc3535;
+      --slot-on: #8b5cf6;
+      --slot-off: rgba(255, 255, 255, 0.16);
+      --rage-on: #ef4444;
+      --surge-on: #f59e0b;
+      --wind-on: #10b981;
+    }
+
+    body.theme-parchment {
+      --hud-bg: rgba(244, 230, 200, 0.94);
+      --hud-border: #6e4a25;
+      --hud-ink: #26170b;
+      --hud-dim: #6b4b2b;
+      --hud-inset: rgba(226, 206, 168, 0.75);
+      --hud-ac-bg: rgba(110, 74, 37, 0.12);
+      --hud-ac-ink: #6b3d10;
+      --hud-shadow: 0 5px 14px rgba(0, 0, 0, 0.35), 2px 2px 0 rgba(36, 21, 8, 0.6);
+      --slot-off: rgba(80, 50, 20, 0.18);
+    }
+
+    #hud-anchor {
+      position: fixed;
+      z-index: 10;
+      transform-origin: bottom left;
+    }
+    body.pos-bottom-left  #hud-anchor { bottom: 16px; left: 16px; transform-origin: bottom left; }
+    body.pos-top-left     #hud-anchor { top: 16px; left: 16px; transform-origin: top left; }
+    body.pos-bottom-right #hud-anchor { bottom: 16px; right: 16px; transform-origin: bottom right; }
+    body.pos-top-right    #hud-anchor { top: 16px; right: 16px; transform-origin: top right; }
+
+    #party-hud-grid {
+      display: grid;
+      gap: 7px;
+    }
+    /* Layout 1 (default): 3x2 compact block in corner (~570px wide) */
+    body.layout-grid #party-hud-grid {
+      grid-template-columns: repeat(3, 186px);
+    }
+    /* Layout 2: slim vertical list on side edge (~215px wide) */
+    body.layout-list #party-hud-grid {
+      grid-template-columns: 218px;
+    }
+    /* Layout 3: 6-wide slim bottom strip */
+    body.layout-row #party-hud-grid {
+      grid-template-columns: repeat(6, 174px);
+    }
+
+    .mini-card {
+      position: relative;
+      background: var(--hud-bg);
+      border: 1.5px solid var(--hud-border);
+      border-left: 4px solid var(--accent, #c98b1e);
+      border-radius: 7px;
+      padding: 7px 8px;
+      color: var(--hud-ink);
+      box-shadow: var(--hud-shadow);
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      transition: transform 0.2s ease, border-color 0.25s ease;
+    }
+
+    @keyframes hudDmgFlash {
+      0%   { box-shadow: 0 0 0 2px #ef4444, 0 0 20px rgba(239, 68, 68, 0.75); transform: translateX(-3px); }
+      40%  { transform: translateX(3px); }
+      100% { box-shadow: var(--hud-shadow); transform: translateX(0); }
+    }
+    @keyframes hudHealFlash {
+      0%   { box-shadow: 0 0 0 2px #34d399, 0 0 18px rgba(52, 211, 153, 0.7); }
+      100% { box-shadow: var(--hud-shadow); }
+    }
+    @keyframes hudCritPulse {
+      0%, 100% { border-color: #dc3535; }
+      50%      { border-color: #ff7a7a; }
+    }
+    .mini-card.flash-dmg  { animation: hudDmgFlash 0.55s ease-out; }
+    .mini-card.flash-heal { animation: hudHealFlash 0.65s ease-out; }
+    .mini-card.is-low     { animation: hudCritPulse 1.5s ease-in-out infinite; }
+    .mini-card.is-down    { opacity: 0.65; filter: grayscale(0.6); }
+
+    .mini-head {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+    }
+    .mini-avatar {
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      border: 1.5px solid var(--accent, #c98b1e);
+      overflow: hidden;
+      flex-shrink: 0;
+      background: #2b1a0e;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 10px;
+      font-weight: 800;
+      color: #f4d384;
+    }
+    .mini-avatar img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    .mini-title {
+      flex: 1;
+      min-width: 0;
+    }
+    .mini-name {
+      font-family: 'Cinzel', Georgia, serif;
+      font-weight: 800;
+      font-size: 11px;
+      line-height: 1.15;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .mini-class {
+      font-size: 9px;
+      color: var(--hud-dim);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .mini-ac {
+      flex-shrink: 0;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 10px;
+      font-weight: 800;
+      padding: 2px 5px;
+      border-radius: 4px;
+      background: var(--hud-ac-bg);
+      border: 1px solid var(--hud-border);
+      color: var(--hud-ac-ink);
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+    }
+
+    /* HP Bar */
+    .mini-hp-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .mini-hp-track {
+      flex: 1;
+      height: 7px;
+      border-radius: 3px;
+      background: var(--hud-inset);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      overflow: hidden;
+    }
+    .mini-hp-fill {
+      height: 100%;
+      border-radius: 2px;
+      transition: width 0.35s ease, background-color 0.35s ease;
+    }
+    .mini-hp-text {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 10.5px;
+      font-weight: 800;
+      min-width: 44px;
+      text-align: right;
+      white-space: nowrap;
+    }
+
+    /* Compact Resource Slots (Spells / Rage / Fighter) */
+    .mini-res-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 4px 6px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 9px;
+      color: var(--hud-dim);
+    }
+    .res-group {
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+    }
+    .res-lbl {
+      font-weight: 700;
+      margin-right: 1px;
+      opacity: 0.9;
+    }
+    .res-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 2px;
+      display: inline-block;
+      background: var(--slot-off);
+    }
+    .res-dot.spell-on { background: var(--slot-on); box-shadow: 0 0 4px rgba(139, 92, 246, 0.6); }
+    .res-dot.rage-on  { background: var(--rage-on); box-shadow: 0 0 4px rgba(239, 68, 68, 0.6); }
+    .res-dot.surge-on { background: var(--surge-on); box-shadow: 0 0 4px rgba(245, 158, 11, 0.6); }
+    .res-dot.wind-on  { background: var(--wind-on); box-shadow: 0 0 4px rgba(16, 185, 129, 0.6); }
+
+    .xin-mini-pill {
+      font-size: 8.5px;
+      font-weight: 800;
+      padding: 0 4px;
+      border-radius: 3px;
+      border: 1px solid #d4a02c;
+      background: rgba(212, 160, 44, 0.22);
+      color: #fde08a;
+    }
+    .xin-mini-pill.is-used {
+      opacity: 0.35;
+      filter: grayscale(1);
+      text-decoration: line-through;
+    }
+
+    /* Conditions (only shown when active) */
+    .mini-conds {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 3px;
+    }
+    .mini-cond-tag {
+      font-size: 8px;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      padding: 1px 5px;
+      border-radius: 3px;
+      background: rgba(210, 40, 40, 0.22);
+      border: 1px solid rgba(239, 68, 68, 0.7);
+      color: #fca5a5;
+    }
+    body.theme-parchment .mini-cond-tag {
+      background: rgba(185, 28, 28, 0.12);
+      color: #991b1b;
+    }
+  </style>
+</head>
+<body class="pos-bottom-left layout-grid">
+  <div id="hud-anchor">
+    <div id="party-hud-grid"></div>
+  </div>
+
+  <script>
+    const params = new URLSearchParams(window.location.search);
+    const ROOM = (params.get('room') || '').trim();
+    const POS = (params.get('pos') || 'bottom-left').toLowerCase();
+    const LAYOUT = (params.get('layout') || 'grid').toLowerCase();
+    const THEME = (params.get('theme') || 'dark').toLowerCase();
+    const SCALE = Math.max(0.5, Math.min(1.6, parseFloat(params.get('scale') || '1') || 1));
+
+    document.body.className = `pos-${POS} layout-${LAYOUT}${THEME === 'parchment' ? ' theme-parchment' : ''}`;
+    if (SCALE !== 1) {
+      document.getElementById('hud-anchor').style.transform = `scale(${SCALE})`;
+    }
+
+    const CLASS_COLORS = {
+      wizard: '#3b82f6', sorcerer: '#f97316', barbarian: '#ef4444',
+      bard: '#a855f7', cleric: '#eab308', fighter: '#60a5fa',
+      rogue: '#10b981', paladin: '#f59e0b', ranger: '#22c55e',
+      warlock: '#9333ea', druid: '#16a34a', monk: '#14b8a6', artificer: '#06b6d4'
+    };
+
+    const XIN_ZHAO_ID = '157476494';
+    let lastChars = [];
+    let acOverrides = {};
+    let xinSkills = { dashUsed: false, ultUsed: false };
+    const prevHpById = {};
+
+    function esc(s) {
+      return String(s || '').replace(/[&<>"']/g, ch => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[ch]));
+    }
+
+    function accentForClass(clsStr) {
+      const low = String(clsStr || '').toLowerCase();
+      for (const [k, v] of Object.entries(CLASS_COLORS)) {
+        if (low.includes(k)) return v;
+      }
+      return '#c98b1e';
+    }
+
+    function shortName(name) {
+      const s = String(name || '').trim();
+      if (s.length <= 16) return s;
+      return s.slice(0, 15) + '…';
+    }
+
+    function shortClass(char) {
+      const c = String(char.class || '').replace(/\([^)]*\)/g, '').trim();
+      return c || `Lv ${char.level || '?'}`;
+    }
+
+    function renderResources(char) {
+      const parts = [];
+
+      // 1. Spell Slots
+      const slots = Array.isArray(char.spellSlots) ? char.spellSlots.filter(s => s && s.max > 0) : [];
+      if (slots.length > 0) {
+        slots.forEach(s => {
+          const rem = Math.max(0, s.max - (s.used || 0));
+          let dots = '';
+          for (let i = 0; i < s.max; i++) {
+            dots += `<span class="res-dot ${i < rem ? 'spell-on' : ''}"></span>`;
+          }
+          parts.push(`<span class="res-group"><span class="res-lbl">L${s.level}</span>${dots}</span>`);
+        });
+      }
+
+      // 2. Barbarian Rage Slots
+      if (char.rageSlots && char.rageSlots.max > 0) {
+        const rem = Math.max(0, char.rageSlots.max - (char.rageSlots.used || 0));
+        let dots = '';
+        for (let i = 0; i < char.rageSlots.max; i++) {
+          dots += `<span class="res-dot ${i < rem ? 'rage-on' : ''}"></span>`;
+        }
+        parts.push(`<span class="res-group"><span class="res-lbl" style="color:#f87171;">RAGE</span>${dots}</span>`);
+      }
+
+      // 3. Fighter Action Surge & Second Wind
+      if (char.fighterSlots) {
+        const as = char.fighterSlots.actionSurge;
+        const sw = char.fighterSlots.secondWind;
+        if (as && as.max > 0) {
+          const rem = Math.max(0, as.max - (as.used || 0));
+          let dots = '';
+          for (let i = 0; i < as.max; i++) dots += `<span class="res-dot ${i < rem ? 'surge-on' : ''}"></span>`;
+          parts.push(`<span class="res-group"><span class="res-lbl" style="color:#fbbf24;">AS</span>${dots}</span>`);
+        }
+        if (sw && sw.max > 0) {
+          const rem = Math.max(0, sw.max - (sw.used || 0));
+          let dots = '';
+          for (let i = 0; i < sw.max; i++) dots += `<span class="res-dot ${i < rem ? 'wind-on' : ''}"></span>`;
+          parts.push(`<span class="res-group"><span class="res-lbl" style="color:#34d399;">SW</span>${dots}</span>`);
+        }
+      }
+
+      // 4. Xin Zhao signature E / R badges
+      if (String(char.id) === XIN_ZHAO_ID) {
+        parts.push(`<span class="xin-mini-pill ${xinSkills.dashUsed ? 'is-used' : ''}">E</span>`);
+        parts.push(`<span class="xin-mini-pill ${xinSkills.ultUsed ? 'is-used' : ''}">R</span>`);
+      }
+
+      if (parts.length === 0) return '';
+      return `<div class="mini-res-row">${parts.join('')}</div>`;
+    }
+
+    function renderConditions(conds) {
+      if (!Array.isArray(conds) || conds.length === 0) return '';
+      const pills = conds.slice(0, 4).map(c => {
+        const label = typeof c === 'string' ? c : (c && c.name) || '';
+        return label ? `<span class="mini-cond-tag">${esc(label)}</span>` : '';
+      }).filter(Boolean);
+      return pills.length ? `<div class="mini-conds">${pills.join('')}</div>` : '';
+    }
+
+    function renderHud() {
+      const grid = document.getElementById('party-hud-grid');
+      if (!lastChars || lastChars.length === 0) {
+        grid.innerHTML = '';
+        return;
+      }
+
+      grid.innerHTML = lastChars.map(char => {
+        const id = String(char.id);
+        const hp = Number(char.hp) || 0;
+        const maxHp = Math.max(1, Number(char.maxHp) || 1);
+        const pct = Math.max(0, Math.min(100, (hp / maxHp) * 100));
+        const hpColor = pct <= 25 ? 'var(--hp-low)' : (pct <= 55 ? 'var(--hp-mid)' : 'var(--hp-ok)');
+        const acVal = Object.prototype.hasOwnProperty.call(acOverrides, id) ? acOverrides[id] : char.ac;
+        const accent = accentForClass(char.class);
+        const initials = String(char.name || '?').slice(0, 2).toUpperCase();
+        const avatarHtml = char.avatarUrl
+          ? `<img src="${esc(char.avatarUrl)}" alt="" />`
+          : esc(initials);
+
+        let flashCls = '';
+        if (prevHpById[id] !== undefined && prevHpById[id] !== hp) {
+          flashCls = hp < prevHpById[id] ? ' flash-dmg' : ' flash-heal';
+        }
+        prevHpById[id] = hp;
+
+        const stateCls = hp <= 0 ? ' is-down' : (pct <= 25 ? ' is-low' : '');
+
+        return `
+          <div class="mini-card${stateCls}${flashCls}" style="--accent:${accent};">
+            <div class="mini-head">
+              <div class="mini-avatar">${avatarHtml}</div>
+              <div class="mini-title">
+                <div class="mini-name">${esc(shortName(char.name))}</div>
+                <div class="mini-class">${esc(shortClass(char))}</div>
+              </div>
+              <div class="mini-ac" title="Armor Class">AC ${esc(acVal ?? '?')}</div>
+            </div>
+            <div class="mini-hp-row">
+              <div class="mini-hp-track">
+                <div class="mini-hp-fill" style="width:${pct}%; background:${hpColor};"></div>
+              </div>
+              <div class="mini-hp-text" style="color:${pct <= 25 ? '#fca5a5' : 'inherit'};">${hp}/${maxHp}</div>
+            </div>
+            ${renderResources(char)}
+            ${renderConditions(char.conditions)}
+          </div>
+        `;
+      }).join('');
+    }
+
+    const socket = io();
+    socket.on('connect', () => {
+      if (ROOM) {
+        socket.emit('join_room', { room: ROOM });
+      } else {
+        // ถ้าไม่ได้ใส่ ?room= ให้ดึง state ล่าสุดผ่าน /api/campaign เพื่อแสดงทันที
+        fetch('/api/campaign').then(r => r.json()).then(d => {
+          if (d && Array.isArray(d.characters)) {
+            lastChars = d.characters;
+            renderHud();
+          }
+        }).catch(() => {});
+      }
+    });
+
+    socket.on('campaign_update', (data) => {
+      if (data && Array.isArray(data.characters)) {
+        lastChars = data.characters;
+        renderHud();
+      }
+    });
+
+    socket.on('ac_overrides_init', (map) => {
+      if (map && typeof map === 'object') {
+        acOverrides = { ...map };
+        renderHud();
+      }
+    });
+
+    socket.on('xin_skills_init', (st) => {
+      if (st && typeof st === 'object') {
+        xinSkills = { dashUsed: !!st.dashUsed, ultUsed: !!st.ultUsed };
+        renderHud();
+      }
+    });
+    socket.on('xin_skills_update', (st) => {
+      if (st && typeof st === 'object') {
+        xinSkills = { dashUsed: !!st.dashUsed, ultUsed: !!st.ultUsed };
+        renderHud();
+      }
+    });
+  </script>
+</body>
+</html>
