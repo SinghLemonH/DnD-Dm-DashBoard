@@ -158,8 +158,10 @@
         #crit-3d-wrap {
           position: relative;
           z-index: 2;
-          width: 260px;
-          height: 260px;
+          width: 380px;
+          height: 380px;
+          margin: -60px;
+          pointer-events: none;
         }
         #crit-alert-stage.mode-fumble #crit-3d-wrap {
           animation: critFumbleShake 0.65s ease-in-out 0.65s;
@@ -726,7 +728,7 @@
     threeCam = new THREE.PerspectiveCamera(38, 1, 0.1, 100);
     threeCam.position.set(0, 0, 4.4);
     threeRenderer = new THREE.WebGLRenderer({ alpha: true, antialias: true });
-    threeRenderer.setSize(260, 260);
+    threeRenderer.setSize(380, 380);
     threeRenderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     threeRenderer.setClearColor(0x000000, 0);
     wrap.appendChild(threeRenderer.domElement);
@@ -1248,28 +1250,73 @@
     fireSrc.connect(fireBp); fireBp.connect(fireGain); fireGain.connect(audioDest(ctx));
     fireSrc.start(now); fireSrc.stop(now + fireDur + 0.05);
 
-    // 3. Primal Barbarian Roar (low pitch-bent growl + tremolo)
-    const roarOsc = ctx.createOscillator();
-    const roarLfo = ctx.createOscillator();
-    const roarLfoGain = ctx.createGain();
-    const roarFilter = ctx.createBiquadFilter();
-    const roarGain = ctx.createGain();
-    roarOsc.type = 'sawtooth';
-    roarOsc.frequency.setValueAtTime(145, now + 0.05);
-    roarOsc.frequency.linearRampToValueAtTime(178, now + 0.35);
-    roarOsc.frequency.exponentialRampToValueAtTime(64, now + 1.55);
-    roarLfo.frequency.value = 28;
-    roarLfoGain.gain.value = 18;
-    roarLfo.connect(roarLfoGain); roarLfoGain.connect(roarOsc.frequency);
-    roarFilter.type = 'bandpass';
-    roarFilter.frequency.setValueAtTime(480, now + 0.05);
-    roarFilter.Q.value = 2.2;
-    roarGain.gain.setValueAtTime(0.001, now + 0.05);
-    roarGain.gain.linearRampToValueAtTime(0.22, now + 0.25);
-    roarGain.gain.exponentialRampToValueAtTime(0.001, now + 1.65);
-    roarOsc.connect(roarFilter); roarFilter.connect(roarGain); roarGain.connect(audioDest(ctx));
-    roarLfo.start(now + 0.05); roarOsc.start(now + 0.05);
-    roarLfo.stop(now + 1.7); roarOsc.stop(now + 1.7);
+    // 3. Primal Barbarian Roar (เสียงคำรามดังชัด ทรงพลัง 3 เลเยอร์: คอทุ้ม + ฟอร์แมนท์คำราม + ลมหายใจขู่)
+    const roarStart = now + 0.18;
+    const roarDur = 2.05;
+    const roarShaper = ctx.createWaveShaper();
+    roarShaper.curve = makeDistortionCurve(65);
+
+    // Vocal formant filters ("AAAHHRRR!" resonance)
+    const formant1 = ctx.createBiquadFilter();
+    formant1.type = 'bandpass';
+    formant1.frequency.setValueAtTime(520, roarStart);
+    formant1.frequency.linearRampToValueAtTime(760, roarStart + 0.45);
+    formant1.frequency.exponentialRampToValueAtTime(340, roarStart + roarDur);
+    formant1.Q.value = 1.8;
+
+    const formant2 = ctx.createBiquadFilter();
+    formant2.type = 'bandpass';
+    formant2.frequency.setValueAtTime(1180, roarStart);
+    formant2.frequency.linearRampToValueAtTime(1520, roarStart + 0.45);
+    formant2.frequency.exponentialRampToValueAtTime(680, roarStart + roarDur);
+    formant2.Q.value = 2.4;
+
+    const roarMaster = ctx.createGain();
+    roarMaster.gain.setValueAtTime(0.001, roarStart);
+    roarMaster.gain.linearRampToValueAtTime(0.52, roarStart + 0.22);
+    roarMaster.gain.setValueAtTime(0.48, roarStart + 1.05);
+    roarMaster.gain.exponentialRampToValueAtTime(0.001, roarStart + roarDur);
+
+    roarShaper.connect(formant1);
+    roarShaper.connect(formant2);
+    formant1.connect(roarMaster);
+    formant2.connect(roarMaster);
+    roarMaster.connect(audioDest(ctx));
+
+    // Deep chest growl + raspy upper throat
+    [
+      { f0: 118, fPeak: 162, fEnd: 58, gain: 0.42 },
+      { f0: 215, fPeak: 285, fEnd: 108, gain: 0.28 }
+    ].forEach(v => {
+      const osc = ctx.createOscillator();
+      const lfo = ctx.createOscillator();
+      const lfoG = ctx.createGain();
+      const g = ctx.createGain();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(v.f0, roarStart);
+      osc.frequency.linearRampToValueAtTime(v.fPeak, roarStart + 0.42);
+      osc.frequency.exponentialRampToValueAtTime(v.fEnd, roarStart + roarDur);
+      lfo.frequency.value = 34; // เสียงสั่นลูกคอคำราม
+      lfoG.gain.value = v.f0 * 0.14;
+      lfo.connect(lfoG); lfoG.connect(osc.frequency);
+      g.gain.value = v.gain;
+      osc.connect(g); g.connect(roarShaper);
+      lfo.start(roarStart); osc.start(roarStart);
+      lfo.stop(roarStart + roarDur + 0.05); osc.stop(roarStart + roarDur + 0.05);
+    });
+
+    // Breathy vocal rasp noise layer (ให้ฟังเหมือนเสียงคำรามจริงๆ ไม่ใช่แค่ซินธ์)
+    const rBuf = ctx.createBuffer(1, Math.floor(ctx.sampleRate * roarDur), ctx.sampleRate);
+    const rData = rBuf.getChannelData(0);
+    for (let i = 0; i < rData.length; i++) rData[i] = (Math.random() * 2 - 1);
+    const rSrc = ctx.createBufferSource();
+    rSrc.buffer = rBuf;
+    const rGain = ctx.createGain();
+    rGain.gain.setValueAtTime(0.001, roarStart);
+    rGain.gain.linearRampToValueAtTime(0.32, roarStart + 0.28);
+    rGain.gain.exponentialRampToValueAtTime(0.001, roarStart + roarDur);
+    rSrc.connect(rGain); rGain.connect(formant2);
+    rSrc.start(roarStart); rSrc.stop(roarStart + roarDur + 0.05);
   }
 
   // ============================================================
@@ -1482,13 +1529,13 @@
       if (elapsed < 0.42) {
         const t = elapsed / 0.42;
         const easeOut = 1 - Math.pow(1 - t, 2);
-        dieGroup.position.z = -1.8 - 2.0 * easeOut;
-        dieGroup.scale.setScalar(0.45 + 0.42 * easeOut);
+        dieGroup.position.z = -1.6 - 1.6 * easeOut;
+        dieGroup.scale.setScalar(0.45 + 0.32 * easeOut);
       } else if (elapsed < 0.84) {
         const t = (elapsed - 0.42) / 0.42;
         const easeIn = t * t;
-        dieGroup.position.z = -3.8 + 6.15 * easeIn;
-        dieGroup.scale.setScalar(0.87 + 0.52 * easeIn);
+        dieGroup.position.z = -3.2 + 4.25 * easeIn;
+        dieGroup.scale.setScalar(0.77 + 0.31 * easeIn);
       } else {
         if (!impactFired) {
           impactFired = true;
@@ -1498,8 +1545,8 @@
         const after = elapsed - 0.84;
         const recoil = Math.min(1, after / 0.62);
         const easeOut = 1 - Math.pow(1 - recoil, 3);
-        dieGroup.position.z = 2.35 * (1 - easeOut);
-        dieGroup.scale.setScalar(1.39 - 0.34 * easeOut + Math.sin(after * 8) * 0.03);
+        dieGroup.position.z = 1.05 * (1 - easeOut);
+        dieGroup.scale.setScalar(1.08 - 0.16 * easeOut + Math.sin(after * 8) * 0.025);
       }
 
       faceSprite.material.opacity = elapsed > 0.92 ? Math.min(1, (elapsed - 0.92) * 3) : 0;
@@ -1838,13 +1885,13 @@
         if (elapsed < 0.40) {
           const t = elapsed / 0.40;
           const easeOut = 1 - Math.pow(1 - t, 2);
-          dieGroup.position.z = -1.8 - 2.0 * easeOut;
-          dieGroup.scale.setScalar(0.45 + 0.42 * easeOut);
+          dieGroup.position.z = -1.6 - 1.6 * easeOut;
+          dieGroup.scale.setScalar(0.45 + 0.32 * easeOut);
         } else if (elapsed < 0.80) {
           const t = (elapsed - 0.40) / 0.40;
           const easeIn = t * t;
-          dieGroup.position.z = -3.8 + 6.15 * easeIn;
-          dieGroup.scale.setScalar(0.87 + 0.52 * easeIn);
+          dieGroup.position.z = -3.2 + 4.25 * easeIn;
+          dieGroup.scale.setScalar(0.77 + 0.31 * easeIn);
         } else {
           if (!impactFired) {
             impactFired = true;
@@ -1855,8 +1902,8 @@
           const after = elapsed - 0.80;
           const recoil = Math.min(1, after / 0.60);
           const easeOut = 1 - Math.pow(1 - recoil, 3);
-          dieGroup.position.z = 2.35 * (1 - easeOut);
-          dieGroup.scale.setScalar(1.39 - 0.34 * easeOut + Math.sin(after * 7) * 0.025);
+          dieGroup.position.z = 1.05 * (1 - easeOut);
+          dieGroup.scale.setScalar(1.08 - 0.16 * easeOut + Math.sin(after * 7) * 0.025);
         }
         faceSprite.material.opacity = elapsed > 0.88 ? Math.min(1, (elapsed - 0.88) * 3) : 0;
       } else {
