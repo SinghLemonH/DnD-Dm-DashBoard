@@ -275,6 +275,7 @@ const trackerStateByRoom = new Map(); // roomCode -> { combatants, currentTurnIn
 const owlbearUsedByRoom = new Map(); // roomCode -> boolean (Shared Command: 1 ครั้ง/รอบ)
 const partyStashByRoom = new Map(); // roomCode -> { coins: { pp, gp, sp, cp }, items: [] }
 const handsStateByRoom = new Map(); // roomCode -> { [charId]: { mode: '1h'|'2h', left, right, twoHand } }
+const acOverridesByRoom = new Map(); // roomCode -> { [charId]: number }
 const rageStateByRoom = new Map(); // roomCode -> { [charId]: { used, max, active } }
 const xinSkillsByRoom = new Map(); // roomCode -> { dashUsed: boolean, ultUsed: boolean }
 const MAX_TRACKER_COMBATANTS = 60;
@@ -356,6 +357,7 @@ io.on('connection', (socket) => {
       socket.emit('owlbear_state', { used: !!owlbearUsedByRoom.get(room) });
       socket.emit('stash_init', partyStashByRoom.get(room) || null);
       socket.emit('hands_init', handsStateByRoom.get(room) || {});
+      socket.emit('ac_overrides_init', acOverridesByRoom.get(room) || {});
       socket.emit('rage_init', rageStateByRoom.get(room) || {});
       socket.emit('xin_skills_init', xinSkillsByRoom.get(room) || { dashUsed: false, ultUsed: false });
       socket.emit('auth_status', characterRoutes.getAuthStatus());
@@ -565,6 +567,53 @@ io.on('connection', (socket) => {
       });
     } catch (e) {
       console.error('Error handling hands_update:', e.message);
+    }
+  });
+
+  // ซิงค์ของที่ถือในมือทั้งปาร์ตี้เข้าห้อง (ใช้เมื่อเซิร์ฟเวอร์รีสตาร์ทใหม่แล้ว client มีค่าเดิมในเครื่อง)
+  socket.on('hands_sync_all', (payload) => {
+    try {
+      const room = socket.data.room;
+      if (!room || !payload || typeof payload !== 'object') return;
+      const existing = handsStateByRoom.get(room);
+      if (existing && Object.keys(existing).length > 0) return; // ห้องมีข้อมูลกลางอยู่แล้ว ไม่เขียนทับ
+      const cleanMap = {};
+      Object.entries(payload).slice(0, 30).forEach(([cid, h]) => {
+        if (!h || typeof h !== 'object') return;
+        const cleanCid = String(cid).slice(0, 40);
+        cleanMap[cleanCid] = {
+          mode: h.mode === '2h' ? '2h' : '1h',
+          left: String(h.left || '').trim().slice(0, 80),
+          right: String(h.right || '').trim().slice(0, 80),
+          twoHand: String(h.twoHand || '').trim().slice(0, 80)
+        };
+      });
+      if (Object.keys(cleanMap).length === 0) return;
+      handsStateByRoom.set(room, cleanMap);
+      socket.to(room).emit('hands_init', cleanMap);
+    } catch (e) {
+      console.error('Error handling hands_sync_all:', e.message);
+    }
+  });
+
+  // ซิงค์ค่าแก้ AC เอง (Manual AC Override) ภายในห้องเดียวกันเท่านั้น
+  socket.on('ac_override_update', (payload) => {
+    try {
+      const room = socket.data.room;
+      if (!room || !payload || !payload.charId) return;
+      const charId = String(payload.charId).slice(0, 40);
+      if (!acOverridesByRoom.has(room)) acOverridesByRoom.set(room, {});
+      const map = acOverridesByRoom.get(room);
+      if (payload.ac === null || payload.ac === undefined || payload.ac === '') {
+        delete map[charId];
+      } else {
+        const n = parseInt(payload.ac, 10);
+        if (!Number.isFinite(n) || n < 0 || n > 99) return;
+        map[charId] = n;
+      }
+      io.to(room).emit('ac_overrides_init', map);
+    } catch (e) {
+      console.error('Error handling ac_override_update:', e.message);
     }
   });
 

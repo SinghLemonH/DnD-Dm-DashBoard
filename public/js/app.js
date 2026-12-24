@@ -719,6 +719,8 @@ const socket = io();
         const local = loadLocalHands();
         if (local && Object.keys(local).length > 0) {
           handsStateMap = local;
+          // เซิร์ฟเวอร์เพิ่งรีสตาร์ทและห้องยังว่างอยู่ -> ส่งค่าของในมือที่เครื่องนี้จำไว้ไปซิงค์ให้ทุกคนในห้องเดียวกัน
+          if (window.__room) socket.emit('hands_sync_all', local);
         }
       }
       if (window.__lastCharacters) renderCharacters(window.__lastCharacters);
@@ -2684,29 +2686,54 @@ const socket = io();
     }
 
     // ============================================================
-    // Manual AC override (ตั้งเองต่อตัวละคร เผื่อค่าที่คำนวณจาก DDB ผิด)
+    // Manual AC override (ซิงค์ทุกคนในห้องเดียวกัน + จำใน localStorage)
     // ============================================================
+    let acOverrideMap = {};
     function getAcOverrideKey(charId) { return `dm-dashboard-ac-override-${charId}`; }
     function getAcOverride(charId) {
-      const raw = localStorage.getItem(getAcOverrideKey(charId));
+      const id = String(charId);
+      if (Object.prototype.hasOwnProperty.call(acOverrideMap, id)) {
+        const n = parseInt(acOverrideMap[id], 10);
+        return Number.isFinite(n) ? n : null;
+      }
+      const raw = localStorage.getItem(getAcOverrideKey(id));
       if (raw === null || raw === '') return null;
       const n = parseInt(raw, 10);
       return Number.isFinite(n) ? n : null;
     }
     function editAc(charId, autoAc) {
-      const current = getAcOverride(charId);
+      const id = String(charId);
+      const current = getAcOverride(id);
       const input = prompt(`ใส่ค่า AC ที่ถูกต้องของตัวละครนี้\n(ค่าที่คำนวณอัตโนมัติ: ${autoAc})\nเว้นว่างไว้แล้วกด OK เพื่อกลับไปใช้ค่าอัตโนมัติ`, current !== null ? String(current) : String(autoAc));
       if (input === null) return; // ยกเลิก
       const trimmed = input.trim();
+      let val = null;
       if (trimmed === '') {
-        localStorage.removeItem(getAcOverrideKey(charId));
+        delete acOverrideMap[id];
+        localStorage.removeItem(getAcOverrideKey(id));
       } else {
         const n = parseInt(trimmed, 10);
         if (!Number.isFinite(n)) { alert('กรุณาใส่ตัวเลข'); return; }
-        localStorage.setItem(getAcOverrideKey(charId), String(n));
+        val = n;
+        acOverrideMap[id] = n;
+        localStorage.setItem(getAcOverrideKey(id), String(n));
+      }
+      if (window.__room) {
+        socket.emit('ac_override_update', { charId: id, ac: val });
       }
       if (window.__lastCharacters) renderCharacters(window.__lastCharacters);
     }
+    socket.on('ac_overrides_init', (serverMap) => {
+      if (serverMap && typeof serverMap === 'object') {
+        acOverrideMap = { ...serverMap };
+        Object.entries(acOverrideMap).forEach(([cid, val]) => {
+          if (Number.isFinite(parseInt(val, 10))) {
+            try { localStorage.setItem(getAcOverrideKey(cid), String(val)); } catch (e) {}
+          }
+        });
+        if (window.__lastCharacters) renderCharacters(window.__lastCharacters);
+      }
+    });
 
     // ============================================================
     // Manual Spell Slot tracker (ตั้งเองต่อตัวละคร ไม่ได้ sync จาก DDB)
