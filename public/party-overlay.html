@@ -321,15 +321,15 @@
     }
 
     function shortClass(char) {
-      const c = String(char.class || '').replace(/\([^)]*\)/g, '').trim();
+      const c = String(char.classSummary || char.class || '').replace(/\([^)]*\)/g, '').replace(/\s+/g, ' ').trim();
       return c || `Lv ${char.level || '?'}`;
     }
 
     function renderResources(char) {
       const parts = [];
 
-      // 1. Spell Slots
-      const slots = Array.isArray(char.spellSlots) ? char.spellSlots.filter(s => s && s.max > 0) : [];
+      // 1. Spell Slots (Live จาก D&D Beyond: char.ddbSpellSlots)
+      const slots = Array.isArray(char.ddbSpellSlots) ? char.ddbSpellSlots.filter(s => s && s.max > 0) : [];
       if (slots.length > 0) {
         slots.forEach(s => {
           const rem = Math.max(0, s.max - (s.used || 0));
@@ -341,31 +341,31 @@
         });
       }
 
-      // 2. Barbarian Rage Slots
-      if (char.rageSlots && char.rageSlots.max > 0) {
-        const rem = Math.max(0, char.rageSlots.max - (char.rageSlots.used || 0));
+      // 2. Barbarian Rage Slots (Live จาก D&D Beyond: char.ddbRage)
+      if (char.ddbRage && char.ddbRage.max > 0) {
+        const rem = Math.max(0, char.ddbRage.max - (char.ddbRage.used || 0));
         let dots = '';
-        for (let i = 0; i < char.rageSlots.max; i++) {
+        for (let i = 0; i < char.ddbRage.max; i++) {
           dots += `<span class="res-dot ${i < rem ? 'rage-on' : ''}"></span>`;
         }
         parts.push(`<span class="res-group"><span class="res-lbl" style="color:#f87171;">RAGE</span>${dots}</span>`);
       }
 
-      // 3. Fighter Action Surge & Second Wind
-      if (char.fighterSlots) {
-        const as = char.fighterSlots.actionSurge;
-        const sw = char.fighterSlots.secondWind;
+      // 3. Fighter Action Surge & Second Wind (Live จาก D&D Beyond: char.ddbFighter)
+      if (char.ddbFighter) {
+        const as = char.ddbFighter.actionSurge;
+        const sw = char.ddbFighter.secondWind;
         if (as && as.max > 0) {
           const rem = Math.max(0, as.max - (as.used || 0));
           let dots = '';
           for (let i = 0; i < as.max; i++) dots += `<span class="res-dot ${i < rem ? 'surge-on' : ''}"></span>`;
-          parts.push(`<span class="res-group"><span class="res-lbl" style="color:#fbbf24;">AS</span>${dots}</span>`);
+          parts.push(`<span class="res-group"><span class="res-lbl" style="color:#fbbf24;">SURGE</span>${dots}</span>`);
         }
         if (sw && sw.max > 0) {
           const rem = Math.max(0, sw.max - (sw.used || 0));
           let dots = '';
           for (let i = 0; i < sw.max; i++) dots += `<span class="res-dot ${i < rem ? 'wind-on' : ''}"></span>`;
-          parts.push(`<span class="res-group"><span class="res-lbl" style="color:#34d399;">SW</span>${dots}</span>`);
+          parts.push(`<span class="res-group"><span class="res-lbl" style="color:#34d399;">WIND</span>${dots}</span>`);
         }
       }
 
