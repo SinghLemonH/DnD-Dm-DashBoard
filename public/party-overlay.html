@@ -545,7 +545,7 @@
               <div class="mini-avatar">${avatarHtml}</div>
               <div class="mini-title">
                 <div class="mini-name">${esc(shortName(char.name))}</div>
-                <div class="mini-class">${esc(shortClass(char))}</div>
+                <div class="mini-class">${esc(shortClass(char))} · ${esc(char.speed || 30)}ft</div>
               </div>
               <div class="mini-ac${isShielded ? ' is-shielded' : ''}" title="Armor Class">AC ${esc(acVal ?? '?')}${isShielded ? ' (+5)' : ''}</div>
             </div>

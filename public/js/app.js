@@ -3187,7 +3187,7 @@ const socket = io();
             </div>
             <div class="hp-track mb-4"><div class="hp-fill ${fillClass}" style="width:${Math.max(0, hpPercent)}%"></div></div>
             ${deathSaveSection}
-            <div class="grid grid-cols-2 gap-2 text-center mb-3 stat-strip" style="${hasShieldBuff ? 'border-color:#0ea5e9; background:rgba(14,165,233,0.1);' : ''}">
+            <div class="grid grid-cols-3 gap-1.5 text-center mb-3 stat-strip" style="${hasShieldBuff ? 'border-color:#0ea5e9; background:rgba(14,165,233,0.1);' : ''}">
                 <div class="flex flex-col relative">
                     <div class="flex items-center justify-center gap-1">
                         <div class="mono font-bold" style="color:${hasShieldBuff ? '#0284c7' : 'var(--ink)'};">${displayAc}${hasShieldBuff ? '<span class="text-[10px] ml-0.5" style="color:#0ea5e9;">(+5)</span>' : ''}</div>
@@ -3195,6 +3195,7 @@ const socket = io();
                     </div>
                     <div class="text-[10px] uppercase" style="color:var(--ink-dim);">AC${acOverride !== null ? ' <span title="ตั้งค่าเอง ไม่ใช้ค่าคำนวณอัตโนมัติ" style=\'color:var(--arcane-bright);\'>✍️</span>' : ''}</div>
                 </div>
+                <div class="flex flex-col"><div class="mono font-bold" style="color:var(--ink);">${char.speed || 30}<span class="text-[10px] font-normal ml-0.5" style="color:var(--ink-dim);">ft</span></div><div class="text-[10px] uppercase" style="color:var(--ink-dim);">SPEED</div></div>
                 <div class="flex flex-col"><div class="mono font-bold" style="color:var(--ink);">${char.gold}</div><div class="text-[10px] uppercase" style="color:var(--ink-dim);">GOLD</div></div>
             </div>
             ${shieldBannerHtml}

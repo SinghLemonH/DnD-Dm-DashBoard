@@ -771,15 +771,88 @@ function extractKnownSpells(rawData) {
     });
   }
 
-  // 2. Spells จาก Race / Class feature / Feat / Background / Magic Item (ถือว่าพร้อมใช้ติดตัวเสมอ)
+  // 2. Spells จากทุกกลุ่มใน rawData.spells (class, subclass, race, feat, background, item ฯลฯ)
   if (rawData.spells && typeof rawData.spells === 'object') {
-    ['class', 'race', 'feat', 'background', 'item'].forEach(src => {
-      const list = Array.isArray(rawData.spells[src]) ? rawData.spells[src] : [];
-      list.forEach(s => addSpell(s, src.charAt(0).toUpperCase() + src.slice(1), false));
+    Object.entries(rawData.spells).forEach(([src, list]) => {
+      if (!Array.isArray(list)) return;
+      const srcLabel = src.charAt(0).toUpperCase() + src.slice(1);
+      list.forEach(s => {
+        if (!s) return;
+        const normalized = s.definition ? s : { definition: s, alwaysPrepared: true, prepared: true };
+        addSpell(normalized, srcLabel, false);
+      });
     });
   }
 
+  // 3. Fallback เวท Domain ที่เตรียมติดตัวเสมอสำหรับ Cleric (Life Domain) เผื่อ D&D Beyond API ไม่ส่งมาครบในบางชีต
+  const classesArr = Array.isArray(rawData.classes) ? rawData.classes : [];
+  const clericCls = classesArr.find(c => /cleric/i.test(c?.definition?.name || ''));
+  if (clericCls) {
+    const clericLv = parseInt(clericCls.level, 10) || 1;
+    const subName = String(clericCls.subclassDefinition?.name || clericCls.subclass?.definition?.name || '');
+    if (/life/i.test(subName)) {
+      const lifeDomainSpells = [
+        { minLv: 1, name: 'Bless', level: 1, school: 'Enchantment', concentration: true, ritual: false },
+        { minLv: 1, name: 'Cure Wounds', level: 1, school: 'Abjuration', concentration: false, ritual: false },
+        { minLv: 3, name: 'Lesser Restoration', level: 2, school: 'Abjuration', concentration: false, ritual: false },
+        { minLv: 3, name: 'Spiritual Weapon', level: 2, school: 'Evocation', concentration: false, ritual: false },
+        { minLv: 5, name: 'Beacon of Hope', level: 3, school: 'Abjuration', concentration: true, ritual: false },
+        { minLv: 5, name: 'Revivify', level: 3, school: 'Necromancy', concentration: false, ritual: false }
+      ];
+      lifeDomainSpells.forEach(ds => {
+        if (clericLv >= ds.minLv) {
+          addSpell({ definition: ds, alwaysPrepared: true, prepared: true }, 'Life Domain', false);
+        }
+      });
+    }
+  }
+
   return [...byName.values()].sort((a, b) => a.level - b.level || a.name.localeCompare(b.name));
+}
+
+// คำนวณ Walking Speed จริงจาก D&D Beyond (เผ่าพันธุ์ + Fast Movement / Unarmored Movement / Feat / Custom Speed)
+function calculateSpeed(rawData) {
+  let walk = parseInt(rawData.race?.weightSpeeds?.normal?.walk, 10) || 30;
+
+  if (Array.isArray(rawData.customSpeeds)) {
+    const customWalk = rawData.customSpeeds.find(cs => cs && cs.movementId === 1 && Number(cs.distance) > 0);
+    if (customWalk) walk = parseInt(customWalk.distance, 10);
+  }
+
+  const wearingHeavyArmor = (Array.isArray(rawData.inventory) ? rawData.inventory : []).some(it =>
+    it && it.equipped && it.definition && it.definition.armorTypeId === 3
+  );
+
+  let bonusSpeed = 0;
+  let hasUnarmoredMoveMod = false;
+  if (rawData.modifiers && typeof rawData.modifiers === 'object') {
+    Object.values(rawData.modifiers).forEach(list => {
+      if (!Array.isArray(list)) return;
+      list.forEach(m => {
+        if (!m) return;
+        const sub = String(m.subType || '').toLowerCase();
+        const val = parseInt(m.fixedValue ?? m.value, 10);
+        if (!Number.isFinite(val)) return;
+        if (m.type === 'set' && sub === 'innate-speed-walking' && val > walk) {
+          walk = val;
+        } else if (m.type === 'bonus' && sub === 'speed') {
+          bonusSpeed += val;
+        } else if (m.type === 'bonus' && sub === 'unarmored-movement') {
+          hasUnarmoredMoveMod = true;
+          if (!wearingHeavyArmor) bonusSpeed += val;
+        }
+      });
+    });
+  }
+
+  if (!hasUnarmoredMoveMod && !wearingHeavyArmor) {
+    const barb = (Array.isArray(rawData.classes) ? rawData.classes : []).find(c => /barbarian/i.test(c?.definition?.name || ''));
+    if (barb && (parseInt(barb.level, 10) || 0) >= 5) {
+      bonusSpeed += 10;
+    }
+  }
+
+  return Math.max(5, walk + bonusSpeed);
 }
 
 // ดึง Barbarian Rage Slots จริงจาก D&D Beyond (actions.class -> "Rage" -> limitedUse.numberUsed / maxUses)
@@ -895,6 +968,7 @@ function transformCharacterData(rawData) {
   const currentHp = maxHp - removedHp;
 
   const baseAc = calculateAC(rawData, modifiers, abilityMods);
+  const speed = calculateSpeed(rawData);
   const initiativeBonus = calculateInitiativeBonus(rawData, modifiers, dexModifier, totalLevel);
   const deathSaves = extractDeathSaves(rawData);
   const savingThrows = calculateSavingThrows(abilityMods, modifiers, profBonus);
@@ -988,6 +1062,7 @@ function transformCharacterData(rawData) {
     maxHp: maxHp,
     tempHp: tempHp,
     ac: baseAc,
+    speed: speed,
     initiativeBonus: initiativeBonus,
     abilityModifiers: abilityMods,
     savingThrows: savingThrows,

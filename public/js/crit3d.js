@@ -941,7 +941,18 @@
     return false;
   }
 
-  const SVG_D20 = '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M12 2 21 8 21 16 12 22 3 16 3 8Z"/><path d="M12 2 12 9"/><path d="M3 8 12 9 21 8"/><path d="M3 16 12 9 21 16"/><path d="M12 9 12 22"/></svg>';
+  const DICE_2D_SVGS = {
+    4: '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><polygon points="12,2.5 21.5,19.5 2.5,19.5"/><path d="M12 2.5 12 19.5"/><path d="M2.5 19.5 12 14.5 21.5 19.5"/></svg>',
+    6: '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><polygon points="12,2.5 20.5,7.2 20.5,16.8 12,21.5 3.5,16.8 3.5,7.2"/><path d="M12 12 20.5 7.2M12 12 3.5 7.2M12 12 12 21.5"/></svg>',
+    8: '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><polygon points="12,2 21,12 12,22 3,12"/><polygon points="12,2 17,12 12,22 7,12"/><path d="M3 12 21 12"/></svg>',
+    10: '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><polygon points="12,1.8 20.5,10.5 12,22.2 3.5,10.5"/><path d="M12 1.8 16.5 12.2 12 22.2 7.5 12.2 Z"/><path d="M3.5 10.5 7.5 12.2M20.5 10.5 16.5 12.2"/></svg>',
+    12: '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><polygon points="12,2 21,8.5 17.6,19.5 6.4,19.5 3,8.5"/><polygon points="12,6.2 16.6,9.5 14.8,15 9.2,15 7.4,9.5"/><path d="M12 2 12 6.2M21 8.5 16.6 9.5M17.6 19.5 14.8 15M6.4 19.5 9.2 15M3 8.5 7.4 9.5"/></svg>',
+    20: '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><polygon points="12,2 21,7.2 21,16.8 12,22 3,16.8 3,7.2"/><polygon points="12,6 18.2,16.2 5.8,16.2"/><path d="M12 2 12 6M21 7.2 12 6M3 7.2 12 6M21 16.8 18.2 16.2M3 16.8 5.8 16.2M12 22 18.2 16.2M12 22 5.8 16.2"/></svg>',
+    100: '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><polygon points="8,3 14,10.5 8,21 2,10.5"/><path d="M8 3 10.5 11.5 8 21 5.5 11.5 Z"/><polygon points="16,3 22,10.5 16,21 10,10.5"/><path d="M16 3 18.5 11.5 16 21 13.5 11.5 Z"/></svg>'
+  };
+  function get2DDieSvg(sides) {
+    return DICE_2D_SVGS[Number(sides)] || DICE_2D_SVGS[20];
+  }
 
   function escapeHtml(s) {
     return String(s || '').replace(/[&<>"']/g, ch => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[ch]));
@@ -975,7 +986,7 @@
     const card = document.createElement('div');
     card.className = `web-roll-toast ${entry.isCrit ? 'is-crit' : ''} ${entry.isFumble ? 'is-fumble' : ''} ${isMax ? 'is-maxroll' : ''}`;
     card.innerHTML = `
-      <div class="web-toast-die">${SVG_D20}</div>
+      <div class="web-toast-die">${get2DDieSvg(parseSidesFromRoll(first))}</div>
       <div class="web-toast-meta">
         <div class="web-toast-head">
           <span class="web-toast-name">${escapeHtml(entry.roller || 'Adventurer')}</span>
