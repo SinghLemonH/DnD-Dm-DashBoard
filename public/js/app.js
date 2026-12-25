@@ -2655,9 +2655,64 @@ const socket = io();
           </div>
         </div>` : '';
 
+      // Feats จริงจาก D&D Beyond + Class/Homebrew Specials
+      const ddbFeats = Array.isArray(char.feats) ? char.feats.map(f => ({
+        name: f.name,
+        tag: 'Feat · LIVE DDB',
+        desc: f.desc || 'ดึงอัตโนมัติจากชีต D&D Beyond'
+      })) : [];
+      const allFeatsAndTraits = [...ddbFeats, ...(sheet.specials || [])];
+
+      // Background & Racial Traits จริงจาก D&D Beyond
+      const bgInfo = char.backgroundInfo || {};
+      const bgCards = [];
+      if (bgInfo.name && bgInfo.name !== 'Unknown') {
+        bgCards.push({
+          name: bgInfo.featureName ? `${bgInfo.name} · ${bgInfo.featureName}` : bgInfo.name,
+          tag: 'Background · LIVE DDB',
+          desc: bgInfo.featureDesc || `ภูมิหลังของตัวละคร: ${bgInfo.name}`
+        });
+      } else if (char.origin && char.origin.background && char.origin.background !== 'Unknown') {
+        bgCards.push({
+          name: char.origin.background,
+          tag: 'Background · LIVE DDB',
+          desc: `ภูมิหลังของตัวละคร: ${char.origin.background}`
+        });
+      }
+      const racialCards = Array.isArray(char.racialTraits) ? char.racialTraits.map(rt => ({
+        name: rt.name,
+        tag: `${(char.origin && char.origin.race) || 'Race'} · DDB`,
+        desc: rt.desc || 'ความสามารถประจำเผ่าพันธุ์จาก D&D Beyond'
+      })) : [];
+      const allBgAndRace = [...bgCards, ...racialCards];
+
+      const std = window.CharacterAbilities.STANDARD_DND_ACTIONS || { actions: [], other: [] };
+      const standardHtml = `
+        <details class="action-col p-3.5" style="border-top:3px solid var(--border-strong);">
+          <summary class="cursor-pointer select-none action-col-head text-xs uppercase font-bold tracking-wider flex items-center justify-between gap-2" style="color:var(--ink);">
+            <span class="inline-flex items-center gap-1.5">${dndIco('book', 14)} ท่าพื้นฐาน D&amp;D 5e ที่ทุกคนทำได้ (Ready, Dodge, Dash, Help, Hide, Study ฯลฯ)</span>
+            <span class="badge" style="font-size:9px;padding:1px 7px;color:var(--ink-dim);">คลิกเปิด / ปิด</span>
+          </summary>
+          <div class="mt-3 space-y-3">
+            <div>
+              <div class="text-[11px] font-bold uppercase tracking-wider mb-1.5" style="color:var(--rose);">Standard Actions (ใช้ 1 Action)</div>
+              <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2">
+                ${renderList(std.actions, '')}
+              </div>
+            </div>
+            <div>
+              <div class="text-[11px] font-bold uppercase tracking-wider mb-1.5" style="color:var(--arcane);">Bonus Action · Reaction · Movement · Free</div>
+              <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2">
+                ${renderList(std.other, '')}
+              </div>
+            </div>
+          </div>
+        </details>`;
+
       body.innerHTML = `
         ${sheet.note ? `<div class="p-3 rounded text-xs font-medium" style="background:var(--surface-inset); border:1.5px solid var(--gold); color:var(--ink);">${esc(sheet.note)}</div>` : ''}
 
+        <!-- แถว 1: Action / Bonus Action / Reaction -->
         <div class="grid grid-cols-1 lg:grid-cols-3 gap-3.5">
           <div class="action-col p-3.5 space-y-2" style="border-top:4px solid var(--rose);">
             <div class="action-col-head text-xs uppercase font-bold tracking-wider flex items-center gap-1.5" style="color:var(--rose);">
@@ -2681,19 +2736,28 @@ const socket = io();
           </div>
         </div>
 
+        <!-- แถว 2: Feats & Class Traits (Live DDB) + Background & Racial Traits (Live DDB) -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-3.5">
+          <div class="action-col p-3.5 space-y-2" style="border-top:4px solid var(--emerald);">
+            <div class="action-col-head text-xs uppercase font-bold tracking-wider flex items-center gap-1.5" style="color:var(--emerald);">
+              ${dndIco('sparkle', 14)} FEATS &amp; CLASS TRAITS (จาก D&amp;D Beyond + สกิลประจำตัว)
+            </div>
+            ${renderList(allFeatsAndTraits, 'ยังไม่ได้เลือก Feat ใน D&D Beyond')}
+          </div>
+
+          <div class="action-col p-3.5 space-y-2" style="border-top:4px solid var(--violet);">
+            <div class="action-col-head text-xs uppercase font-bold tracking-wider flex items-center gap-1.5" style="color:var(--violet);">
+              ${dndIco('scroll', 14)} BACKGROUND &amp; RACIAL TRAITS (ภูมิหลัง &amp; เผ่าพันธุ์)
+            </div>
+            ${renderList(allBgAndRace, 'รอ sync ข้อมูล Background จาก D&D Beyond')}
+          </div>
+        </div>
+
         ${tinkerHtml}
 
-        ${(sheet.specials && sheet.specials.length > 0) ? `
-          <div class="action-col p-3.5 space-y-2">
-            <div class="action-col-head text-xs uppercase font-bold tracking-wider flex items-center gap-1.5" style="color:var(--emerald);">
-              ${dndIco('scroll', 13)} ความสามารถติดตัว &amp; กติกาพิเศษ (Passives / Traits)
-            </div>
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-2">
-              ${renderList(sheet.specials, '')}
-            </div>
-          </div>` : ''}
-
         ${itemsHtml}
+
+        ${standardHtml}
       `;
     }
 

@@ -73,10 +73,10 @@
       match: 'ruby',
       displayName: 'Ruby',
       subtitle: 'Half-Elf · Cleric (Life Domain) Lv.5',
-      note: 'พันธะ Ruby–Chara: ห้ามแยกห่างจาก Chara เกิน 30 ฟุต (6 ช่อง)!',
+      note: 'พันธะ Ruby–Chara: ห้ามแยกห่างจาก Chara เกิน 120 ฟุต (24 ช่อง)!',
       actions: [
         { name: 'ร่ายเวท Cleric (Lv.1-3)', tag: 'Disciple of Life', desc: 'เวทฮีลทุกบทบวก HP เพิ่มอีก 2 + เลเวลช่องเวท! (เช่น Cure Wounds, Mass Healing Word, Spirit Guardians, Revivify)' },
-        { name: 'ถ่ายทอดมานาผ่านพันธะ (Mana Transfer)', tag: 'Action · ให้ Chara', desc: 'จ่าย 1 Action เพื่อมอบ Spell Slot (มานา) ของตัวเองเลเวลไหนก็ได้ไปให้ Chara (ต้องอยู่ในระยะพันธะ 30 ฟุต)' },
+        { name: 'ถ่ายทอดมานาผ่านพันธะ (Mana Transfer)', tag: 'Action · ให้ Chara', desc: 'จ่าย 1 Action เพื่อมอบ Spell Slot (มานา) ของตัวเองเลเวลไหนก็ได้ไปให้ Chara (ต้องอยู่ในระยะพันธะ 120 ฟุต)' },
         { name: 'Channel Divinity: Preserve Life', tag: '1 ครั้ง / Short Rest', desc: 'แจกฮีลรวม 25 HP (5 × Cleric Lv) ให้เพื่อนใน 30 ฟุต (ฮีลได้ไม่เกินครึ่ง Max HP)' },
         { name: 'Channel Divinity: Turn / Destroy Undead', tag: 'CR ≤ 1/2 ตายทันที', desc: 'ไล่ผี/Undead ใน 30 ฟุต (WIS Save) ตัวที่ CR ≤ 1/2 สลายทันที' },
         { name: 'โจมตีอาวุธ / Cantrip (Sacred Flame / Toll the Dead)', tag: 'Action', desc: 'โจมตีหรือใช้ Help / Dodge / สั่งน้อง Owlbear' }
@@ -89,17 +89,17 @@
         { name: 'Opportunity Attack', tag: 'Melee', desc: 'โจมตีศัตรูที่เดินออกนอกระยะประชิด' }
       ],
       specials: [
-        { name: 'พันธะ 30 ฟุตกับ Chara', tag: 'Campaign Rule', desc: 'ห้ามห่างจาก Chara เกิน 30 ฟุต (6 ช่อง) คอยคุมและประคองเพื่อนร่วมทีม' }
+        { name: 'พันธะ 120 ฟุตกับ Chara', tag: 'Campaign Rule', desc: 'ห้ามห่างจาก Chara เกิน 120 ฟุต (24 ช่อง) คอยคุมและประคองเพื่อนร่วมทีม' }
       ]
     },
     {
       match: 'chara',
       displayName: 'Chara',
       subtitle: 'Tiefling · Sorcerer (Draconic Bloodline) Lv.5',
-      note: 'พันธะ Ruby–Chara: ห้ามห่างจาก Ruby เกิน 30 ฟุต (6 ช่อง) · มี 5 Sorcery Points',
+      note: 'พันธะ Ruby–Chara: ห้ามห่างจาก Ruby เกิน 120 ฟุต (24 ช่อง) · มี Sorcery Points',
       actions: [
         { name: 'ร่ายเวท Sorcerer (Lv.1-3)', tag: 'Fireball / Lightning Bolt', desc: 'ปลดล็อกเวท Lv.3 สุดแรง + Cantrip ยิงแรงขึ้น 2 ลูก (เช่น Fire Bolt 2d10)' },
-        { name: 'ถ่ายทอดมานาผ่านพันธะ (Mana Transfer)', tag: 'Action · ให้ Ruby', desc: 'จ่าย 1 Action เพื่อมอบ Spell Slot (มานา) ของตัวเองเลเวลไหนก็ได้ไปให้ Ruby (ต้องอยู่ในระยะพันธะ 30 ฟุต)' },
+        { name: 'ถ่ายทอดมานาผ่านพันธะ (Mana Transfer)', tag: 'Action · ให้ Ruby', desc: 'จ่าย 1 Action เพื่อมอบ Spell Slot (มานา) ของตัวเองเลเวลไหนก็ได้ไปให้ Ruby (ต้องอยู่ในระยะพันธะ 120 ฟุต)' },
         { name: 'สั่งน้อง Owlbear / ใช้ไอเท็ม', tag: 'Action', desc: 'ร่วมสั่งน้อง Owlbear (1 Action + 1 Bonus) หรือใช้ไอเท็มเวท' }
       ],
       bonusActions: [
@@ -235,9 +235,35 @@
     return base;
   }
 
+  // ท่าพื้นฐาน D&D 5e ที่ผู้เล่นทุกคนทำได้ในทุกเทิร์น (Combat & Exploration)
+  const STANDARD_DND_ACTIONS = {
+    actions: [
+      { name: 'Attack (โจมตี)', tag: 'Action', desc: 'โจมตีประชิดหรือระยะไกล (คนที่ได้ Extra Attack โจมตีได้ 2 ครั้งใน 1 Action)' },
+      { name: 'Cast a Spell (ร่ายเวท)', tag: 'Action', desc: 'ร่ายเวทหรือ Cantrip ที่มี Casting Time = 1 Action' },
+      { name: 'Ready (เตรียมท่าไว้ก่อน)', tag: 'Action + Reaction', desc: 'กำหนดเงื่อนไขและท่าที่จะทำไว้ล่วงหน้า เมื่อเกิดเงื่อนไขนั้นให้ใช้ Reaction ปล่อยท่าทันที (ถ้าร่ายเวทต้องใช้ Concentration ระหว่างรอ)' },
+      { name: 'Dash (เร่งฝีเท้า)', tag: 'Action', desc: 'เพิ่มระยะเดินในเทิร์นนี้เป็น 2 เท่าของ Speed ปัจจุบัน' },
+      { name: 'Disengage (ถอยอย่างระวัง)', tag: 'Action', desc: 'เดินออกจากระยะประชิดศัตรูในเทิร์นนี้โดยไม่โดน Opportunity Attack' },
+      { name: 'Dodge (ตั้งรับหลบหลีก)', tag: 'Action', desc: 'จนถึงต้นเทิร์นหน้า: ศัตรูที่เรามองเห็นโจมตีเราได้ Disadvantage และเราได้ Advantage ตอนทอย DEX Save' },
+      { name: 'Help (ช่วยเหลือเพื่อน)', tag: 'Action', desc: 'ช่วยให้เพื่อนทอย Ability Check หรือ Attack Roll ครั้งถัดไปได้ Advantage (ต้องอยู่ใกล้เป้าหมายใน 5 ฟุตถ้าช่วยโจมตี)' },
+      { name: 'Hide (ซ่อนตัว)', tag: 'Action', desc: 'ทอย Stealth แข่ง Passive Perception ศัตรู (ต้องมีที่กำบังหรือมืด) ถ้าซ่อนสำเร็จ ตีครั้งต่อไปได้ Advantage' },
+      { name: 'Search / Study (สำรวจ / วิเคราะห์)', tag: 'Action', desc: 'Search: ใช้ Perception/Investigation หาของหรือศัตรูที่ซ่อน · Study: ใช้ Arcana/History/Nature/Religion วิเคราะห์มอนสเตอร์หรือกลไก' },
+      { name: 'Influence (เจรจา / ข่มขู่)', tag: 'Action', desc: 'ใช้ Persuasion, Deception, Intimidation หรือ Performance เปลี่ยนท่าที NPC/มอนสเตอร์กลางฉาก' },
+      { name: 'Utilize / Use an Object (ใช้สิ่งของ)', tag: 'Action', desc: 'ใช้ไอเท็มพิเศษ กดสวิตช์ ปาน้ำมนต์ ไขกุญแจ หรือดึงคันโยก (เมื่อใช้เกิน 1 อย่างฟรีต่อเทิร์น)' },
+      { name: 'Grapple / Shove (จับล็อก / ผลัก)', tag: 'แทน 1 การโจมตี', desc: 'จับศัตรูให้เดินไม่ได้ (Speed = 0) หรือผลักให้ล้ม Prone / ผลักกระเด็น 5 ฟุต' }
+    ],
+    other: [
+      { name: 'Two-Weapon Fighting (ตีมือรอง)', tag: 'Bonus Action', desc: 'เมื่อถืออาวุธ Light สองมือและโจมตีด้วยมือหลัก สามารถใช้ Bonus Action ฟันด้วยมือรองเพิ่มได้ 1 ครั้ง' },
+      { name: 'ดื่ม Potion of Healing', tag: 'Bonus Action (2024)', desc: 'ดื่มยาฟื้นเลือดให้ตัวเองด้วย Bonus Action (หรือใช้ Action ป้อนให้เพื่อนที่ล้มอยู่)' },
+      { name: 'Opportunity Attack', tag: 'Reaction', desc: 'เมื่อศัตรูที่เรามองเห็นเดินออกนอกระยะโจมตีประชิดโดยไม่ Disengage สามารถใช้ Reaction ตีได้ 1 ครั้ง' },
+      { name: 'Movement & Stand Up', tag: 'Movement', desc: 'แบ่งระยะเดินก่อนและหลังทำ Action ได้อิสระ · ลุกจากสถานะ Prone เสียครึ่งหนึ่งของ Speed' },
+      { name: 'Free Object Interaction', tag: 'Free · 1 ครั้ง/เทิร์น', desc: 'เปิดประตู ชักดาบ หยิบของจากเข็มขัด หรือส่งของให้เพื่อนได้ฟรี 1 อย่างในเทิร์นตัวเอง (พูดสั้นๆ / ทิ้งของลงพื้น = ฟรี)' }
+    ]
+  };
+
   window.CharacterAbilities = {
     CHARACTER_SHEETS,
     SPECIAL_ITEM_DB,
+    STANDARD_DND_ACTIONS,
     findSheetForChar
   };
 })();

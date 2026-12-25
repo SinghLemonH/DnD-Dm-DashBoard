@@ -536,6 +536,76 @@ const ALIGNMENT_MAP = {
   7: 'Lawful Evil', 8: 'Neutral Evil', 9: 'Chaotic Evil'
 };
 
+function stripHtmlText(raw, maxLen = 280) {
+  if (!raw) return '';
+  const text = String(raw)
+    .replace(/<(br|\/p|\/li|\/div)[^>]*>/gi, ' ')
+    .replace(/<[^>]+>/g, '')
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/&amp;/gi, '&')
+    .replace(/&lt;/gi, '<')
+    .replace(/&gt;/gi, '>')
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;/gi, "'")
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (text.length <= maxLen) return text;
+  return text.slice(0, maxLen - 1).trimEnd() + '…';
+}
+
+function extractFeats(rawData) {
+  const list = Array.isArray(rawData.feats) ? rawData.feats : [];
+  const seen = new Set();
+  const out = [];
+  list.forEach(f => {
+    const def = f?.definition || f;
+    const name = String(def?.name || '').trim();
+    if (!name || seen.has(name.toLowerCase())) return;
+    seen.add(name.toLowerCase());
+    const desc = stripHtmlText(def?.snippet || def?.description || '', 260);
+    out.push({ name, desc });
+  });
+  return out;
+}
+
+function extractBackgroundInfo(rawData) {
+  const bg = rawData.background || {};
+  const def = bg.definition || {};
+  const custom = bg.hasCustomBackground ? (bg.customBackground || {}) : null;
+  const name = String(def.name || custom?.name || '').trim() || 'Unknown';
+  const featureName = String(
+    def.featureName ||
+    custom?.featuresBackgroundDefinition?.featureName ||
+    ''
+  ).trim();
+  const featureDesc = stripHtmlText(
+    def.featureDescription ||
+    custom?.featuresBackgroundDefinition?.featureDescription ||
+    def.shortDescription ||
+    custom?.description ||
+    '',
+    280
+  );
+  return { name, featureName, featureDesc };
+}
+
+function extractRacialTraits(rawData) {
+  const traits = Array.isArray(rawData.race?.racialTraits) ? rawData.race.racialTraits : [];
+  const seen = new Set();
+  const out = [];
+  traits.forEach(t => {
+    const def = t?.definition || t;
+    if (!def || def.hideInSheet) return;
+    const name = String(def.name || '').trim();
+    if (!name || /^(ability score|languages?|size|speed|age|alignment|creature type)/i.test(name)) return;
+    if (seen.has(name.toLowerCase())) return;
+    seen.add(name.toLowerCase());
+    const desc = stripHtmlText(def.snippet || def.description || '', 200);
+    out.push({ name, desc });
+  });
+  return out.slice(0, 8);
+}
+
 function extractOrigin(rawData) {
   return {
     race: rawData.race?.fullName || rawData.race?.baseRaceName || rawData.race?.definition?.name || 'Unknown',
@@ -775,6 +845,9 @@ function transformCharacterData(rawData) {
   const ddbSpellSlots = extractSpellSlots(rawData);
   const ddbRage = extractRageSlots(rawData);
   const ddbFighter = extractFighterSlots(rawData);
+  const feats = extractFeats(rawData);
+  const backgroundInfo = extractBackgroundInfo(rawData);
+  const racialTraits = extractRacialTraits(rawData);
   const origin = extractOrigin(rawData);
 
   const rawCurr = rawData.currencies || {};
@@ -851,6 +924,9 @@ function transformCharacterData(rawData) {
     ddbSpellSlots: ddbSpellSlots,
     ddbRage: ddbRage,
     ddbFighter: ddbFighter,
+    feats: feats,
+    backgroundInfo: backgroundInfo,
+    racialTraits: racialTraits,
     deathSaves: deathSaves,
     origin: origin,
     gold: `${gold}g`,
