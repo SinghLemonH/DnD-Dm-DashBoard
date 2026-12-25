@@ -705,8 +705,8 @@ const socket = io();
       const next = { mode, left, right, twoHand };
       const changed = prev.mode !== next.mode || prev.left !== next.left || prev.right !== next.right || prev.twoHand !== next.twoHand;
       const hadSomethingBefore = !!(prev.left || prev.right || prev.twoHand);
-      const hasSomethingNow = !!(next.left || next.right || next.twoHand);
-      const swapped = changed && (hadSomethingBefore || hasSomethingNow);
+      // ถ้าก่อนหน้านี้มือเปล่าอยู่แล้ว (ทั้งสองมือว่าง) การหยิบ/ชักอาวุธครั้งแรกไม่เสีย Action!
+      const swapped = changed && hadSomethingBefore;
 
       handsStateMap[id] = next;
       saveLocalHands();
@@ -787,7 +787,7 @@ const socket = io();
             <button type="button" onclick="onHandsModeSwitch('${id}', '2h')" class="btn ${h.mode === '2h' ? 'btn-arcane' : ''} py-1 text-[11px]">จับสองมือ (2H)</button>
           </div>
           ${editorFields}
-          <button type="button" onclick="saveCharHands('${id}', '${esc(char.name).replace(/'/g, "\\'")}')" class="btn btn-rose w-full py-1.5 text-xs inline-flex items-center justify-center gap-1.5">${dndIco('swords', 12)} ยืนยันสลับของ (-1 Action)</button>
+          <button type="button" onclick="saveCharHands('${id}', '${esc(char.name).replace(/'/g, "\\'")}')" class="btn ${(h.left || h.right || h.twoHand) ? 'btn-rose' : 'btn-emerald'} w-full py-1.5 text-xs inline-flex items-center justify-center gap-1.5">${dndIco('swords', 12)} ${(h.left || h.right || h.twoHand) ? 'ยืนยันสลับของ (-1 Action)' : 'ยืนยันหยิบของ (ฟรี · ไม่เสีย Action)'}</button>
         </div>`;
     }
 
