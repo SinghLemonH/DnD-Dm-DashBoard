@@ -1005,7 +1005,10 @@ const socket = io();
         school: chosen.school || 'Evocation',
         concentration: !!chosen.concentration
       };
-      activeSpellMap[id] = payload;
+      // กติกา D&D 5e Concentration: ถ้าเวทใหม่เป็น Concentration ให้แทนที่เดิม · ถ้าไม่ใช่ ให้คง Concentration เดิมไว้!
+      if (payload.concentration) {
+        activeSpellMap[id] = payload;
+      }
       if (window.__room) {
         socket.emit('cast_named_spell', payload);
       } else if (window.Crit3D && window.Crit3D.showNamedSpellCast) {

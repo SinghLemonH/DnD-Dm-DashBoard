@@ -674,7 +674,9 @@ io.on('connection', (socket) => {
     }
   });
 
-  // เลือกร่ายเวทจริงจากรายการเวทใน D&D Beyond -> อัปเดตสถานะกำลังร่าย + ยิง 3D School Effect & Sound ทั้งห้อง (Web + OBS)
+  // เลือกร่ายเวทจริงจากรายการเวทใน D&D Beyond -> กติกา D&D 5e Concentration:
+  // - ถ้าร่ายเวท Concentration ใหม่ -> แทนที่ Concentration เดิมทันที
+  // - ถ้าร่ายเวทที่ไม่ใช่ Concentration -> คงเวท Concentration เดิมไว้ไม่ให้หาย (แต่ยังเล่น 3D + เสียงของเวทใหม่)
   socket.on('cast_named_spell', (payload) => {
     try {
       const room = socket.data.room;
@@ -690,8 +692,20 @@ io.on('connection', (socket) => {
         concentration: !!payload.concentration
       };
       if (!activeSpellByRoom.has(room)) activeSpellByRoom.set(room, {});
-      activeSpellByRoom.get(room)[charId] = spellObj;
-      io.to(room).emit('active_spells_init', activeSpellByRoom.get(room));
+      const roomMap = activeSpellByRoom.get(room);
+      const prev = roomMap[charId];
+      // เก็บ/แทนที่บนการ์ดเฉพาะเมื่อเวทใหม่เป็น Concentration หรือยังไม่มี Concentration ค้างอยู่
+      if (spellObj.concentration) {
+        roomMap[charId] = spellObj;
+        io.to(room).emit('active_spells_init', roomMap);
+      } else if (!prev || !prev.concentration) {
+        // ไม่ได้ถือ Concentration อยู่: ไม่ต้องค้างป้ายบนการ์ด (หรือถ้าอยากให้เห็นเฉพาะ Concentration ก็ไม่เขียนทับ)
+        // ลบป้าย non-concentration เก่าออกถ้ามี เพื่อให้ป้ายบนการ์ดหมายถึง Concentration ที่กำลังถืออยู่จริงๆ
+        if (prev && !prev.concentration) {
+          delete roomMap[charId];
+          io.to(room).emit('active_spells_init', roomMap);
+        }
+      }
       io.to(room).emit('named_spell_cast', spellObj);
     } catch (e) {
       console.error('Error handling cast_named_spell:', e.message);

@@ -739,13 +739,14 @@
     const g = c.getContext('2d');
     g.clearRect(0, 0, 256, 256);
     g.fillStyle = colorHex;
-    const fontSize = String(text).length >= 3 ? 98 : 130;
+    const str = String(text);
+    const fontSize = str.length >= 5 ? 62 : (str.length >= 3 ? 88 : 126);
     g.font = `900 ${fontSize}px "JetBrains Mono", monospace`;
     g.textAlign = 'center';
     g.textBaseline = 'middle';
     g.shadowColor = 'rgba(0,0,0,0.88)';
     g.shadowBlur = 12;
-    g.fillText(String(text), 128, 134);
+    g.fillText(str, 128, 134, 224);
     const tex = new THREE.CanvasTexture(c);
     tex.needsUpdate = true;
     return tex;
@@ -2226,6 +2227,166 @@
     }
   }
 
+  // สร้างสัญลักษณ์ตราเวท (Arcane School Sigil Crest) แบบ 2D/3D แยกตามทั้ง 8 School of Magic (แทนรูปทรงเต๋า)
+  function makeSchoolSigilTexture(schoolKey, primaryHex, glowHex) {
+    const c = document.createElement('canvas');
+    c.width = 512; c.height = 512;
+    const g = c.getContext('2d');
+    const cx = 256, cy = 256;
+    g.clearRect(0, 0, 512, 512);
+
+    // วงแหวนอักขระเวทพื้นหลัง
+    const rad = g.createRadialGradient(cx, cy, 24, cx, cy, 220);
+    rad.addColorStop(0, primaryHex + 'cc');
+    rad.addColorStop(0.55, primaryHex + '44');
+    rad.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = rad;
+    g.beginPath(); g.arc(cx, cy, 220, 0, Math.PI * 2); g.fill();
+
+    // วงแหวนวงนอก 2 ชั้น + ขีดรูน 12 ทิศ
+    g.strokeStyle = glowHex;
+    g.shadowColor = primaryHex;
+    g.shadowBlur = 22;
+    g.lineWidth = 7;
+    g.beginPath(); g.arc(cx, cy, 198, 0, Math.PI * 2); g.stroke();
+    g.lineWidth = 3;
+    g.beginPath(); g.arc(cx, cy, 174, 0, Math.PI * 2); g.stroke();
+    for (let i = 0; i < 12; i++) {
+      const a = (i * Math.PI) / 6;
+      g.beginPath();
+      g.moveTo(cx + Math.cos(a) * 176, cy + Math.sin(a) * 176);
+      g.lineTo(cx + Math.cos(a) * 196, cy + Math.sin(a) * 196);
+      g.stroke();
+    }
+
+    // วาดตราประจำแต่ละ School of Magic
+    g.strokeStyle = glowHex;
+    g.fillStyle = glowHex;
+    g.lineWidth = 10;
+    g.lineCap = 'round';
+    g.lineJoin = 'round';
+
+    if (schoolKey === 'evocation') {
+      // เปลวเพลิงและดาวแฉก 8 ทิศ (Sunburst Flame)
+      g.beginPath();
+      for (let i = 0; i < 16; i++) {
+        const a = (i * Math.PI) / 8 - Math.PI / 2;
+        const r = i % 2 === 0 ? 142 : 62;
+        const x = cx + Math.cos(a) * r, y = cy + Math.sin(a) * r;
+        if (i === 0) g.moveTo(x, y); else g.lineTo(x, y);
+      }
+      g.closePath();
+      g.fillStyle = primaryHex + 'aa'; g.fill(); g.stroke();
+      g.beginPath(); g.arc(cx, cy, 34, 0, Math.PI * 2); g.fillStyle = glowHex; g.fill();
+    } else if (schoolKey === 'abjuration') {
+      // โล่เวทมนตร์คุ้มกัน + กากบาทเกราะ
+      g.beginPath();
+      g.moveTo(cx, cy - 130);
+      g.lineTo(cx + 108, cy - 82);
+      g.lineTo(cx + 96, cy + 28);
+      g.quadraticCurveTo(cx + 68, cy + 106, cx, cy + 142);
+      g.quadraticCurveTo(cx - 68, cy + 106, cx - 96, cy + 28);
+      g.lineTo(cx - 108, cy - 82);
+      g.closePath();
+      g.fillStyle = primaryHex + '88'; g.fill(); g.stroke();
+      g.beginPath();
+      g.moveTo(cx, cy - 90); g.lineTo(cx, cy + 98);
+      g.moveTo(cx - 68, cy - 12); g.lineTo(cx + 68, cy - 12);
+      g.stroke();
+    } else if (schoolKey === 'divination') {
+      // ดวงเนตรทิพย์แห่งการทำนาย (All-Seeing Eye)
+      g.beginPath();
+      g.moveTo(cx - 138, cy);
+      g.quadraticCurveTo(cx, cy - 115, cx + 138, cy);
+      g.quadraticCurveTo(cx, cy + 115, cx - 138, cy);
+      g.closePath();
+      g.fillStyle = primaryHex + '66'; g.fill(); g.stroke();
+      g.beginPath(); g.arc(cx, cy, 48, 0, Math.PI * 2); g.stroke();
+      g.beginPath(); g.arc(cx, cy, 20, 0, Math.PI * 2); g.fillStyle = glowHex; g.fill();
+      // รัศมีบน-ล่าง
+      for (const ang of [-Math.PI / 2, -Math.PI / 3, -2 * Math.PI / 3, Math.PI / 2, Math.PI / 3, 2 * Math.PI / 3]) {
+        g.beginPath();
+        g.moveTo(cx + Math.cos(ang) * 95, cy + Math.sin(ang) * 95);
+        g.lineTo(cx + Math.cos(ang) * 142, cy + Math.sin(ang) * 142);
+        g.stroke();
+      }
+    } else if (schoolKey === 'conjuration') {
+      // ประตูมิติอัญเชิญ (ดาวหกแฉก + วังวนพอร์ทัล)
+      for (const dir of [-1, 1]) {
+        g.beginPath();
+        for (let i = 0; i < 3; i++) {
+          const a = (i * 2 * Math.PI) / 3 + (dir === 1 ? -Math.PI / 2 : Math.PI / 2);
+          const x = cx + Math.cos(a) * 136, y = cy + Math.sin(a) * 136;
+          if (i === 0) g.moveTo(x, y); else g.lineTo(x, y);
+        }
+        g.closePath(); g.stroke();
+      }
+      g.beginPath(); g.arc(cx, cy, 46, 0, Math.PI * 2);
+      g.fillStyle = primaryHex + 'bb'; g.fill(); g.stroke();
+    } else if (schoolKey === 'enchantment') {
+      // ดอกบัวมนต์สะกด + คลื่นจิตใจ
+      for (let i = 0; i < 6; i++) {
+        g.save();
+        g.translate(cx, cy);
+        g.rotate((i * Math.PI) / 3);
+        g.beginPath();
+        g.moveTo(0, 0);
+        g.quadraticCurveTo(46, -68, 0, -134);
+        g.quadraticCurveTo(-46, -68, 0, 0);
+        g.fillStyle = primaryHex + '66'; g.fill(); g.stroke();
+        g.restore();
+      }
+      g.beginPath(); g.arc(cx, cy, 26, 0, Math.PI * 2); g.fillStyle = glowHex; g.fill();
+    } else if (schoolKey === 'illusion') {
+      // จันทร์เสี้ยวซ้อนภาพลวงตา + ดาวประกาย
+      g.beginPath(); g.arc(cx - 14, cy, 110, 0.45, Math.PI * 2 - 0.45);
+      g.arc(cx + 38, cy, 88, Math.PI * 2 - 0.65, 0.65, true);
+      g.closePath();
+      g.fillStyle = primaryHex + '99'; g.fill(); g.stroke();
+      // ดาว 4 แฉกด้านขวา
+      g.beginPath();
+      for (let i = 0; i < 8; i++) {
+        const a = (i * Math.PI) / 4;
+        const r = i % 2 === 0 ? 54 : 18;
+        const x = cx + 64 + Math.cos(a) * r, y = cy + Math.sin(a) * r;
+        if (i === 0) g.moveTo(x, y); else g.lineTo(x, y);
+      }
+      g.closePath(); g.fillStyle = glowHex; g.fill();
+    } else if (schoolKey === 'necromancy') {
+      // หัวกะโหลกวิญญาณเรืองแสง (Spectral Skull)
+      g.beginPath();
+      g.arc(cx, cy - 22, 86, Math.PI, 0);
+      g.lineTo(cx + 76, cy + 44);
+      g.lineTo(cx + 46, cy + 110);
+      g.lineTo(cx - 46, cy + 110);
+      g.lineTo(cx - 76, cy + 44);
+      g.closePath();
+      g.fillStyle = primaryHex + '88'; g.fill(); g.stroke();
+      // เบ้าตาและจมูก
+      g.fillStyle = '#090d06';
+      g.beginPath(); g.arc(cx - 32, cy - 10, 22, 0, Math.PI * 2); g.fill();
+      g.beginPath(); g.arc(cx + 32, cy - 10, 22, 0, Math.PI * 2); g.fill();
+      g.beginPath(); g.moveTo(cx, cy + 18); g.lineTo(cx - 12, cy + 46); g.lineTo(cx + 12, cy + 46); g.closePath(); g.fill();
+      // ฟัน
+      g.beginPath();
+      g.moveTo(cx - 22, cy + 78); g.lineTo(cx - 22, cy + 108);
+      g.moveTo(cx, cy + 78); g.lineTo(cx, cy + 108);
+      g.moveTo(cx + 22, cy + 78); g.lineTo(cx + 22, cy + 108);
+      g.stroke();
+    } else {
+      // Transmutation: ตราแปรธาตุ Philosopher's Circle + Triangle + Square
+      g.beginPath();
+      g.moveTo(cx, cy - 134); g.lineTo(cx + 118, cy + 88); g.lineTo(cx - 118, cy + 88); g.closePath();
+      g.fillStyle = primaryHex + '66'; g.fill(); g.stroke();
+      g.strokeRect(cx - 56, cy - 28, 112, 112);
+      g.beginPath(); g.arc(cx, cy + 28, 36, 0, Math.PI * 2); g.stroke();
+    }
+
+    const tex = new THREE.CanvasTexture(c);
+    tex.needsUpdate = true;
+    return tex;
+  }
+
   function showNamedSpellCast({ charName = 'Spellcaster', charClass = '', spellName = 'Spell', level = 0, school = 'Evocation', concentration = false, soundEnabled = true }) {
     ensureStylesAndDom();
     ensureThree();
@@ -2237,53 +2398,37 @@
     const theme = resolveSchoolTheme(school, charClass);
     playSchoolSpellSound(theme.key, level, soundEnabled);
 
+    const primaryHex = '#' + theme.core.toString(16).padStart(6, '0');
+    const sigilTex = makeSchoolSigilTexture(theme.key, primaryHex, theme.text);
+
     dieGroup = new THREE.Group();
-    let coreGeo;
-    if (theme.geo === 'octa') coreGeo = new THREE.OctahedronGeometry(1.02, 0);
-    else if (theme.geo === 'dodeca') coreGeo = new THREE.DodecahedronGeometry(0.98, 0);
-    else if (theme.geo === 'tetra') coreGeo = new THREE.TetrahedronGeometry(1.12, 0);
-    else if (theme.geo === 'box') coreGeo = new THREE.BoxGeometry(1.22, 1.22, 1.22);
-    else coreGeo = new THREE.IcosahedronGeometry(1.0, 0);
 
-    const coreMat = new THREE.MeshStandardMaterial({
-      color: theme.core,
-      emissive: theme.core,
-      emissiveIntensity: 0.55,
-      roughness: 0.22,
-      metalness: 0.65,
-      flatShading: true,
-      transparent: theme.key === 'illusion',
-      opacity: theme.key === 'illusion' ? 0.72 : 1
-    });
-    const coreHolder = new THREE.Group();
-    coreHolder.add(
-      new THREE.Mesh(coreGeo, coreMat),
-      new THREE.LineSegments(new THREE.EdgesGeometry(coreGeo), new THREE.LineBasicMaterial({ color: theme.edge }))
+    // เหรียญตราเวท 3D (Arcane Sigil Medallion) แทนรูปทรงลูกเต๋า!
+    const sigilPlane = new THREE.Mesh(
+      new THREE.PlaneGeometry(2.55, 2.55),
+      new THREE.MeshBasicMaterial({
+        map: sigilTex,
+        transparent: true,
+        side: THREE.DoubleSide,
+        depthWrite: false
+      })
     );
-    dieGroup.add(coreHolder);
+    const sigilHolder = new THREE.Group();
+    sigilHolder.add(sigilPlane);
+    dieGroup.add(sigilHolder);
 
+    // วงแหวนเวท 3D หมุนสวนทางรอบตราเวท
     const r1 = new THREE.Mesh(
-      new THREE.TorusGeometry(1.32, 0.036, 8, 36),
+      new THREE.TorusGeometry(1.38, 0.032, 8, 48),
       new THREE.MeshBasicMaterial({ color: theme.ring })
     );
     const r2 = new THREE.Mesh(
-      new THREE.TorusGeometry(1.52, 0.025, 8, 36),
+      new THREE.TorusGeometry(1.56, 0.022, 8, 48),
       new THREE.MeshBasicMaterial({ color: theme.edge })
     );
-    r1.rotation.x = Math.PI / 2.2;
-    r2.rotation.y = Math.PI / 3;
+    r1.rotation.x = Math.PI / 2.6;
+    r2.rotation.y = Math.PI / 3.2;
     dieGroup.add(r1, r2);
-
-    const badgeTxt = level === 0 ? 'CANTRIP' : `LV ${level}`;
-    const spriteMat = new THREE.SpriteMaterial({
-      map: makeNumberTexture(badgeTxt, theme.text),
-      transparent: true,
-      depthTest: false
-    });
-    faceSprite = new THREE.Sprite(spriteMat);
-    faceSprite.scale.set(1.18, 1.18, 1);
-    faceSprite.position.set(0, 0, 1.36);
-    dieGroup.add(faceSprite);
     threeScene.add(dieGroup);
 
     const stage = document.getElementById('crit-alert-stage');
@@ -2293,19 +2438,19 @@
     document.getElementById('crit-formula').textContent = `${level === 0 ? 'Cantrip' : `Level ${level} Spell`}${concentration ? ' · CONCENTRATION' : ''}`;
 
     const start = performance.now();
-    const spinSpeed = theme.key === 'evocation' ? 0.075 : (theme.key === 'divination' ? 0.025 : 0.045);
     function tick(now) {
       const elapsed = (now - start) / 1000;
-      coreHolder.rotation.y += spinSpeed;
-      coreHolder.rotation.x += spinSpeed * 0.6;
-      r1.rotation.z += theme.key === 'conjuration' ? 0.09 : 0.05;
-      r2.rotation.z -= theme.key === 'conjuration' ? 0.08 : 0.035;
-      r2.rotation.x += 0.02;
-      const pop = elapsed < 0.34
-        ? 0.25 + 0.85 * Math.sin((elapsed / 0.34) * (Math.PI / 2))
-        : 1.0 + Math.sin(elapsed * 4.5) * 0.04;
+      // ตราเวทลอยหมุนพริ้วสวยงาม (หันหน้าโชว์สัญลักษณ์ชัดเจน ไม่เอียงจนมองไม่เห็น)
+      sigilHolder.rotation.y = Math.sin(elapsed * 2.1) * 0.42;
+      sigilHolder.rotation.z = theme.key === 'evocation' || theme.key === 'conjuration' ? elapsed * 0.55 : Math.sin(elapsed * 1.4) * 0.12;
+      r1.rotation.z += theme.key === 'conjuration' ? 0.08 : 0.045;
+      r1.rotation.y += 0.02;
+      r2.rotation.z -= theme.key === 'conjuration' ? 0.07 : 0.035;
+      r2.rotation.x += 0.022;
+      const pop = elapsed < 0.36
+        ? 0.22 + 0.85 * Math.sin((elapsed / 0.36) * (Math.PI / 2))
+        : 1.0 + Math.sin(elapsed * 3.8) * 0.04;
       dieGroup.scale.setScalar(pop);
-      faceSprite.material.opacity = elapsed > 0.22 ? Math.min(1, (elapsed - 0.22) * 3.5) : 0;
       threeRenderer.render(threeScene, threeCam);
       critAnimId = requestAnimationFrame(tick);
     }
