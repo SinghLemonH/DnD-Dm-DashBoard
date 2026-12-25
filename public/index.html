@@ -31,8 +31,8 @@
     <div class="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
       <div class="min-w-0">
         <div class="text-[11px] uppercase tracking-[0.22em] font-bold mb-1" style="color:#f0b854;">Hoard of the Dragon Queen · The Rise of Tiamat</div>
-        <h1 class="display arcane-title text-2xl md:text-3xl flex flex-wrap items-center gap-3 whitespace-nowrap">
-          <span class="ico-wrap" data-ico="dragon" data-ico-size="28" style="color:#f0b854;"></span> Tyranny of Dragons
+        <h1 class="display arcane-title text-xl sm:text-2xl md:text-3xl flex flex-wrap items-center gap-2 sm:gap-3">
+          <span class="ico-wrap" data-ico="dragon" data-ico-size="26" style="color:#f0b854;"></span> Tyranny of Dragons
           <span class="badge badge-live">LIVE</span>
         </h1>
         <div class="flex flex-wrap items-center gap-3 mt-1.5 text-xs">
@@ -61,7 +61,7 @@
       </div>
     </div>
     <div class="relative z-10 flex flex-wrap items-center gap-2 pt-3 border-t" style="border-color:rgba(240,184,84,0.22);">
-      <input id="campaign-id-input" type="text" placeholder="Campaign ID e.g. 7211170" class="px-3 py-1.5 text-xs w-44" />
+      <input id="campaign-id-input" type="text" placeholder="Campaign ID e.g. 7211170" class="px-3 py-1.5 text-xs flex-1 sm:flex-none sm:w-44 min-w-[140px]" />
       <button onclick="loadCampaign()" id="load-campaign-btn" class="btn btn-violet px-3 py-1.5 text-xs">Load</button>
       <button onclick="syncNow()" id="sync-now-btn" class="btn btn-arcane px-3 py-1.5 text-xs inline-flex items-center gap-1.5"><span class="ico-wrap" data-ico="sync" data-ico-size="13"></span> Sync</button>
       <button onclick="openApiSetup()" class="btn px-3 py-1.5 text-xs inline-flex items-center gap-1.5"><span class="ico-wrap" data-ico="gear" data-ico-size="13"></span> API</button>
@@ -76,7 +76,7 @@
   <div class="rule mb-8"></div>
 
   <section id="party-section" class="mb-4">
-    <div class="flex items-center justify-between mb-3">
+    <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
       <h2 class="heading text-lg flex items-center gap-2"><span class="ico-wrap" data-ico="shield" data-ico-size="18"></span> The Party</h2>
       <div class="flex items-center gap-2 flex-wrap">
         <div id="hidden-players-tray" class="flex flex-wrap gap-2"></div>
