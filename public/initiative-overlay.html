@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DM DnD OBS Initiative Order</title>
+  <script src="/socket.io/socket.io.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;800&family=Inter:wght@500;600;700;800&family=JetBrains+Mono:wght@600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%;
+      height: 100%;
+      background: transparent !important;
+      overflow: hidden;
+      font-family: 'Inter', system-ui, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      user-select: none;
+    }
+
+    :root {
+      --bg: rgba(24, 16, 10, 0.88);
+      --bg-row: rgba(34, 23, 14, 0.86);
+      --bg-active: rgba(68, 44, 16, 0.96);
+      --border: rgba(196, 148, 72, 0.45);
+      --gold: #f0be52;
+      --ink: #f6ead4;
+      --dim: #bfa886;
+      --player: #4ade80;
+      --monster: #f87171;
+      --shadow: 0 6px 18px rgba(0, 0, 0, 0.5), 2px 2px 0 rgba(0, 0, 0, 0.6);
+    }
+
+    body.theme-parchment {
+      --bg: rgba(244, 230, 200, 0.94);
+      --bg-row: rgba(236, 219, 182, 0.92);
+      --bg-active: rgba(252, 236, 184, 0.98);
+      --border: #6e4a25;
+      --gold: #b87a14;
+      --ink: #26170b;
+      --dim: #6b4b2b;
+      --player: #15803d;
+      --monster: #b91c1c;
+      --shadow: 0 5px 14px rgba(0, 0, 0, 0.32), 2px 2px 0 rgba(36, 21, 8, 0.55);
+    }
+
+    #init-anchor {
+      position: fixed;
+      z-index: 10;
+      width: 248px;
+      transition: opacity 0.3s ease, transform 0.3s ease;
+    }
+    body.pos-top-right    #init-anchor { top: 16px; right: 16px; transform-origin: top right; }
+    body.pos-top-left     #init-anchor { top: 16px; left: 16px; transform-origin: top left; }
+    body.pos-bottom-right #init-anchor { bottom: 16px; right: 16px; transform-origin: bottom right; }
+    body.pos-bottom-left  #init-anchor { bottom: 16px; left: 16px; transform-origin: bottom left; }
+
+    #init-anchor.is-empty {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .init-panel {
+      background: var(--bg);
+      border: 1.5px solid var(--border);
+      border-radius: 8px;
+      box-shadow: var(--shadow);
+      overflow: hidden;
+      color: var(--ink);
+    }
+
+    .init-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 7px 10px;
+      border-bottom: 1.5px solid var(--border);
+      background: rgba(0, 0, 0, 0.22);
+    }
+    body.theme-parchment .init-header {
+      background: rgba(110, 74, 37, 0.12);
+    }
+    .init-title {
+      font-family: 'Cinzel', Georgia, serif;
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      color: var(--gold);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .init-round {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 10px;
+      font-weight: 800;
+      padding: 1px 6px;
+      border-radius: 4px;
+      background: rgba(240, 190, 82, 0.16);
+      border: 1px solid var(--gold);
+      color: var(--gold);
+    }
+
+    .init-list {
+      padding: 6px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .init-row {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      padding: 5px 7px;
+      border-radius: 5px;
+      background: var(--bg-row);
+      border: 1px solid transparent;
+      border-left: 3px solid var(--dim);
+      transition: transform 0.22s ease, background 0.22s ease, border-color 0.22s ease, opacity 0.22s ease;
+    }
+    .init-row.is-player  { border-left-color: var(--player); }
+    .init-row.is-monster { border-left-color: var(--monster); }
+
+    .init-row.is-active {
+      background: var(--bg-active);
+      border-color: var(--gold);
+      border-left-width: 4px;
+      border-left-color: var(--gold);
+      transform: translateX(-4px);
+      box-shadow: 0 2px 10px rgba(240, 190, 82, 0.25);
+    }
+
+    .init-row.is-dead {
+      opacity: 0.4;
+      filter: grayscale(0.8);
+    }
+    .init-row.is-dead .row-name {
+      text-decoration: line-through;
+    }
+
+    .turn-arrow {
+      width: 10px;
+      font-size: 9px;
+      color: var(--gold);
+      flex-shrink: 0;
+      text-align: center;
+      opacity: 0;
+    }
+    .init-row.is-active .turn-arrow {
+      opacity: 1;
+    }
+
+    .row-init {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      font-weight: 800;
+      min-width: 22px;
+      height: 22px;
+      border-radius: 4px;
+      background: rgba(0, 0, 0, 0.35);
+      border: 1px solid var(--border);
+      color: var(--gold);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    body.theme-parchment .row-init {
+      background: #2b1a0e;
+      color: #f4d384;
+    }
+
+    .row-main {
+      flex: 1;
+      min-width: 0;
+    }
+    .row-name {
+      font-size: 11.5px;
+      font-weight: 700;
+      line-height: 1.2;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .row-sub {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 3px;
+      margin-top: 2px;
+    }
+
+    .row-tag {
+      font-size: 8px;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      padding: 0 4px;
+      line-height: 13px;
+      border-radius: 3px;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+    }
+    .tag-bloodied { background: rgba(220, 38, 38, 0.22); border-color: #ef4444; color: #fca5a5; }
+    .tag-down     { background: rgba(220, 38, 38, 0.3);  border-color: #ef4444; color: #fecaca; }
+    .tag-dead     { background: rgba(120, 120, 120, 0.25); border-color: #9ca3af; color: #d1d5db; }
+    .tag-cond     { background: rgba(245, 158, 11, 0.2); border-color: #f59e0b; color: #fde68a; }
+    body.theme-parchment .tag-bloodied,
+    body.theme-parchment .tag-down { color: #991b1b; }
+    body.theme-parchment .tag-cond { color: #92400e; }
+  </style>
+</head>
+<body class="pos-top-right">
+  <div id="init-anchor" class="is-empty">
+    <div class="init-panel">
+      <div class="init-header">
+        <div class="init-title">
+          <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 17.5 3 6V3h3l11.5 11.5"/><path d="m13 19 6-6M16 16l4 4M19 21l2-2"/></svg>
+          INITIATIVE
+        </div>
+        <div id="init-round-pill" class="init-round">RD 1</div>
+      </div>
+      <div id="init-list" class="init-list"></div>
+    </div>
+  </div>
+
+  <script>
+    const params = new URLSearchParams(window.location.search);
+    const ROOM = (params.get('room') || '').trim();
+    const POS = (params.get('pos') || 'top-right').toLowerCase();
+    const THEME = (params.get('theme') || 'dark').toLowerCase();
+    const SCALE = Math.max(0.5, Math.min(1.6, parseFloat(params.get('scale') || '1') || 1));
+
+    document.body.className = `pos-${POS}${THEME === 'parchment' ? ' theme-parchment' : ''}`;
+    if (SCALE !== 1) {
+      document.getElementById('init-anchor').style.transform = `scale(${SCALE})`;
+    }
+
+    function esc(s) {
+      return String(s || '').replace(/[&<>"']/g, ch => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[ch]));
+    }
+
+    function renderTracker(state) {
+      const anchor = document.getElementById('init-anchor');
+      const listEl = document.getElementById('init-list');
+      const roundEl = document.getElementById('init-round-pill');
+
+      const combatants = (state && Array.isArray(state.combatants)) ? state.combatants : [];
+      if (combatants.length === 0) {
+        anchor.classList.add('is-empty');
+        listEl.innerHTML = '';
+        return;
+      }
+
+      anchor.classList.remove('is-empty');
+      roundEl.textContent = `RD ${state.roundNumber || 1}`;
+
+      const activeIdx = Math.max(0, Math.min(combatants.length - 1, parseInt(state.currentTurnIndex, 10) || 0));
+
+      listEl.innerHTML = combatants.map((c, idx) => {
+        const isActive = idx === activeIdx;
+        const isMonster = c.type === 'monster';
+        const hp = Number(c.hp);
+        const maxHp = Number(c.maxHp);
+        const isDead = !!c.isDead || (isMonster && Number.isFinite(hp) && hp <= 0);
+        const isDown = !isDead && (!!c.isDown || (!isMonster && Number.isFinite(hp) && hp <= 0));
+        const isBloodied = isMonster && !isDead && Number.isFinite(hp) && Number.isFinite(maxHp) && maxHp > 0 && hp <= maxHp / 2;
+
+        const tags = [];
+        if (isDead) tags.push('<span class="row-tag tag-dead">DEAD</span>');
+        else if (isDown) tags.push('<span class="row-tag tag-down">DOWN</span>');
+        else if (isBloodied) tags.push('<span class="row-tag tag-bloodied">BLOODIED</span>');
+
+        if (Array.isArray(c.conditions) && c.conditions.length > 0) {
+          c.conditions.slice(0, 2).forEach(cond => {
+            const label = typeof cond === 'string' ? cond : (cond && cond.name) || '';
+            if (label) tags.push(`<span class="row-tag tag-cond">${esc(label)}</span>`);
+          });
+        }
+
+        return `
+          <div class="init-row ${isMonster ? 'is-monster' : 'is-player'}${isActive ? ' is-active' : ''}${isDead ? ' is-dead' : ''}">
+            <span class="turn-arrow">▶</span>
+            <span class="row-init">${esc(c.initiative ?? 0)}</span>
+            <div class="row-main">
+              <div class="row-name">${esc(c.name || 'Unknown')}</div>
+              ${tags.length ? `<div class="row-sub">${tags.join('')}</div>` : ''}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    const socket = io();
+    socket.on('connect', () => {
+      if (ROOM) socket.emit('join_room', { room: ROOM });
+    });
+    socket.on('tracker_init', renderTracker);
+    socket.on('tracker_update', renderTracker);
+  </script>
+</body>
+</html>

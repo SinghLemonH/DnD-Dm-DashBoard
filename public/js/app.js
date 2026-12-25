@@ -94,6 +94,17 @@ const socket = io();
         .catch(() => alert('ลิงก์ OBS Party HUD:\n' + link));
     }
 
+    // คัดลอกลิงก์ OBS Initiative Order (มุมขวาบน พื้นใส เรียบง่าย ซ่อนอัตโนมัติตอนยังไม่ได้สู้)
+    function copyInitiativeHudLink() {
+      const url = new URL('/initiative-overlay.html', window.location.origin);
+      if (window.__room) url.searchParams.set('room', window.__room);
+      url.searchParams.set('pos', 'top-right');
+      const link = url.toString();
+      navigator.clipboard.writeText(link)
+        .then(() => alert(`⚔️ คัดลอกลิงก์ OBS Initiative Order (มุมขวาบน) แล้ว!\n\n${link}\n\nวางใน OBS → Browser Source (แนะนำ 1920x1080)\n• ตอนยังไม่เริ่มสู้จะซ่อนพื้นใสให้อัตโนมัติ\n• ไม่โชว์เลข HP มอนสเตอร์ (โชว์แค่ BLOODIED / DEAD)\n• เติม &theme=parchment เพื่อใช้ธีมกระดาษ หรือ &scale=0.9 เพื่อย่อขนาด`))
+        .catch(() => alert('ลิงก์ OBS Initiative Order:\n' + link));
+    }
+
     // ============================================================
     // 🦉 น้อง Owlbear Shared Command (1 ครั้ง/รอบ — ซิงค์ทั้งห้อง)
     // ============================================================
