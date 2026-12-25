@@ -648,6 +648,19 @@ io.on('connection', (socket) => {
         map[charId] = next;
       }
       io.to(room).emit('turn_economy_init', map);
+
+      // ส่ง Pop-up Alert แจ้งเตือนตอนจ่ายหรือคืน Action / Bonus Action / Reaction ให้ทุกคนในห้อง (Web + OBS)
+      const slot = ['action', 'bonus', 'reaction'].includes(payload.slot) ? payload.slot : null;
+      const resetChar = !!payload.resetChar;
+      if (slot || resetChar) {
+        io.to(room).emit('turn_economy_event', {
+          charId,
+          charName: String(payload.charName || 'Adventurer').slice(0, 60),
+          slot,
+          isUsed: slot ? !!next[slot] : false,
+          resetChar
+        });
+      }
     } catch (e) {
       console.error('Error handling turn_economy_update:', e.message);
     }

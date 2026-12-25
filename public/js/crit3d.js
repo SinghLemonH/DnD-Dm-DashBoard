@@ -423,6 +423,20 @@
         .web-roll-toast.is-zen .web-toast-total { color: #1f6b43; font-size: 20px; }
         html[data-theme="midnight"] .web-roll-toast.is-zen .web-toast-total { color: #86efac; }
 
+        /* Turn Economy Pop-up Alert Toast (Action / Bonus / Reaction) */
+        .web-roll-toast.is-econ-action   { border-color: #9e1f1f; border-left-color: #d93838; }
+        .web-roll-toast.is-econ-bonus    { border-color: #9c630c; border-left-color: #ebb038; }
+        .web-roll-toast.is-econ-reaction { border-color: #1b4f94; border-left-color: #2f7ad1; }
+        .web-roll-toast.is-econ-action .web-toast-die   { background: #5c1414; border-color: #ef4444; color: #fecaca; animation: none; }
+        .web-roll-toast.is-econ-bonus .web-toast-die    { background: #4f3108; border-color: #f59e0b; color: #fde68a; animation: none; }
+        .web-roll-toast.is-econ-reaction .web-toast-die { background: #102a52; border-color: #60a5fa; color: #bfdbfe; animation: none; }
+        .web-roll-toast.is-econ-action .web-toast-total   { font-size: 13px; color: #b91c1c; }
+        .web-roll-toast.is-econ-bonus .web-toast-total    { font-size: 13px; color: #a16207; }
+        .web-roll-toast.is-econ-reaction .web-toast-total { font-size: 13px; color: #1d4ed8; }
+        html[data-theme="midnight"] .web-roll-toast.is-econ-action .web-toast-total   { color: #fca5a5; }
+        html[data-theme="midnight"] .web-roll-toast.is-econ-bonus .web-toast-total    { color: #fde68a; }
+        html[data-theme="midnight"] .web-roll-toast.is-econ-reaction .web-toast-total { color: #93c5fd; }
+
         /* ---- Fighter ACTION SURGE (War-Stomp + UI Gravity Drop & Smooth Snap-back) & SECOND WIND ---- */
         #crit-alert-stage.mode-surge .crit-rays {
           opacity: 1;
@@ -1967,9 +1981,67 @@
     }
   }
 
+  function showTurnEconToast({ charName = 'Adventurer', slot = 'action', isUsed = true, resetChar = false, soundEnabled = true }) {
+    ensureStylesAndDom();
+    playTurnEconSound(resetChar ? 'bonus' : slot, !resetChar && isUsed, soundEnabled);
+
+    let stack = document.getElementById('web-dice-toast-stack');
+    if (!stack) {
+      stack = document.createElement('div');
+      stack.id = 'web-dice-toast-stack';
+      document.body.appendChild(stack);
+    }
+
+    const ICONS = {
+      action: '<svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 17.5 3 6V3h3l11.5 11.5"/><path d="m13 19 6-6M16 16l4 4M19 21l2-2"/></svg>',
+      bonus: '<svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>',
+      reaction: '<svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>',
+      reset: '<svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>'
+    };
+    const NAMES = { action: 'Action', bonus: 'Bonus Action', reaction: 'Reaction' };
+
+    const card = document.createElement('div');
+    if (resetChar) {
+      card.className = 'web-roll-toast is-zen';
+      card.innerHTML = `
+        <div class="web-toast-die">${ICONS.reset}</div>
+        <div class="web-toast-meta">
+          <div class="web-toast-head">
+            <span class="web-toast-name">${escapeHtml(charName)}</span>
+            <span class="web-toast-tag">TURN RESET</span>
+          </div>
+          <div class="web-toast-sub">คืนค่า Action · Bonus · Reaction ครบพร้อมใช้</div>
+        </div>
+        <div class="web-toast-total" style="font-size:13px;">READY</div>
+      `;
+    } else {
+      const label = NAMES[slot] || 'Action';
+      const toneClass = isUsed ? `is-econ-${slot}` : 'is-zen';
+      card.className = `web-roll-toast ${toneClass}`;
+      card.innerHTML = `
+        <div class="web-toast-die">${ICONS[slot] || ICONS.action}</div>
+        <div class="web-toast-meta">
+          <div class="web-toast-head">
+            <span class="web-toast-name">${escapeHtml(charName)}</span>
+            <span class="web-toast-tag">${isUsed ? 'SPENT' : 'RESTORED'}</span>
+          </div>
+          <div class="web-toast-sub">${isUsed ? `จ่าย ${label} แล้ว` : `คืนค่า ${label} กลับมาพร้อมใช้`}</div>
+        </div>
+        <div class="web-toast-total">${isUsed ? 'USED' : 'READY'}</div>
+      `;
+    }
+
+    stack.appendChild(card);
+    while (stack.children.length > 3) stack.firstElementChild.remove();
+    setTimeout(() => {
+      card.classList.add('leaving');
+      setTimeout(() => card.remove(), 420);
+    }, 3200);
+  }
+
   window.Crit3D = {
     show, triggerFromEntry, show2DToast, showSpellCast, showManaRestore,
     showRageBurst, showRageCalmRestore, setRageFireBorder, showFighterSkill, triggerUiStompQuake,
-    playTurnEconSound, setVolume, getVolume
+    playTurnEconSound, showTurnEconToast, setVolume, getVolume
   };
 })();

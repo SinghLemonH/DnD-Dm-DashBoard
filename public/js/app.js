@@ -786,6 +786,10 @@ const socket = io();
       const st = turnEconomyMap[String(charId)];
       return st ? { action: !!st.action, bonus: !!st.bonus, reaction: !!st.reaction } : { action: false, bonus: false, reaction: false };
     }
+    function getCharNameById(charId) {
+      const c = (window.__lastCharacters || []).find(ch => String(ch.id) === String(charId));
+      return (c && c.name) || 'Adventurer';
+    }
     function toggleTurnEconomy(charId, slot) {
       const id = String(charId);
       const cur = getCharTurnEconomy(id);
@@ -793,11 +797,11 @@ const socket = io();
       if (!cur.action && !cur.bonus && !cur.reaction) delete turnEconomyMap[id];
       else turnEconomyMap[id] = cur;
       window.__lastEconAnim = { id, slot, ts: Date.now() };
-      if (window.Crit3D && window.Crit3D.playTurnEconSound) {
-        window.Crit3D.playTurnEconSound(slot, cur[slot], isSoundEnabled());
-      }
+      const charName = getCharNameById(id);
       if (window.__room) {
-        socket.emit('turn_economy_update', { charId: id, ...cur });
+        socket.emit('turn_economy_update', { charId: id, charName, slot, ...cur });
+      } else if (window.Crit3D && window.Crit3D.showTurnEconToast) {
+        window.Crit3D.showTurnEconToast({ charName, slot, isUsed: cur[slot], soundEnabled: isSoundEnabled() });
       }
       if (window.__lastCharacters) renderCharacters(window.__lastCharacters);
     }
@@ -805,11 +809,18 @@ const socket = io();
       const id = String(charId);
       delete turnEconomyMap[id];
       window.__lastEconAnim = null;
+      const charName = getCharNameById(id);
       if (window.__room) {
-        socket.emit('turn_economy_update', { charId: id, action: false, bonus: false, reaction: false });
+        socket.emit('turn_economy_update', { charId: id, charName, resetChar: true, action: false, bonus: false, reaction: false });
+      } else if (window.Crit3D && window.Crit3D.showTurnEconToast) {
+        window.Crit3D.showTurnEconToast({ charName, resetChar: true, soundEnabled: isSoundEnabled() });
       }
       if (window.__lastCharacters) renderCharacters(window.__lastCharacters);
     }
+    socket.on('turn_economy_event', (ev) => {
+      if (!ev || !window.Crit3D || !window.Crit3D.showTurnEconToast) return;
+      window.Crit3D.showTurnEconToast({ ...ev, soundEnabled: isSoundEnabled() });
+    });
     function renderTurnEconomyBar(char) {
       const id = String(char.id);
       const st = getCharTurnEconomy(id);

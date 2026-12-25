@@ -316,6 +316,11 @@
     window.Crit3D.showFighterSkill({ ...ev, soundEnabled });
   });
 
+  socket.on('turn_economy_event', (ev) => {
+    if (!ev || !window.Crit3D || !window.Crit3D.showTurnEconToast) return;
+    window.Crit3D.showTurnEconToast({ ...ev, soundEnabled });
+  });
+
   window.simFighter = function (skill, action) {
     if (!window.Crit3D || !window.Crit3D.showFighterSkill) return;
     window.Crit3D.showFighterSkill({
