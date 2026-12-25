@@ -633,7 +633,7 @@ const socket = io();
       } catch (e) {}
     }
 
-    function showWeaponSwapAlert(charName, hands) {
+    function showWeaponSwapAlert(charName, hands, costAction = true) {
       playWeaponSwapCue();
       let wrap = document.getElementById('swap-alert-stack');
       if (!wrap) {
@@ -647,10 +647,15 @@ const socket = io();
       const esc = (s) => String(s || '').replace(/[&<>"']/g, ch => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[ch]));
       const toast = document.createElement('div');
       toast.className = 'swap-alert-toast';
+      if (!costAction) {
+        toast.style.borderColor = 'var(--emerald)';
+        toast.style.borderLeftColor = 'var(--emerald)';
+      }
+      const badgeStyle = costAction ? '' : 'style="background:var(--emerald);color:#ffffff;"';
       toast.innerHTML = `
-        <div class="swap-alert-badge">-1 ACTION</div>
+        <div class="swap-alert-badge" ${badgeStyle}>${costAction ? '-1 ACTION' : 'สลับของ'}</div>
         <div class="min-w-0 flex-1">
-          <div class="text-sm font-bold flex items-center gap-1.5" style="color:var(--ink);">${dndIco('swords', 14)} ${esc(charName)} สลับของในมือ!</div>
+          <div class="text-sm font-bold flex items-center gap-1.5" style="color:var(--ink);">${dndIco('swords', 14)} ${esc(charName)} ${costAction ? 'สลับของในมือ!' : 'หยิบของเข้ามือ'}</div>
           <div class="text-xs mt-0.5" style="color:var(--ink-dim);">${esc(desc)}</div>
         </div>
       `;
@@ -704,18 +709,22 @@ const socket = io();
 
       const next = { mode, left, right, twoHand };
       const changed = prev.mode !== next.mode || prev.left !== next.left || prev.right !== next.right || prev.twoHand !== next.twoHand;
-      const hadSomethingBefore = !!(prev.left || prev.right || prev.twoHand);
-      // ถ้าก่อนหน้านี้มือเปล่าอยู่แล้ว (ทั้งสองมือว่าง) การหยิบ/ชักอาวุธครั้งแรกไม่เสีย Action!
-      const swapped = changed && hadSomethingBefore;
+      // เช็กว่ามีการ "เปลี่ยนแทนที่ของที่ถืออยู่แล้ว" หรือไม่ (ถ้าหยิบใส่มือที่ว่างอยู่ ไม่เสีย Action!)
+      const replacedLeft = !!(prev.left && prev.left !== next.left);
+      const replacedRight = !!(prev.right && prev.right !== next.right);
+      const replaced2h = !!(prev.twoHand && prev.twoHand !== next.twoHand);
+      const switchedTo2hWhileHolding = next.mode === '2h' && prev.mode === '1h' && !!(prev.left || prev.right);
+      const costAction = changed && (replacedLeft || replacedRight || replaced2h || switchedTo2hWhileHolding);
+      const swapped = changed;
 
       handsStateMap[id] = next;
       saveLocalHands();
       openHandsEditors.delete(id);
 
       if (window.__room) {
-        socket.emit('hands_update', { charId: id, charName, hands: next, swapped });
+        socket.emit('hands_update', { charId: id, charName, hands: next, swapped, costAction });
       } else {
-        if (swapped) showWeaponSwapAlert(charName, next);
+        if (swapped) showWeaponSwapAlert(charName, next, costAction);
       }
       if (window.__lastCharacters) renderCharacters(window.__lastCharacters);
     }
@@ -1377,7 +1386,7 @@ const socket = io();
       handsStateMap[String(payload.charId)] = payload.hands;
       saveLocalHands();
       if (payload.swapped) {
-        showWeaponSwapAlert(payload.charName || 'Adventurer', payload.hands);
+        showWeaponSwapAlert(payload.charName || 'Adventurer', payload.hands, !!payload.costAction);
       }
       if (window.__lastCharacters) renderCharacters(window.__lastCharacters);
     });

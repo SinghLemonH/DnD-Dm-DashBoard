@@ -581,7 +581,8 @@ io.on('connection', (socket) => {
         charId,
         charName: String(payload.charName || 'Adventurer').slice(0, 60),
         hands: clean,
-        swapped: !!payload.swapped
+        swapped: !!payload.swapped,
+        costAction: !!payload.costAction
       });
     } catch (e) {
       console.error('Error handling hands_update:', e.message);
