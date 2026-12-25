@@ -276,6 +276,7 @@ const owlbearUsedByRoom = new Map(); // roomCode -> boolean (Shared Command: 1 �
 const partyStashByRoom = new Map(); // roomCode -> { coins: { pp, gp, sp, cp }, items: [] }
 const handsStateByRoom = new Map(); // roomCode -> { [charId]: { mode: '1h'|'2h', left, right, twoHand } }
 const acOverridesByRoom = new Map(); // roomCode -> { [charId]: number }
+const turnEconomyByRoom = new Map(); // roomCode -> { [charId]: { action: boolean, bonus: boolean, reaction: boolean } } (true = จ่ายแล้ว)
 const rageStateByRoom = new Map(); // roomCode -> { [charId]: { used, max, active } }
 const xinSkillsByRoom = new Map(); // roomCode -> { dashUsed: boolean, ultUsed: boolean }
 const MAX_TRACKER_COMBATANTS = 60;
@@ -358,6 +359,7 @@ io.on('connection', (socket) => {
       socket.emit('stash_init', partyStashByRoom.get(room) || null);
       socket.emit('hands_init', handsStateByRoom.get(room) || {});
       socket.emit('ac_overrides_init', acOverridesByRoom.get(room) || {});
+      socket.emit('turn_economy_init', turnEconomyByRoom.get(room) || {});
       socket.emit('rage_init', rageStateByRoom.get(room) || {});
       socket.emit('xin_skills_init', xinSkillsByRoom.get(room) || { dashUsed: false, ultUsed: false });
       socket.emit('auth_status', characterRoutes.getAuthStatus());
@@ -433,10 +435,14 @@ io.on('connection', (socket) => {
       trackerStateByRoom.set(room, state);
       socket.to(room).emit('tracker_update', state);
 
-      // เมื่อขึ้นรอบใหม่ (roundNumber เปลี่ยน) รีเซ็ตสิทธิ์น้อง Owlbear ให้อัตโนมัติ
-      if (prev && state.roundNumber !== prev.roundNumber && owlbearUsedByRoom.get(room)) {
-        owlbearUsedByRoom.set(room, false);
-        io.to(room).emit('owlbear_state', { used: false });
+      // เมื่อขึ้นรอบใหม่ (roundNumber เปลี่ยน) รีเซ็ตสิทธิ์น้อง Owlbear และ Action/Bonus/Reaction ของทุกคนให้อัตโนมัติ
+      if (prev && state.roundNumber !== prev.roundNumber) {
+        if (owlbearUsedByRoom.get(room)) {
+          owlbearUsedByRoom.set(room, false);
+          io.to(room).emit('owlbear_state', { used: false });
+        }
+        turnEconomyByRoom.set(room, {});
+        io.to(room).emit('turn_economy_init', {});
       }
     } catch (e) {
       console.error('Error handling tracker_update:', e.message);
@@ -614,6 +620,36 @@ io.on('connection', (socket) => {
       io.to(room).emit('ac_overrides_init', map);
     } catch (e) {
       console.error('Error handling ac_override_update:', e.message);
+    }
+  });
+
+  // ซิงค์สถานะการจ่าย Action / Bonus Action / Reaction (Manual) ภายในห้องเดียวกัน (Web + OBS Party HUD)
+  socket.on('turn_economy_update', (payload) => {
+    try {
+      const room = socket.data.room;
+      if (!room || !payload || typeof payload !== 'object') return;
+      if (payload.resetAll) {
+        turnEconomyByRoom.set(room, {});
+        io.to(room).emit('turn_economy_init', {});
+        return;
+      }
+      if (!payload.charId) return;
+      const charId = String(payload.charId).slice(0, 40);
+      if (!turnEconomyByRoom.has(room)) turnEconomyByRoom.set(room, {});
+      const map = turnEconomyByRoom.get(room);
+      const next = {
+        action: !!payload.action,
+        bonus: !!payload.bonus,
+        reaction: !!payload.reaction
+      };
+      if (!next.action && !next.bonus && !next.reaction) {
+        delete map[charId];
+      } else {
+        map[charId] = next;
+      }
+      io.to(room).emit('turn_economy_init', map);
+    } catch (e) {
+      console.error('Error handling turn_economy_update:', e.message);
     }
   });
 

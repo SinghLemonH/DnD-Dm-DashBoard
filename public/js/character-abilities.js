@@ -166,21 +166,27 @@
       match: 'xin zhao',
       displayName: 'Xin Zhao',
       subtitle: 'Human · Fighter (Champion) Lv.5',
-      note: 'Improved Critical (ทอย 19-20 โจมตีติดคริ!) · Extra Attack (ตี 2 ครั้ง) · สกิลเฉพาะตัวสายหอก (LoL Homebrew)',
+      note: 'Improved Critical (19-20 โจมตีติดคริ!) · Extra Attack (ตี 2 ครั้ง) · Feats: Great Weapon Master + Polearm Master (สายหอก Glaive +1 ระยะ Reach 10 ft.)',
       actions: [
-        { name: 'Extra Attack (โจมตี 2 ครั้ง)', tag: 'Crit 19-20!', desc: 'แทงหอกหรือยิงธนูได้ 2 ครั้งต่อ 1 Action (ทอย 19 หรือ 20 ตอนโจมตี = Critical Hit ทันที!)' },
+        { name: 'Extra Attack · Glaive, +1 (โจมตี 2 ครั้ง)', tag: 'Reach 10 ft. · Crit 19-20!', desc: 'แทง/ฟาดด้วย Glaive +1 ได้ 2 ครั้งต่อ 1 Action (ทอย 19 หรือ 20 ตอนโจมตี = Critical Hit ทันที!)' },
+        { name: 'Heavy Weapon Mastery (Great Weapon Master)', tag: 'GWM Feat · Heavy', desc: 'ทุกครั้งที่โจมตีโดนด้วยอาวุธ Heavy (Glaive +1) ในเทิร์นตัวเอง บวกดาเมจเพิ่ม +Proficiency (+3) (หรือเลือก -5 Hit แลก +10 Dmg ตามกติกา 2014)' },
         { name: 'Dash Attack (พุ่งแทง)', tag: '1 ครั้ง / Short Rest', desc: 'พุ่งเข้าโจมตีศัตรูในระยะ 15 ฟุตทันที' },
         { name: 'Crescent Guard (อันติของ Xin Zhao)', tag: '1 ครั้ง / Short Rest', desc: 'กวาดหอกเลือกศัตรู 1 ตัวให้อยู่ในวงอันติ ส่วนศัตรูตัวอื่นทั้งหมดถูกปัดกระเด็นออก 20 ฟุต · คนที่อยู่นอกระยะ 20 ฟุตไม่สามารถโจมตีหรือยิงเข้าได้ 1 เทิร์น!' },
-        { name: 'Action Surge (เร่งแอคชั่นเพิ่ม)', tag: '1 ครั้ง / Short Rest', desc: 'ได้ Action เพิ่มอีก 1 เต็มๆ ในเทิร์นนี้ (รวมตีได้สูงสุด 4 ครั้งในเทิร์นเดียว!)' },
+        { name: 'Action Surge (เร่งแอคชั่นเพิ่ม)', tag: '1 ครั้ง / Short Rest', desc: 'ได้ Action เพิ่มอีก 1 เต็มๆ ในเทิร์นนี้ (รวมตีได้สูงสุด 4 ครั้ง + โบนัสฟาดด้ามหอกอีก 1 = 5 ฮิต!)' },
         { name: 'Grapple / Shove', tag: 'แทน 1 การโจมตี', desc: 'ผลักศัตรูล้ม Prone หรือจับล็อกแล้วแทงซ้ำ' }
       ],
       bonusActions: [
+        { name: 'Pole Strike (Polearm Master)', tag: 'PAM Feat · 1d4 + STR', desc: 'หลังใช้ Attack Action ด้วย Glaive +1 ใช้ Bonus Action ฟาดด้ามหอกเพิ่มได้อีก 1 ครั้ง (1d4 + STR Bludgeoning · ติดคริที่ 19-20 และนับคอมโบ 3 ฮิตด้วย!)' },
+        { name: 'Hew (Great Weapon Master)', tag: 'GWM Feat · เมื่อคริ/ฆ่า', desc: 'เมื่อติด Critical Hit (19-20!) หรือฆ่าศัตรูเหลือ 0 HP ใช้ Bonus Action ฟาด Glaive +1 เต็มแรงเพิ่มได้อีก 1 ครั้ง!' },
         { name: 'Second Wind (ฮีลตัวเอง)', tag: '1 ครั้ง / Short Rest', desc: 'ฟื้น HP ตัวเองทันที 1d10 + 5 (Fighter Lv)' }
       ],
       reactions: [
-        { name: 'Opportunity Attack', tag: 'Melee (Crit 19-20)', desc: 'แทงศัตรูที่เดินหนีออกนอกระยะประชิด' }
+        { name: 'Reactive Strike (Polearm Master)', tag: 'PAM Feat · Reach 10 ft.', desc: 'เมื่อศัตรูเดิน "เข้ามา" ในระยะ Reach 10 ฟุตของ Glaive +1 ใช้ Reaction แทงสวนทันที (มีสิทธิ์ติดคริ 19-20!)' },
+        { name: 'Opportunity Attack', tag: 'Melee (Crit 19-20)', desc: 'แทงศัตรูที่เดินหนีออกนอกระยะ 10 ฟุตของ Glaive +1' }
       ],
       specials: [
+        { name: 'Feat: Great Weapon Master (GWM)', tag: 'Feat · Fighter', desc: 'บวกดาเมจเพิ่มกับอาวุธ Heavy (Glaive +1) และเมื่อติด Critical Hit หรือฆ่าศัตรูได้ สามารถใช้ Bonus Action โจมตีซ้ำเต็มแรงอีก 1 ครั้ง' },
+        { name: 'Feat: Polearm Master (PAM)', tag: 'Feat · Fighter', desc: 'ฟาดด้ามหอกเพิ่มด้วย Bonus Action (1d4 + STR) และใช้ Reaction แทงสวนเมื่อศัตรูเดินเข้ามาในระยะ Reach 10 ฟุต' },
         { name: 'Passive Attack (คอมโบ 3 ฮิต)', tag: 'Passive · ทุกๆ 3 ครั้ง', desc: 'ทุกครั้งที่โจมตีครบ 3 ครั้ง ศัตรูต้องทอย CON Save ถ้าไม่ผ่านจะถูก Knock Up ทำให้ Speed = 0 ในเทิร์นหน้าของศัตรูตัวนั้น และ Xin Zhao ฮีลตัวเอง 1d4 + Proficiency (+3)', rollBtn: { sides: 4, count: 1, modifier: 3, label: 'Xin Zhao Passive Heal' } },
         { name: 'Improved Critical (Champion)', tag: '19-20 on Attack', desc: 'ทอย d20 ได้ 19 หรือ 20 เฉพาะตอนโจมตี ติด Critical Hit ทันที (ขึ้น 3D Alert พิเศษทั้งเว็บและ OBS!)' }
       ]

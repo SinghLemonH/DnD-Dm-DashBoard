@@ -248,6 +248,37 @@
       text-decoration: line-through;
     }
 
+    /* Compact Turn Economy A / B / R Indicators */
+    .mini-abr-row {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      margin-left: auto;
+    }
+    .abr-dot {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 8.5px;
+      font-weight: 800;
+      padding: 0 4px;
+      line-height: 14px;
+      border-radius: 3px;
+      border: 1px solid transparent;
+      transition: opacity 0.18s ease;
+    }
+    .abr-a { background: rgba(220, 53, 53, 0.22); border-color: #ef4444; color: #fca5a5; }
+    .abr-b { background: rgba(245, 158, 11, 0.22); border-color: #f59e0b; color: #fde68a; }
+    .abr-r { background: rgba(59, 130, 246, 0.22); border-color: #60a5fa; color: #bfdbfe; }
+    body.theme-parchment .abr-a { background: rgba(184, 46, 46, 0.14); color: #991b1b; }
+    body.theme-parchment .abr-b { background: rgba(180, 120, 20, 0.16); color: #854d0e; }
+    body.theme-parchment .abr-r { background: rgba(37, 99, 235, 0.14); color: #1d4ed8; }
+    .abr-dot.is-used {
+      opacity: 0.26;
+      background: transparent !important;
+      border-color: var(--hud-dim) !important;
+      color: var(--hud-dim) !important;
+      text-decoration: line-through;
+    }
+
     /* Conditions (only shown when active) */
     .mini-conds {
       display: flex;
@@ -299,6 +330,7 @@
     const XIN_ZHAO_ID = '157476494';
     let lastChars = [];
     let acOverrides = {};
+    let turnEconomy = {};
     let xinSkills = { dashUsed: false, ultUsed: false };
     const prevHpById = {};
 
@@ -375,8 +407,16 @@
         parts.push(`<span class="xin-mini-pill ${xinSkills.ultUsed ? 'is-used' : ''}">R</span>`);
       }
 
-      if (parts.length === 0) return '';
-      return `<div class="mini-res-row">${parts.join('')}</div>`;
+      // 5. Compact Manual Turn Economy (A / B / R)
+      const econ = turnEconomy[String(char.id)] || {};
+      const abrHtml = `
+        <span class="mini-abr-row">
+          <span class="abr-dot abr-a ${econ.action ? 'is-used' : ''}">A</span>
+          <span class="abr-dot abr-b ${econ.bonus ? 'is-used' : ''}">B</span>
+          <span class="abr-dot abr-r ${econ.reaction ? 'is-used' : ''}">R</span>
+        </span>`;
+
+      return `<div class="mini-res-row">${parts.join('')}${abrHtml}</div>`;
     }
 
     function renderConditions(conds) {
@@ -466,6 +506,11 @@
         acOverrides = { ...map };
         renderHud();
       }
+    });
+
+    socket.on('turn_economy_init', (map) => {
+      turnEconomy = (map && typeof map === 'object') ? { ...map } : {};
+      renderHud();
     });
 
     socket.on('xin_skills_init', (st) => {

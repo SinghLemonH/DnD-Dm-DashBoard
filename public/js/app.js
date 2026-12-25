@@ -780,6 +780,53 @@ const socket = io();
         </div>`;
     }
 
+    let turnEconomyMap = {}; // { [charId]: { action: boolean, bonus: boolean, reaction: boolean } } (true = จ่ายแล้ว)
+    function getCharTurnEconomy(charId) {
+      const st = turnEconomyMap[String(charId)];
+      return st ? { action: !!st.action, bonus: !!st.bonus, reaction: !!st.reaction } : { action: false, bonus: false, reaction: false };
+    }
+    function toggleTurnEconomy(charId, slot) {
+      const id = String(charId);
+      const cur = getCharTurnEconomy(id);
+      cur[slot] = !cur[slot];
+      if (!cur.action && !cur.bonus && !cur.reaction) delete turnEconomyMap[id];
+      else turnEconomyMap[id] = cur;
+      if (window.__room) {
+        socket.emit('turn_economy_update', { charId: id, ...cur });
+      }
+      if (window.__lastCharacters) renderCharacters(window.__lastCharacters);
+    }
+    function resetCharTurnEconomy(charId) {
+      const id = String(charId);
+      delete turnEconomyMap[id];
+      if (window.__room) {
+        socket.emit('turn_economy_update', { charId: id, action: false, bonus: false, reaction: false });
+      }
+      if (window.__lastCharacters) renderCharacters(window.__lastCharacters);
+    }
+    function renderTurnEconomyBar(char) {
+      const id = String(char.id);
+      const st = getCharTurnEconomy(id);
+      const anyUsed = st.action || st.bonus || st.reaction;
+      return `
+        <div class="turn-econ-bar mb-3" title="คลิกเพื่อติ๊กว่าจ่าย Action / Bonus / Reaction แล้ว (ซิงค์ทั้งห้องและ OBS · รีเซ็ตอัตโนมัติเมื่อขึ้นรอบใหม่)">
+          <button type="button" onclick="toggleTurnEconomy('${id}', 'action')" class="econ-pill econ-action ${st.action ? 'is-used' : ''}" title="Action: ${st.action ? 'จ่ายแล้ว (คลิกคืน)' : 'พร้อมใช้ (คลิกจ่าย)'}">
+            <span class="econ-dot"></span>ACT
+          </button>
+          <button type="button" onclick="toggleTurnEconomy('${id}', 'bonus')" class="econ-pill econ-bonus ${st.bonus ? 'is-used' : ''}" title="Bonus Action: ${st.bonus ? 'จ่ายแล้ว (คลิกคืน)' : 'พร้อมใช้ (คลิกจ่าย)'}">
+            <span class="econ-dot"></span>BON
+          </button>
+          <button type="button" onclick="toggleTurnEconomy('${id}', 'reaction')" class="econ-pill econ-reaction ${st.reaction ? 'is-used' : ''}" title="Reaction: ${st.reaction ? 'จ่ายแล้ว (คลิกคืน)' : 'พร้อมใช้ (คลิกจ่าย)'}">
+            <span class="econ-dot"></span>REA
+          </button>
+          ${anyUsed ? `<button type="button" onclick="resetCharTurnEconomy('${id}')" class="econ-reset-btn" title="รีเซ็ต A/B/R ของตัวละครนี้">↺</button>` : ''}
+        </div>`;
+    }
+    socket.on('turn_economy_init', (serverMap) => {
+      turnEconomyMap = (serverMap && typeof serverMap === 'object') ? { ...serverMap } : {};
+      if (window.__lastCharacters) renderCharacters(window.__lastCharacters);
+    });
+
     socket.on('hands_init', (serverHands) => {
       if (serverHands && Object.keys(serverHands).length > 0) {
         handsStateMap = serverHands;
@@ -2420,6 +2467,7 @@ const socket = io();
 
         const spellSectionHtml = renderSpellSlotSection(char);
         const heldHandsHtml = renderHeldHandsSection(char);
+        const turnEconHtml = renderTurnEconomyBar(char);
         const acOverride = getAcOverride(char.id);
         const displayAc = acOverride !== null ? acOverride : char.ac;
         const isCritical = hpPercent > 0 && hpPercent <= 25 && !isDown;
@@ -2477,6 +2525,7 @@ const socket = io();
                 <div class="passive-pill" title="Passive Insight"><span class="passive-label">INS</span><span class="mono font-bold">${char.passives.insight}</span></div>
             </div>` : ''}
 
+            <div>${turnEconHtml}</div>
             <div>${heldHandsHtml}</div>
             <div>${spellSectionHtml}</div>
 
