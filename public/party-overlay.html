@@ -362,6 +362,7 @@
     let acOverrides = {};
     let turnEconomy = {};
     let activeSpells = {};
+    let fateDice = {};
     let xinSkills = { dashUsed: false, ultUsed: false };
     const prevHpById = {};
 
@@ -436,6 +437,19 @@
       if (String(char.id) === XIN_ZHAO_ID) {
         parts.push(`<span class="xin-mini-pill ${xinSkills.dashUsed ? 'is-used' : ''}">E</span>`);
         parts.push(`<span class="xin-mini-pill ${xinSkills.ultUsed ? 'is-used' : ''}">R</span>`);
+      }
+
+      // 4b. Divination Portent & Lucky Feat micro-badges
+      const fd = fateDice[String(char.id)];
+      if (fd && Array.isArray(fd.portent)) {
+        const readyP = fd.portent.filter(p => p && p.value != null && !p.used).map(p => p.value);
+        if (readyP.length > 0) {
+          parts.push(`<span class="xin-mini-pill" style="border-color:#818cf8;background:rgba(99,102,241,0.25);color:#e0e7ff;">P:${readyP.join(',')}</span>`);
+        }
+      }
+      if (Array.isArray(char.feats) && char.feats.some(f => /lucky/i.test(f?.name || ''))) {
+        const remL = Math.max(0, 3 - ((fd && fd.luckyUsed) || 0));
+        parts.push(`<span class="xin-mini-pill" style="border-color:#facc15;background:rgba(234,179,8,0.22);color:#fef08a;">★${remL}</span>`);
       }
 
       // 5. Compact Manual Turn Economy (A / B / R)
@@ -559,6 +573,11 @@
 
     socket.on('active_spells_init', (map) => {
       activeSpells = (map && typeof map === 'object') ? { ...map } : {};
+      renderHud();
+    });
+
+    socket.on('fate_dice_init', (map) => {
+      fateDice = (map && typeof map === 'object') ? { ...map } : {};
       renderHud();
     });
 
