@@ -1994,66 +1994,232 @@ const socket = io();
       camera.position.set(0, 1.4, 5.2);
       camera.lookAt(0, 0, 0);
 
-      scene.add(new THREE.AmbientLight(0x404060, 1.0));
-      const key = new THREE.DirectionalLight(0xffffff, 1.15);
-      key.position.set(3, 5, 4);
+      scene.add(new THREE.AmbientLight(0x6b6078, 1.05));
+      const key = new THREE.DirectionalLight(0xfff4dd, 1.45);
+      key.position.set(3.5, 5.5, 4.5);
       scene.add(key);
-      const rim = new THREE.DirectionalLight(0x8b7bd8, 0.7);
-      rim.position.set(-4, -2, -3);
+      const rim = new THREE.DirectionalLight(0xff9b42, 0.95);
+      rim.position.set(-4.5, -2.5, -2.5);
       scene.add(rim);
+      const fill = new THREE.PointLight(0x7cc8ff, 0.75, 18);
+      fill.position.set(-2.5, 2.8, 4.0);
+      scene.add(fill);
 
       __dice3d = { renderer, scene, camera, mesh: null, container };
       return __dice3d;
     }
 
-    // เรขาคณิตโดยประมาณของลูกเต๋าแต่ละแบบ
+    // รูปทรงลูกเต๋า D&D แท้ทั้ง 6 แบบ (รวม d10 ทรง Pentagonal Trapezohedron 10 หน้าว่าวจริง ไม่ใช่ทรงกรวย)
+    function createTrueD10Geometry() {
+      const H = 1.45;
+      const R = 1.24;
+      const yBelt = 0.16;
+      const top = [0, H, 0];
+      const bot = [0, -H, 0];
+      const upper = [];
+      const lower = [];
+      for (let k = 0; k < 5; k++) {
+        const aU = (k * 2 * Math.PI) / 5;
+        const aL = aU + Math.PI / 5;
+        upper.push([R * Math.cos(aU), yBelt, R * Math.sin(aU)]);
+        lower.push([R * Math.cos(aL), -yBelt, R * Math.sin(aL)]);
+      }
+      const positions = [];
+      const uvs = [];
+      const pushTriOutward = (a, b, c) => {
+        const abx = b[0] - a[0], aby = b[1] - a[1], abz = b[2] - a[2];
+        const acx = c[0] - a[0], acy = c[1] - a[1], acz = c[2] - a[2];
+        const nx = aby * acz - abz * acy;
+        const ny = abz * acx - abx * acz;
+        const nz = abx * acy - aby * acx;
+        const cx = (a[0] + b[0] + c[0]) / 3;
+        const cy = (a[1] + b[1] + c[1]) / 3;
+        const cz = (a[2] + b[2] + c[2]) / 3;
+        if (nx * cx + ny * cy + nz * cz < 0) {
+          positions.push(...a, ...c, ...b);
+        } else {
+          positions.push(...a, ...b, ...c);
+        }
+        uvs.push(0.5, 1, 0, 0.35, 1, 0.35);
+      };
+      for (let k = 0; k < 5; k++) {
+        const kn = (k + 1) % 5;
+        // Upper kite: (top, upper[k], lower[k], upper[kn])
+        pushTriOutward(top, upper[k], lower[k]);
+        pushTriOutward(top, lower[k], upper[kn]);
+        // Lower kite: (bot, lower[k], upper[kn], lower[kn])
+        pushTriOutward(bot, lower[k], upper[kn]);
+        pushTriOutward(bot, upper[kn], lower[kn]);
+      }
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+      geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+      geo.computeVertexNormals();
+      return geo;
+    }
+
     const DICE_GEOMETRY = {
-      4:   () => new THREE.TetrahedronGeometry(1.5),
-      6:   () => new THREE.BoxGeometry(1.7, 1.7, 1.7),
-      8:   () => new THREE.OctahedronGeometry(1.45),
-      10:  () => new THREE.CylinderGeometry(0.05, 1.35, 2.0, 10, 1),
-      12:  () => new THREE.DodecahedronGeometry(1.3),
-      20:  () => new THREE.IcosahedronGeometry(1.4),
+      4:   () => new THREE.TetrahedronGeometry(1.52),
+      6:   () => new THREE.BoxGeometry(1.68, 1.68, 1.68),
+      8:   () => new THREE.OctahedronGeometry(1.48),
+      10:  () => createTrueD10Geometry(),
+      12:  () => new THREE.DodecahedronGeometry(1.34),
+      20:  () => new THREE.IcosahedronGeometry(1.42),
     };
-    // สกินลูกเต๋า — แต่ละสกินกำหนดชุดสี/วัสดุ/แสงเรืองของตัวเลขของตัวเอง เลือกได้จาก dropdown ใน UI
+
+    // สร้างลายผิวลูกเต๋าแฟนตาซี (Procedural Canvas Texture) แคชตามชื่อสกิน
+    const __diceSkinTexCache = {};
+    function getDiceSkinTexture(skinKey, skin) {
+      if (__diceSkinTexCache[skinKey]) return __diceSkinTexCache[skinKey];
+      const size = 256;
+      const c = document.createElement('canvas');
+      c.width = size; c.height = size;
+      const g = c.getContext('2d');
+
+      // พื้นฐาน Gradient ไล่เฉด
+      const grad = g.createLinearGradient(0, 0, size, size);
+      grad.addColorStop(0, skin.texA || '#2a1610');
+      grad.addColorStop(0.5, skin.texB || '#5c1810');
+      grad.addColorStop(1, skin.texC || '#1c0b08');
+      g.fillStyle = grad;
+      g.fillRect(0, 0, size, size);
+
+      if (skinKey === 'dragonfire') {
+        // ลายเกล็ดมังกร + เส้นลาวาทอง
+        g.strokeStyle = 'rgba(255, 165, 45, 0.35)';
+        g.lineWidth = 2;
+        for (let y = 0; y <= size + 32; y += 26) {
+          for (let x = -24; x <= size + 24; x += 32) {
+            const ox = (Math.floor(y / 26) % 2) * 16;
+            g.beginPath(); g.arc(x + ox, y, 16, 0, Math.PI); g.stroke();
+          }
+        }
+      } else if (skinKey === 'tiamat') {
+        // ประกาย 5 สีมังกรห้าเศียร (แดง-น้ำเงิน-เขียว-ดำ-ขาว)
+        const cols = ['rgba(239,68,68,0.42)', 'rgba(59,130,246,0.42)', 'rgba(34,197,94,0.38)', 'rgba(255,255,255,0.28)'];
+        cols.forEach((col, i) => {
+          const rg = g.createRadialGradient((i * 75 + 35) % size, (i * 95 + 50) % size, 10, (i * 75 + 35) % size, (i * 95 + 50) % size, 110);
+          rg.addColorStop(0, col); rg.addColorStop(1, 'transparent');
+          g.fillStyle = rg; g.fillRect(0, 0, size, size);
+        });
+      } else if (skinKey === 'arcane') {
+        // ละอองดาวดาราจักรเวทมนตร์
+        for (let i = 0; i < 95; i++) {
+          const x = (i * 73) % size, y = (i * 137) % size;
+          const r = (i % 3) + 0.7;
+          g.fillStyle = i % 4 === 0 ? 'rgba(103,232,249,0.85)' : 'rgba(233,213,255,0.6)';
+          g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
+        }
+      } else if (skinKey === 'obsidian') {
+        // รอยร้าวทอง Kintsugi บนหินออบซิเดียนดำ
+        g.strokeStyle = 'rgba(250, 204, 21, 0.72)';
+        g.lineWidth = 2.5;
+        [[0,40,90,110,180,80,256,150],[30,256,115,170,195,210,256,90],[120,0,145,85,80,165,160,256]].forEach(pts => {
+          g.beginPath(); g.moveTo(pts[0], pts[1]);
+          for (let j = 2; j < pts.length; j += 2) g.lineTo(pts[j], pts[j+1]);
+          g.stroke();
+        });
+      } else if (skinKey === 'emerald' || skinKey === 'bloodruby') {
+        // ลายหินอ่อนอัญมณีโปร่งแสง
+        g.strokeStyle = skinKey === 'emerald' ? 'rgba(167,243,208,0.28)' : 'rgba(254,202,202,0.28)';
+        g.lineWidth = 4;
+        for (let i = 0; i < 9; i++) {
+          g.beginPath(); g.moveTo(0, i * 32);
+          g.bezierCurveTo(80, i * 32 + 24, 170, i * 32 - 22, size, i * 32 + 10);
+          g.stroke();
+        }
+      } else if (skinKey === 'ivory') {
+        // ลายหินอ่อนงาช้างโบราณ
+        g.strokeStyle = 'rgba(120, 82, 48, 0.16)';
+        g.lineWidth = 2;
+        for (let i = 0; i < 14; i++) {
+          g.beginPath(); g.moveTo((i * 23) % size, 0); g.lineTo((i * 41 + 60) % size, size); g.stroke();
+        }
+      } else {
+        // Mithril brushed steel lines
+        g.strokeStyle = 'rgba(255, 255, 255, 0.14)';
+        g.lineWidth = 1;
+        for (let y = 0; y < size; y += 3) {
+          g.beginPath(); g.moveTo(0, y); g.lineTo(size, y); g.stroke();
+        }
+      }
+
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+      tex.needsUpdate = true;
+      __diceSkinTexCache[skinKey] = tex;
+      return tex;
+    }
+
+    // สกินลูกเต๋าแฟนตาซีระดับพรีเมียม (8 ธีม D&D)
     const DICE_SKINS = {
-      smooth: {
-        label: '✨ เนียน (Classic)',
-        colors: { 4: 0x9b6fd0, 6: 0x7ad0c8, 8: 0xe3745d, 10: 0x5fae7a, 12: 0xd8c17a, 20: 0x6fd8dd, 100: 0xc77edb },
-        metalness: 0.3, roughness: 0.4, flatShading: true, transparent: false, opacity: 1,
-        edgeColor: 0xf5efff, edgeOpacity: 0.55,
-        glow: 'rgba(255,120,70,0.95)', ink: '#fff3e6'
+      dragonfire: {
+        label: 'เกล็ดมังกรไฟ (Dragonfire)',
+        texA: '#7f1d1d', texB: '#3b0a0a', texC: '#1a0505',
+        colors: { 4: 0xc22b2b, 6: 0xb82424, 8: 0xd13824, 10: 0xa81c1c, 12: 0xc93b1e, 20: 0xb91c1c, 100: 0x991b1b },
+        emissive: 0x3b0b04, metalness: 0.45, roughness: 0.28, flatShading: true, transparent: false, opacity: 1,
+        edgeColor: 0xfbbf24, edgeOpacity: 0.85,
+        glow: 'rgba(255, 170, 40, 0.95)', ink: '#fef08a', inkCore: '#fffbeb'
       },
-      stone: {
-        label: '🪨 หิน (Stone)',
-        colors: { 4: 0x8a8478, 6: 0x9c9689, 8: 0x746e63, 10: 0x837d6f, 12: 0x9a9483, 20: 0x716b5e, 100: 0x8f8a7c },
-        metalness: 0.04, roughness: 0.95, flatShading: true, transparent: false, opacity: 1,
-        edgeColor: 0x3a352c, edgeOpacity: 0.4,
-        glow: 'rgba(255,225,170,0.55)', ink: '#f2ead9'
+      tiamat: {
+        label: 'มังกรห้าเศียร (Tiamat)',
+        texA: '#1e1b4b', texB: '#4c0519', texC: '#064e3b',
+        colors: { 4: 0x9333ea, 6: 0x2563eb, 8: 0xdc2626, 10: 0x16a34a, 12: 0xd97706, 20: 0xb91c1c, 100: 0x7c3aed },
+        emissive: 0x1f0a2e, metalness: 0.58, roughness: 0.22, flatShading: true, transparent: false, opacity: 1,
+        edgeColor: 0xfde047, edgeOpacity: 0.9,
+        glow: 'rgba(250, 204, 21, 0.95)', ink: '#fef9c3', inkCore: '#ffffff'
       },
-      crystal: {
-        label: '💎 คริสตัล (Crystal)',
-        colors: { 4: 0xb98af0, 6: 0x8be8f0, 8: 0xf08bbd, 10: 0x8bf0b0, 12: 0xf0d98b, 20: 0x8bc3f0, 100: 0xd98bf0 },
-        metalness: 0.1, roughness: 0.06, flatShading: false, transparent: true, opacity: 0.62,
-        edgeColor: 0xffffff, edgeOpacity: 0.85,
-        glow: 'rgba(160,220,255,0.95)', ink: '#ffffff'
+      arcane: {
+        label: 'ดาราจักรเวท (Astral)',
+        texA: '#1e1b4b', texB: '#312e81', texC: '#0f172a',
+        colors: { 4: 0x4f46e5, 6: 0x3b82f6, 8: 0x6366f1, 10: 0x4338ca, 12: 0x7c3aed, 20: 0x3730a3, 100: 0x5b21b6 },
+        emissive: 0x171447, metalness: 0.35, roughness: 0.18, flatShading: true, transparent: true, opacity: 0.92,
+        edgeColor: 0x67e8f9, edgeOpacity: 0.88,
+        glow: 'rgba(56, 189, 248, 0.95)', ink: '#cffafe', inkCore: '#ffffff'
       },
-      wood: {
-        label: '🪵 ไม้ (Wood)',
-        colors: { 4: 0x8a5a34, 6: 0xa06b3c, 8: 0x7a4a2a, 10: 0x8f6039, 12: 0xa8763f, 20: 0x6f4526, 100: 0x93602f },
-        metalness: 0.02, roughness: 0.72, flatShading: false, transparent: false, opacity: 1,
-        edgeColor: 0x2c1a0d, edgeOpacity: 0.5,
-        glow: 'rgba(255,190,110,0.9)', ink: '#fff0dc'
+      obsidian: {
+        label: 'ออบซิเดียนทอง (Obsidian)',
+        texA: '#1c1917', texB: '#0c0a09', texC: '#292524',
+        colors: { 4: 0x292524, 6: 0x1c1917, 8: 0x262626, 10: 0x1c1917, 12: 0x292524, 20: 0x18181b, 100: 0x1c1917 },
+        emissive: 0x1c1304, metalness: 0.72, roughness: 0.16, flatShading: true, transparent: false, opacity: 1,
+        edgeColor: 0xfacc15, edgeOpacity: 0.92,
+        glow: 'rgba(250, 204, 21, 0.95)', ink: '#fde047', inkCore: '#fef9c3'
       },
-      metal: {
-        label: '⚙️ โลหะ (Metal)',
-        colors: { 4: 0x9aa4ad, 6: 0xb7c0c7, 8: 0x8b949c, 10: 0xa2acb4, 12: 0xc3cbd1, 20: 0x7f8790, 100: 0xaeb6bd },
-        metalness: 0.92, roughness: 0.22, flatShading: true, transparent: false, opacity: 1,
-        edgeColor: 0xeaf4ff, edgeOpacity: 0.7,
-        glow: 'rgba(140,200,255,0.95)', ink: '#eaf6ff'
+      emerald: {
+        label: 'หยกเอลฟ์ (Elven Jade)',
+        texA: '#065f46', texB: '#047857', texC: '#022c22',
+        colors: { 4: 0x10b981, 6: 0x059669, 8: 0x10b981, 10: 0x047857, 12: 0x14b8a6, 20: 0x059669, 100: 0x047857 },
+        emissive: 0x052e1e, metalness: 0.25, roughness: 0.14, flatShading: true, transparent: true, opacity: 0.86,
+        edgeColor: 0xfde68a, edgeOpacity: 0.85,
+        glow: 'rgba(110, 231, 183, 0.92)', ink: '#fef3c7', inkCore: '#ffffff'
+      },
+      bloodruby: {
+        label: 'ทับทิมโลหิต (Blood Ruby)',
+        texA: '#9f1239', texB: '#4c0519', texC: '#881337',
+        colors: { 4: 0xe11d48, 6: 0xbe123c, 8: 0xe11d48, 10: 0x9f1239, 12: 0xbe123c, 20: 0xbe123c, 100: 0x9f1239 },
+        emissive: 0x3b0412, metalness: 0.22, roughness: 0.1, flatShading: true, transparent: true, opacity: 0.82,
+        edgeColor: 0xfecdd3, edgeOpacity: 0.9,
+        glow: 'rgba(251, 113, 133, 0.95)', ink: '#ffe4e6', inkCore: '#ffffff'
+      },
+      ivory: {
+        label: 'งาช้างโบราณ (Ancient Bone)',
+        texA: '#f5ebd6', texB: '#e3d0ab', texC: '#d4bc8e',
+        colors: { 4: 0xf2e4c9, 6: 0xede0c4, 8: 0xf2e4c9, 10: 0xe8d7b5, 12: 0xf2e4c9, 20: 0xefe1c4, 100: 0xe8d7b5 },
+        emissive: 0x1a1208, metalness: 0.08, roughness: 0.45, flatShading: true, transparent: false, opacity: 1,
+        edgeColor: 0x7c2d12, edgeOpacity: 0.72,
+        glow: 'rgba(153, 27, 27, 0.65)', ink: '#7f1d1d', inkCore: '#450a0a'
+      },
+      mithril: {
+        label: 'เหล็กมิธริล (Mithril)',
+        texA: '#cbd5e1', texB: '#64748b', texC: '#94a3b8',
+        colors: { 4: 0x94a3b8, 6: 0xcbd5e1, 8: 0x94a3b8, 10: 0x94a3b8, 12: 0xcbd5e1, 20: 0xb0bec5, 100: 0x94a3b8 },
+        emissive: 0x0c243b, metalness: 0.92, roughness: 0.18, flatShading: true, transparent: false, opacity: 1,
+        edgeColor: 0x7dd3fc, edgeOpacity: 0.85,
+        glow: 'rgba(56, 189, 248, 0.95)', ink: '#e0f2fe', inkCore: '#ffffff'
       }
     };
-    const DICE_SKIN_DEFAULT = 'smooth';
+    const DICE_SKIN_DEFAULT = 'dragonfire';
     function getDiceSkin() {
       return DICE_SKINS[window.__diceSkin] || DICE_SKINS[DICE_SKIN_DEFAULT];
     }
@@ -2098,17 +2264,22 @@ const socket = io();
       canvas.width = res; canvas.height = res;
       const ctx = canvas.getContext('2d');
       ctx.clearRect(0, 0, res, res);
-      ctx.font = '800 ' + (text.length > 2 ? 108 : 144) + 'px Inter, sans-serif';
+      const fontSize = text.length > 2 ? 96 : (text.length === 2 ? 124 : 142);
+      ctx.font = `800 ${fontSize}px Cinzel, Georgia, serif`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      // เรืองแสงรอบตัวเลข (สี/โทนแปรผันตามสกิน) ให้ดูเหมือนหมึกสลักบนหน้าลูกเต๋าจริง ไม่มีป้ายพื้นหลังลอย
       ctx.shadowColor = skin.glow;
-      ctx.shadowBlur = 26;
+      ctx.shadowBlur = 22;
       ctx.fillStyle = skin.ink;
       ctx.fillText(text, res / 2, res / 2 + 4);
       ctx.shadowBlur = 0;
-      ctx.fillStyle = '#ffffff';
+      ctx.fillStyle = skin.inkCore || '#ffffff';
       ctx.fillText(text, res / 2, res / 2 + 4);
+      // ขีดเส้นใต้เลข 6 และ 9 ตามมาตรฐานลูกเต๋า D&D จริง
+      if (text === '6' || text === '9') {
+        ctx.fillStyle = skin.inkCore || '#ffffff';
+        ctx.fillRect(res / 2 - 34, res / 2 + 62, 68, 8);
+      }
       const tex = new THREE.CanvasTexture(canvas);
       tex.needsUpdate = true;
       const mat = new THREE.MeshBasicMaterial({
@@ -2186,13 +2357,21 @@ const socket = io();
     }
 
     function buildDieMesh(sides, labels, skipCaps, colorOverride) {
+      const skinKey = DICE_SKINS[window.__diceSkin] ? window.__diceSkin : DICE_SKIN_DEFAULT;
       const skin = getDiceSkin();
       const geoFn = DICE_GEOMETRY[sides] || DICE_GEOMETRY[20];
       const geo = geoFn();
+      const skinTex = getDiceSkinTexture(skinKey, skin);
       const mat = new THREE.MeshStandardMaterial({
         color: colorOverride != null ? colorOverride : (skin.colors[sides] || skin.colors[20]),
-        metalness: skin.metalness, roughness: skin.roughness, flatShading: skin.flatShading,
-        transparent: !!skin.transparent, opacity: skin.opacity != null ? skin.opacity : 1,
+        map: skinTex,
+        emissive: skin.emissive || 0x000000,
+        emissiveIntensity: 0.42,
+        metalness: skin.metalness,
+        roughness: skin.roughness,
+        flatShading: skin.flatShading,
+        transparent: !!skin.transparent,
+        opacity: skin.opacity != null ? skin.opacity : 1,
       });
       const mesh = new THREE.Mesh(geo, mat);
       const wire = new THREE.LineSegments(
@@ -2201,7 +2380,7 @@ const socket = io();
       );
       mesh.add(wire);
       const faceSize = DICE_FACE_PLANE_SIZE[sides] || 0.68;
-      attachFaceNumbers(mesh, geo, labels, !!skipCaps, faceSize, skin);
+      attachFaceNumbers(mesh, geo, labels, false, faceSize, skin);
       return mesh;
     }
 

@@ -752,17 +752,43 @@
     return tex;
   }
 
+  function createTrueD10Geometry() {
+    const H = 1.38, R = 1.18, yBelt = 0.15;
+    const top = [0, H, 0], bot = [0, -H, 0];
+    const upper = [], lower = [];
+    for (let k = 0; k < 5; k++) {
+      const aU = (k * 2 * Math.PI) / 5;
+      const aL = aU + Math.PI / 5;
+      upper.push([R * Math.cos(aU), yBelt, R * Math.sin(aU)]);
+      lower.push([R * Math.cos(aL), -yBelt, R * Math.sin(aL)]);
+    }
+    const positions = [];
+    const pushTri = (a, b, c) => {
+      const abx = b[0] - a[0], aby = b[1] - a[1], abz = b[2] - a[2];
+      const acx = c[0] - a[0], acy = c[1] - a[1], acz = c[2] - a[2];
+      const nx = aby * acz - abz * acy, ny = abz * acx - abx * acz, nz = abx * acy - aby * acx;
+      const cx = (a[0] + b[0] + c[0]) / 3, cy = (a[1] + b[1] + c[1]) / 3, cz = (a[2] + b[2] + c[2]) / 3;
+      if (nx * cx + ny * cy + nz * cz < 0) positions.push(...a, ...c, ...b);
+      else positions.push(...a, ...b, ...c);
+    };
+    for (let k = 0; k < 5; k++) {
+      const kn = (k + 1) % 5;
+      pushTri(top, upper[k], lower[k]); pushTri(top, lower[k], upper[kn]);
+      pushTri(bot, lower[k], upper[kn]); pushTri(bot, upper[kn], lower[kn]);
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    geo.computeVertexNormals();
+    return geo;
+  }
+
   function buildGeometryForSides(sides) {
     switch (Number(sides)) {
       case 4:  return new THREE.TetrahedronGeometry(1.32, 0);
       case 6:  return new THREE.BoxGeometry(1.55, 1.55, 1.55);
       case 8:  return new THREE.OctahedronGeometry(1.24, 0);
       case 10:
-      case 100: {
-        const g = new THREE.OctahedronGeometry(1.22, 0);
-        g.scale(1, 1.25, 1);
-        return g;
-      }
+      case 100: return createTrueD10Geometry();
       case 12: return new THREE.DodecahedronGeometry(1.18, 0);
       default: return new THREE.IcosahedronGeometry(1.18, 0);
     }
