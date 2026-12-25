@@ -1925,9 +1925,51 @@
     }, 3900);
   }
 
+  // เสียงเรียบง่ายแยกกัน 3 แบบสำหรับกดปุ่ม Action / Bonus / Reaction บนการ์ด
+  function playTurnEconSound(slot, isUsed, enabled = true) {
+    const ctx = getAudio(enabled); if (!ctx) return;
+    const now = ctx.currentTime;
+    if (slot === 'action') {
+      // เสียงทุ้มนุ่มแน่นแบบเคาะไม้/กลองสั้นๆ
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(isUsed ? 340 : 250, now);
+      osc.frequency.exponentialRampToValueAtTime(isUsed ? 175 : 410, now + 0.11);
+      g.gain.setValueAtTime(0.18, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.13);
+      osc.connect(g); g.connect(audioDest(ctx));
+      osc.start(now); osc.stop(now + 0.14);
+    } else if (slot === 'bonus') {
+      // เสียงป๊อปใสเบาๆ โทนสูงกว่า Action
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(isUsed ? 640 : 540, now);
+      osc.frequency.exponentialRampToValueAtTime(isUsed ? 480 : 760, now + 0.09);
+      g.gain.setValueAtTime(0.13, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.11);
+      osc.connect(g); g.connect(audioDest(ctx));
+      osc.start(now); osc.stop(now + 0.12);
+    } else {
+      // Reaction: เสียงติ๊กสะบัดคมๆ สองจังหวะสั้นๆ
+      [0, 0.055].forEach((offset, idx) => {
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = 'triangle';
+        const f = isUsed ? (idx === 0 ? 920 : 690) : (idx === 0 ? 720 : 980);
+        osc.frequency.setValueAtTime(f, now + offset);
+        g.gain.setValueAtTime(0.11, now + offset);
+        g.gain.exponentialRampToValueAtTime(0.001, now + offset + 0.055);
+        osc.connect(g); g.connect(audioDest(ctx));
+        osc.start(now + offset); osc.stop(now + offset + 0.06);
+      });
+    }
+  }
+
   window.Crit3D = {
     show, triggerFromEntry, show2DToast, showSpellCast, showManaRestore,
     showRageBurst, showRageCalmRestore, setRageFireBorder, showFighterSkill, triggerUiStompQuake,
-    setVolume, getVolume
+    playTurnEconSound, setVolume, getVolume
   };
 })();

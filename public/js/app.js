@@ -793,6 +793,9 @@ const socket = io();
       if (!cur.action && !cur.bonus && !cur.reaction) delete turnEconomyMap[id];
       else turnEconomyMap[id] = cur;
       window.__lastEconAnim = { id, slot, ts: Date.now() };
+      if (window.Crit3D && window.Crit3D.playTurnEconSound) {
+        window.Crit3D.playTurnEconSound(slot, cur[slot], isSoundEnabled());
+      }
       if (window.__room) {
         socket.emit('turn_economy_update', { charId: id, ...cur });
       }
