@@ -2572,6 +2572,36 @@
       return;
     }
 
+    // Magic Iron Gauntlet (Tinker's Arm) spend / restore Toast + sound (Web + OBS)
+    if (kind === 'gauntlet' || kind === 'gauntlet_restore') {
+      const isRestore = kind === 'gauntlet_restore';
+      playSchoolSpellSound(isRestore ? 'abjuration' : 'transmutation', 2, soundEnabled);
+      let stack = document.getElementById('web-dice-toast-stack');
+      if (!stack) {
+        stack = document.createElement('div');
+        stack.id = 'web-dice-toast-stack';
+        document.body.appendChild(stack);
+      }
+      const SVG_GAUNTLET = '<svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 12V6.5a1.5 1.5 0 0 1 3 0V10"/><path d="M9 10V4.5a1.5 1.5 0 0 1 3 0V10"/><path d="M12 10V5.5a1.5 1.5 0 0 1 3 0V10.5"/><path d="M15 10.5V7.5a1.5 1.5 0 0 1 3 0V14a6 6 0 0 1-6 6H9.5A4.5 4.5 0 0 1 5 15.5V12h1Z"/><path d="M7.5 17.5h9"/><polygon points="12,12 13.7,14 12,16 10.3,14" fill="currentColor"/></svg>';
+      const card = document.createElement('div');
+      card.className = `web-roll-toast ${isRestore ? 'is-zen' : 'is-maxroll'}`;
+      card.innerHTML = `
+        <div class="web-toast-die">${SVG_GAUNTLET}</div>
+        <div class="web-toast-meta">
+          <div class="web-toast-head">
+            <span class="web-toast-name">${escapeHtml(charName)}</span>
+            <span class="web-toast-tag">${isRestore ? 'GAUNTLET CHARGED' : 'TINKER GAUNTLET'}</span>
+          </div>
+          <div class="web-toast-sub">${isRestore ? 'คืนชาร์จถุงมือเหล็กเวทมนตร์' : 'เปิดกลไกถุงมือเหล็กเวทมนตร์ (ทอย 1d6 วัดดวง!)'}</div>
+        </div>
+        <div class="web-toast-total" style="font-size:18px;">${remaining}/${max}</div>
+      `;
+      stack.appendChild(card);
+      while (stack.children.length > 3) stack.firstElementChild.remove();
+      setTimeout(() => { card.classList.add('leaving'); setTimeout(() => card.remove(), 420); }, 3800);
+      return;
+    }
+
     // Lucky Feat spend / restore Toast + chime
     playSchoolSpellSound(kind === 'lucky_restore' ? 'abjuration' : 'divination', 1, soundEnabled);
     let stack = document.getElementById('web-dice-toast-stack');

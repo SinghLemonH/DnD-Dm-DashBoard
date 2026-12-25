@@ -1198,17 +1198,16 @@ const socket = io();
       const maxUses = 3;
       const st = getFateDice(charId);
       const remBefore = Math.max(0, maxUses - (st.tinkerUsed || 0));
-      let nextUsed;
-      if (pipIndex < remBefore) {
-        nextUsed = Math.min(maxUses, (st.tinkerUsed || 0) + 1);
-      } else {
-        nextUsed = Math.max(0, (st.tinkerUsed || 0) - 1);
-      }
+      const isSpending = pipIndex < remBefore;
+      const nextUsed = isSpending
+        ? Math.min(maxUses, (st.tinkerUsed || 0) + 1)
+        : Math.max(0, (st.tinkerUsed || 0) - 1);
       st.tinkerUsed = nextUsed;
-      if (window.Crit3D && window.Crit3D.playTurnEconSound) {
-        window.Crit3D.playTurnEconSound('action', pipIndex < remBefore, isSoundEnabled());
-      }
-      emitFateDice(charId, st, null);
+      emitFateDice(charId, st, {
+        kind: isSpending ? 'gauntlet' : 'gauntlet_restore',
+        remaining: Math.max(0, maxUses - nextUsed),
+        max: maxUses
+      });
     }
     function rollTinkerArmD6(charId) {
       const charName = getCharNameById(charId);
