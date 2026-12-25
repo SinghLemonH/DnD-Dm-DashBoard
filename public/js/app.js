@@ -1125,10 +1125,24 @@ const socket = io();
       }
       if (window.__lastCharacters) renderCharacters(window.__lastCharacters);
     }
+    function secureRandomInt(min, max) {
+      const range = max - min + 1;
+      if (window.crypto && window.crypto.getRandomValues) {
+        const limit = Math.floor(0x100000000 / range) * range;
+        const buf = new Uint32Array(1);
+        let v;
+        do {
+          window.crypto.getRandomValues(buf);
+          v = buf[0];
+        } while (v >= limit);
+        return min + (v % range);
+      }
+      return min + Math.floor(Math.random() * range);
+    }
     function rollPortentPair(charId) {
       const st = getFateDice(charId);
-      const r1 = Math.floor(Math.random() * 20) + 1;
-      const r2 = Math.floor(Math.random() * 20) + 1;
+      const r1 = secureRandomInt(1, 20);
+      const r2 = secureRandomInt(1, 20);
       st.portent = [{ value: r1, used: false }, { value: r2, used: false }];
       emitFateDice(charId, st, null);
     }

@@ -5,6 +5,7 @@ const { Server } = require('socket.io');
 const cors = require('cors');
 const path = require('path');
 const fs = require('fs'); // เพิ่มเพื่อใช้จัดการระบบไฟล์ .env
+const crypto = require('crypto'); // ใช้ CSPRNG (crypto.randomInt) เพื่อให้การทอยเต๋าสุ่มจริงแบบไม่มีแพตเทิร์น/modulo bias
 
 const campaignRoutes = require('./routes/campaign');
 const characterRoutes = require('./routes/character');
@@ -222,7 +223,8 @@ function pushDdbEntry(entry, broadcast = true) {
 function rollExpression(count, sides, modifier) {
   const rolls = [];
   for (let i = 0; i < count; i++) {
-    rolls.push(1 + Math.floor(Math.random() * sides));
+    // ใช้ CSPRNG จากระบบปฏิบัติการ (crypto.randomInt) สุ่มเท่าเทียมทุกหน้า ไม่มีแพตเทิร์นซ้ำ
+    rolls.push(crypto.randomInt(1, sides + 1));
   }
   const total = rolls.reduce((a, b) => a + b, 0) + modifier;
   return { rolls, total };
