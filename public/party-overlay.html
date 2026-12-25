@@ -279,6 +279,31 @@
       text-decoration: line-through;
     }
 
+    /* Active Spell / Concentration micro-pill on Party HUD */
+    .mini-cast-pill {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 5px;
+      border-radius: 4px;
+      background: rgba(124, 58, 237, 0.18);
+      border: 1px solid var(--cast-color, #a78bfa);
+      font-size: 9px;
+      font-weight: 700;
+      color: var(--hud-ink);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .mini-cast-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      flex-shrink: 0;
+      background: var(--cast-color, #a78bfa);
+      box-shadow: 0 0 5px var(--cast-color, #a78bfa);
+    }
+
     /* Conditions (only shown when active) */
     .mini-conds {
       display: flex;
@@ -328,9 +353,15 @@
     };
 
     const XIN_ZHAO_ID = '157476494';
+    const SCHOOL_COLORS = {
+      evocation: '#ef4444', abjuration: '#38bdf8', divination: '#fbbf24',
+      conjuration: '#10b981', enchantment: '#ec4899', illusion: '#a78bfa',
+      necromancy: '#84cc16', transmutation: '#f59e0b'
+    };
     let lastChars = [];
     let acOverrides = {};
     let turnEconomy = {};
+    let activeSpells = {};
     let xinSkills = { dashUsed: false, ultUsed: false };
     const prevHpById = {};
 
@@ -419,6 +450,18 @@
       return `<div class="mini-res-row">${parts.join('')}${abrHtml}</div>`;
     }
 
+    function renderActiveSpell(charId) {
+      const sp = activeSpells[String(charId)];
+      if (!sp || !sp.spellName) return '';
+      const low = String(sp.school || '').toLowerCase();
+      let col = '#a78bfa';
+      for (const [k, v] of Object.entries(SCHOOL_COLORS)) {
+        if (low.includes(k)) { col = v; break; }
+      }
+      const conc = sp.concentration ? ' (C)' : '';
+      return `<div class="mini-cast-pill" style="--cast-color:${col};"><span class="mini-cast-dot"></span><span style="overflow:hidden;text-overflow:ellipsis;">${esc(sp.spellName)}${conc}</span></div>`;
+    }
+
     function renderConditions(conds) {
       if (!Array.isArray(conds) || conds.length === 0) return '';
       const pills = conds.slice(0, 4).map(c => {
@@ -473,6 +516,7 @@
               <div class="mini-hp-text" style="color:${pct <= 25 ? '#fca5a5' : 'inherit'};">${hp}/${maxHp}</div>
             </div>
             ${renderResources(char)}
+            ${renderActiveSpell(id)}
             ${renderConditions(char.conditions)}
           </div>
         `;
@@ -510,6 +554,11 @@
 
     socket.on('turn_economy_init', (map) => {
       turnEconomy = (map && typeof map === 'object') ? { ...map } : {};
+      renderHud();
+    });
+
+    socket.on('active_spells_init', (map) => {
+      activeSpells = (map && typeof map === 'object') ? { ...map } : {};
       renderHud();
     });
 

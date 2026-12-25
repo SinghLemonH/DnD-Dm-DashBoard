@@ -724,7 +724,7 @@ function extractSpellSlots(rawData) {
   return slots.sort((a, b) => a.level - b.level || (a.isPact ? 1 : -1));
 }
 
-// ดึงรายชื่อเวททั้งหมดที่ตัวละครนี้เรียน/เตรียมอยู่จริงจาก D&D Beyond เท่านั้น (ไม่สร้างเวทสมมติ)
+// ดึงรายชื่อเวททั้งหมดที่ตัวละครนี้เรียน/มีสิทธิ์เตรียมอยู่จริงจาก D&D Beyond เท่านั้น (ไม่สร้างเวทสมมติ)
 function extractKnownSpells(rawData) {
   const byName = new Map();
   const classNameById = new Map();
@@ -738,44 +738,38 @@ function extractKnownSpells(rawData) {
     const def = s?.definition;
     if (!def || !def.name) return;
     const level = Math.max(0, Math.min(9, parseInt(def.level, 10) || 0));
-    const prepared = !!s.prepared || !!s.alwaysPrepared || level === 0;
-    // สำหรับคลาสสายเตรียมเวท (Wizard / Cleric / Druid / Paladin / Artificer)
-    // ถ้า DDB ระบุสถานะ prepared/alwaysPrepared ให้เก็บเฉพาะเวทที่เตรียมหรือ Cantrip
-    // (ยกเว้น Wizard Spellbook ที่มีเวทในเล่มก็ให้โชว์ได้โดยติดป้าย prepared ไว้)
+    const alwaysPrepared = !!s.alwaysPrepared || level === 0 || !isPreparedCaster;
+    const prepared = alwaysPrepared || !!s.prepared;
     const name = String(def.name).trim();
     const key = name.toLowerCase();
     const school = String(def.school || '').trim() || 'Evocation';
     const concentration = !!def.concentration;
     const existing = byName.get(key);
-    if (!existing || (prepared && !existing.prepared)) {
+    if (!existing || (prepared && !existing.prepared) || (alwaysPrepared && !existing.alwaysPrepared)) {
       byName.set(key, {
         name,
         level,
         school,
         concentration,
-        prepared: isPreparedCaster ? prepared : true,
+        prepared,
+        alwaysPrepared,
+        canSwap: isPreparedCaster && level > 0 && !alwaysPrepared,
         source: sourceLabel || ''
       });
     }
   };
 
-  // 1. Class Spells (Spellbook / Known / Prepared)
+  // 1. Class Spells (เก็บทั้งที่เตรียมและยังไม่เตรียมสำหรับคลาสที่สลับเวทได้ เช่น Wizard / Cleric / Druid / Paladin / Artificer)
   if (Array.isArray(rawData.classSpells)) {
     rawData.classSpells.forEach(cs => {
       const clsName = classNameById.get(cs?.characterClassId) || '';
       const isPrep = /(wizard|cleric|druid|paladin|artificer)/i.test(clsName);
       const list = Array.isArray(cs?.spells) ? cs.spells : [];
-      // สำหรับสายเตรียมเวทที่ไม่ได้ใช้ Spellbook (Cleric/Druid/Paladin/Artificer) ให้เอาเฉพาะที่เตรียมไว้จริงหรือ Cantrip
-      const isStrictPrep = /(cleric|druid|paladin|artificer)/i.test(clsName);
-      list.forEach(s => {
-        const lv = parseInt(s?.definition?.level, 10) || 0;
-        if (isStrictPrep && lv > 0 && !s.prepared && !s.alwaysPrepared) return;
-        addSpell(s, clsName || 'Class', isPrep);
-      });
+      list.forEach(s => addSpell(s, clsName || 'Class', isPrep));
     });
   }
 
-  // 2. Spells จาก Race / Class feature / Feat / Background / Magic Item
+  // 2. Spells จาก Race / Class feature / Feat / Background / Magic Item (ถือว่าพร้อมใช้ติดตัวเสมอ)
   if (rawData.spells && typeof rawData.spells === 'object') {
     ['class', 'race', 'feat', 'background', 'item'].forEach(src => {
       const list = Array.isArray(rawData.spells[src]) ? rawData.spells[src] : [];
@@ -908,6 +902,8 @@ function transformCharacterData(rawData) {
   const ddbRage = extractRageSlots(rawData);
   const ddbFighter = extractFighterSlots(rawData);
   const knownSpells = extractKnownSpells(rawData);
+  const canPrepareSpells = (Array.isArray(rawData.classes) ? rawData.classes : [])
+    .some(c => /(wizard|cleric|druid|paladin|artificer)/i.test(c?.definition?.name || ''));
   const feats = extractFeats(rawData);
   const backgroundInfo = extractBackgroundInfo(rawData);
   const racialTraits = extractRacialTraits(rawData);
@@ -999,6 +995,7 @@ function transformCharacterData(rawData) {
     ddbRage: ddbRage,
     ddbFighter: ddbFighter,
     spells: knownSpells,
+    canPrepareSpells: canPrepareSpells,
     feats: feats,
     backgroundInfo: backgroundInfo,
     racialTraits: racialTraits,

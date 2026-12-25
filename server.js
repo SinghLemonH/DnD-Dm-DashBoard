@@ -278,6 +278,7 @@ const handsStateByRoom = new Map(); // roomCode -> { [charId]: { mode: '1h'|'2h'
 const acOverridesByRoom = new Map(); // roomCode -> { [charId]: number }
 const turnEconomyByRoom = new Map(); // roomCode -> { [charId]: { action: boolean, bonus: boolean, reaction: boolean } } (true = จ่ายแล้ว)
 const activeSpellByRoom = new Map(); // roomCode -> { [charId]: { name, level, school, concentration, charClass } }
+const spellPrepByRoom = new Map(); // roomCode -> { [charId]: { [spellNameLower]: boolean } } (override prepared state)
 const rageStateByRoom = new Map(); // roomCode -> { [charId]: { used, max, active } }
 const xinSkillsByRoom = new Map(); // roomCode -> { dashUsed: boolean, ultUsed: boolean }
 const MAX_TRACKER_COMBATANTS = 60;
@@ -362,6 +363,7 @@ io.on('connection', (socket) => {
       socket.emit('ac_overrides_init', acOverridesByRoom.get(room) || {});
       socket.emit('turn_economy_init', turnEconomyByRoom.get(room) || {});
       socket.emit('active_spells_init', activeSpellByRoom.get(room) || {});
+      socket.emit('spell_prep_init', spellPrepByRoom.get(room) || {});
       socket.emit('rage_init', rageStateByRoom.get(room) || {});
       socket.emit('xin_skills_init', xinSkillsByRoom.get(room) || { dashUsed: false, ultUsed: false });
       socket.emit('auth_status', characterRoutes.getAuthStatus());
@@ -703,6 +705,29 @@ io.on('connection', (socket) => {
       }
     } catch (e) {
       console.error('Error handling clear_named_spell:', e.message);
+    }
+  });
+
+  // ซิงค์การลากสลับเวทที่เตรียม (Prepared ↔ Unprepared) สำหรับคลาสสายเตรียมเวท (Wizard/Cleric/Artificer/Druid/Paladin)
+  socket.on('spell_prep_update', (payload) => {
+    try {
+      const room = socket.data.room;
+      if (!room || !payload || !payload.charId) return;
+      const charId = String(payload.charId).slice(0, 40);
+      if (!spellPrepByRoom.has(room)) spellPrepByRoom.set(room, {});
+      const map = spellPrepByRoom.get(room);
+      if (payload.reset) {
+        delete map[charId];
+      } else if (payload.overrides && typeof payload.overrides === 'object') {
+        const clean = {};
+        Object.entries(payload.overrides).slice(0, 120).forEach(([k, v]) => {
+          clean[String(k).toLowerCase().slice(0, 80)] = !!v;
+        });
+        map[charId] = clean;
+      }
+      io.to(room).emit('spell_prep_init', map);
+    } catch (e) {
+      console.error('Error handling spell_prep_update:', e.message);
     }
   });
 

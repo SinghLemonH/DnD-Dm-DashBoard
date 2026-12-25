@@ -837,6 +837,154 @@ const socket = io();
     // ✨ Active Spell Picker & School-Themed Cast (เฉพาะผู้ร่ายเวท · ดึงเวทจริงจาก DDB เท่านั้น)
     // ============================================================
     let activeSpellMap = {}; // { [charId]: { spellName, level, school, concentration, charClass } }
+    let spellPrepOverrides = {}; // { [charId]: { [spellNameLower]: boolean } }
+    let __prepModalCharId = null;
+    let __dragSpellName = null;
+
+    function isSpellPreparedForChar(charId, sp) {
+      if (!sp) return false;
+      if (sp.alwaysPrepared || (sp.level || 0) === 0) return true;
+      const ov = spellPrepOverrides[String(charId)];
+      const key = String(sp.name || '').toLowerCase();
+      if (ov && Object.prototype.hasOwnProperty.call(ov, key)) return !!ov[key];
+      return !!sp.prepared;
+    }
+
+    function setSpellPreparedState(charId, spellName, nextPrepared) {
+      const id = String(charId);
+      const key = String(spellName || '').toLowerCase();
+      if (!key) return;
+      if (!spellPrepOverrides[id]) spellPrepOverrides[id] = {};
+      spellPrepOverrides[id][key] = !!nextPrepared;
+      if (window.__room) {
+        socket.emit('spell_prep_update', { charId: id, overrides: spellPrepOverrides[id] });
+      }
+      if (window.__lastCharacters) renderCharacters(window.__lastCharacters);
+      if (__prepModalCharId === id) renderSpellPrepModal(id);
+    }
+
+    function resetSpellPrepToDdb(charId) {
+      const id = String(charId);
+      delete spellPrepOverrides[id];
+      if (window.__room) {
+        socket.emit('spell_prep_update', { charId: id, reset: true });
+      }
+      if (window.__lastCharacters) renderCharacters(window.__lastCharacters);
+      if (__prepModalCharId === id) renderSpellPrepModal(id);
+    }
+
+    function openSpellPrepModal(charId) {
+      __prepModalCharId = String(charId);
+      renderSpellPrepModal(__prepModalCharId);
+      const backdrop = document.getElementById('stat-modal-backdrop');
+      if (backdrop) {
+        const box = backdrop.querySelector('.modal-box');
+        if (box) box.style.maxWidth = '760px';
+        backdrop.classList.remove('hidden');
+      }
+    }
+
+    function onSpellPrepDragStart(evt, spellName) {
+      __dragSpellName = spellName;
+      evt.dataTransfer.effectAllowed = 'move';
+      try { evt.dataTransfer.setData('text/plain', spellName); } catch (e) {}
+    }
+
+    function onSpellPrepDrop(evt, charId, targetPrepared) {
+      evt.preventDefault();
+      evt.currentTarget.classList.remove('drag-over');
+      const name = __dragSpellName || (evt.dataTransfer && evt.dataTransfer.getData('text/plain'));
+      __dragSpellName = null;
+      if (!name) return;
+      setSpellPreparedState(charId, name, targetPrepared);
+    }
+
+    function renderSpellPrepModal(charId) {
+      const id = String(charId);
+      const char = (window.__lastCharacters || []).find(c => String(c.id) === id);
+      const titleEl = document.getElementById('stat-modal-title');
+      const bodyEl = document.getElementById('stat-modal-body');
+      if (!char || !titleEl || !bodyEl) return;
+
+      const esc = (s) => String(s || '').replace(/[&<>"']/g, ch => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[ch]));
+      const spells = Array.isArray(char.spells) ? char.spells : [];
+      const preparedList = spells.filter(sp => isSpellPreparedForChar(id, sp));
+      const unpreparedList = spells.filter(sp => !isSpellPreparedForChar(id, sp));
+      const swappablePreparedCount = preparedList.filter(sp => sp.canSwap).length;
+
+      titleEl.innerHTML = `${dndIco('sparkle', 17)} จัดเวทที่เตรียม · ${esc(char.name)}`;
+
+      const renderChip = (sp, isPrepared) => {
+        const dotColor = getSchoolAccent(sp.school);
+        const lvTxt = sp.level === 0 ? 'C' : `L${sp.level}`;
+        if (!sp.canSwap) {
+          return `
+            <div class="prep-spell-chip is-locked" title="เวทติดตัว (Cantrip / Domain / Race) ไม่ต้องสลับ">
+              <div class="flex items-center gap-2 min-w-0 flex-1">
+                <span class="spell-school-dot" style="background:${dotColor};"></span>
+                <span class="mono text-[10px] font-bold shrink-0" style="color:var(--arcane);">${lvTxt}</span>
+                <span class="text-xs font-semibold truncate" style="color:var(--ink);">${esc(sp.name)}</span>
+              </div>
+              <span class="badge shrink-0" style="font-size:8.5px;padding:0 5px;color:var(--ink-dim);">${sp.level === 0 ? 'Cantrip' : 'ติดตัว'}</span>
+            </div>`;
+        }
+        const safeName = esc(sp.name).replace(/'/g, "\\'");
+        return `
+          <div class="prep-spell-chip" draggable="true" ondragstart="onSpellPrepDragStart(event, '${safeName}')">
+            <div class="flex items-center gap-2 min-w-0 flex-1">
+              <span class="spell-school-dot" style="background:${dotColor};"></span>
+              <span class="mono text-[10px] font-bold shrink-0" style="color:var(--arcane);">${lvTxt}</span>
+              <div class="min-w-0 flex-1">
+                <div class="text-xs font-semibold truncate" style="color:var(--ink);">${esc(sp.name)}</div>
+                <div class="text-[9.5px] truncate" style="color:var(--ink-dim);">${esc(sp.school)}${sp.concentration ? ' · Conc.' : ''}</div>
+              </div>
+            </div>
+            <button type="button" onclick="setSpellPreparedState('${id}', '${safeName}', ${!isPrepared})" class="icon-btn shrink-0" style="width:24px;height:24px;font-size:11px;" title="${isPrepared ? 'ย้ายไปฝั่งไม่ได้เตรียม' : 'ย้ายมาเตรียมพร้อมใช้'}">${isPrepared ? '→' : '←'}</button>
+          </div>`;
+      };
+
+      bodyEl.innerHTML = `
+        <div class="p-4 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2 text-xs p-2.5 rounded" style="background:var(--surface-inset); border:1px solid var(--border);">
+            <span style="color:var(--ink-dim);">ลากสลับเวทระหว่าง 2 ช่อง (หรือกดปุ่มลูกศร) · ซิงค์ให้ทุกคนในห้องเห็นพร้อมกัน</span>
+            <button type="button" onclick="resetSpellPrepToDdb('${id}')" class="btn px-2.5 py-1 text-[11px]">↺ รีเซ็ตตาม D&amp;D Beyond</button>
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+            <div>
+              <div class="flex items-center justify-between mb-1.5">
+                <span class="text-xs font-bold uppercase tracking-wider" style="color:var(--emerald);">เวทที่เตรียมพร้อมใช้ (${swappablePreparedCount} เตรียม + ${preparedList.length - swappablePreparedCount} ติดตัว)</span>
+              </div>
+              <div class="prep-dropzone space-y-1.5 scrollbar-fantasy"
+                   ondragover="event.preventDefault(); this.classList.add('drag-over')"
+                   ondragleave="this.classList.remove('drag-over')"
+                   ondrop="onSpellPrepDrop(event, '${id}', true)">
+                ${preparedList.length ? preparedList.map(sp => renderChip(sp, true)).join('') : '<div class="text-xs py-8 text-center" style="color:var(--ink-dim);">ลากเวทมาวางช่องนี้เพื่อเตรียมใช้งาน</div>'}
+              </div>
+            </div>
+            <div>
+              <div class="flex items-center justify-between mb-1.5">
+                <span class="text-xs font-bold uppercase tracking-wider" style="color:var(--ink-dim);">เวทที่ยังไม่ได้เตรียม (${unpreparedList.length})</span>
+              </div>
+              <div class="prep-dropzone space-y-1.5 scrollbar-fantasy"
+                   ondragover="event.preventDefault(); this.classList.add('drag-over')"
+                   ondragleave="this.classList.remove('drag-over')"
+                   ondrop="onSpellPrepDrop(event, '${id}', false)">
+                ${unpreparedList.length ? unpreparedList.map(sp => renderChip(sp, false)).join('') : '<div class="text-xs py-8 text-center" style="color:var(--ink-dim);">ยังไม่มีเวทที่ถอดเก็บไว้ (ลากจากซ้ายมาวางได้)</div>'}
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    socket.on('spell_prep_init', (map) => {
+      spellPrepOverrides = (map && typeof map === 'object') ? { ...map } : {};
+      if (window.__lastCharacters) renderCharacters(window.__lastCharacters);
+      if (__prepModalCharId && !document.getElementById('stat-modal-backdrop')?.classList.contains('hidden')) {
+        renderSpellPrepModal(__prepModalCharId);
+      }
+    });
+
     const SCHOOL_COLOR_MAP = {
       evocation: '#ef4444', abjuration: '#0ea5e9', divination: '#eab308',
       conjuration: '#10b981', enchantment: '#ec4899', illusion: '#8b5cf6',
@@ -890,12 +1038,20 @@ const socket = io();
       const esc = (s) => String(s || '').replace(/[&<>"']/g, ch => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[ch]));
       const active = activeSpellMap[id];
 
+      // สำหรับคลาสสายเตรียมเวท (Wizard/Cleric/Artificer/Druid/Paladin) ให้ช่องเลือกร่ายโชว์เฉพาะเวทที่เตรียมอยู่ตอนนี้
+      const castableSpells = [];
+      spells.forEach((sp, idx) => {
+        if (!char.canPrepareSpells || isSpellPreparedForChar(id, sp)) {
+          castableSpells.push({ ...sp, idx });
+        }
+      });
+
       // จัดกลุ่มเวทตาม Level (Cantrip -> Lv 1 -> Lv 2 -> ...)
       const grouped = new Map();
-      spells.forEach((sp, idx) => {
+      castableSpells.forEach(sp => {
         const lv = sp.level || 0;
         if (!grouped.has(lv)) grouped.set(lv, []);
-        grouped.get(lv).push({ ...sp, idx });
+        grouped.get(lv).push(sp);
       });
       const optGroupsHtml = [...grouped.entries()].sort((a, b) => a[0] - b[0]).map(([lv, list]) => {
         const label = lv === 0 ? 'Cantrips (Lv 0)' : `Level ${lv} Spells`;
@@ -920,16 +1076,20 @@ const socket = io();
           <button type="button" onclick="clearActiveSpell('${id}')" class="icon-btn shrink-0" style="width:20px;height:20px;font-size:10px;color:var(--rose);" title="หยุดร่าย / เลิก Concentration">✕</button>
         </div>` : '';
 
+      const prepBtnHtml = char.canPrepareSpells
+        ? `<button type="button" onclick="openSpellPrepModal('${id}')" class="btn-ghost text-[9.5px] px-1.5 py-0.5 inline-flex items-center gap-1" title="ลากสลับเวทที่เตรียม / ยังไม่ได้เตรียม (เฉพาะคลาสสายเตรียมเวท)">${dndIco('edit', 10)} จัดเวท</button>`
+        : `<span class="badge" style="font-size:8px;padding:0 5px;color:var(--ink-dim);" title="คลาสสายเวทรู้ตายตัว (Known Spells) สลับเวทเองไม่ได้">KNOWN</span>`;
+
       return `
         <div class="spell-cast-box mb-3 p-2.5">
-          <div class="flex items-center justify-between mb-1.5">
-            <span class="text-[10px] uppercase font-bold tracking-wider inline-flex items-center gap-1" style="color:var(--violet);">${dndIco('sparkle', 12)} เลือกร่ายเวท (${spells.length})</span>
-            <span class="badge" style="font-size:8px;padding:0 5px;color:var(--ink-dim);">D&amp;D BEYOND</span>
+          <div class="flex items-center justify-between gap-1 mb-1.5">
+            <span class="text-[10px] uppercase font-bold tracking-wider inline-flex items-center gap-1" style="color:var(--violet);">${dndIco('sparkle', 12)} ร่ายเวท (${castableSpells.length})</span>
+            ${prepBtnHtml}
           </div>
           ${activeHtml}
           <div class="flex items-center gap-1.5">
             <select id="spell-picker-${id}" class="flex-1 min-w-0 px-2 py-1 text-xs">
-              <option value="">-- เลือกเวทที่เรียนอยู่ --</option>
+              <option value="">-- เลือกเวทที่พร้อมร่าย --</option>
               ${optGroupsHtml}
             </select>
             <button type="button" onclick="confirmCastSpell('${id}')" class="btn btn-violet px-2.5 py-1 text-xs whitespace-nowrap shrink-0" title="ยืนยันร่ายเวท (ขึ้น 3D + เสียงตามสายเวททั้งเว็บและ OBS)">ร่าย</button>
@@ -2768,7 +2928,13 @@ const socket = io();
       backdrop.classList.remove('hidden');
     }
     function closeStatModal() {
-      document.getElementById('stat-modal-backdrop').classList.add('hidden');
+      __prepModalCharId = null;
+      const backdrop = document.getElementById('stat-modal-backdrop');
+      if (backdrop) {
+        const box = backdrop.querySelector('.modal-box');
+        if (box) box.style.maxWidth = '';
+        backdrop.classList.add('hidden');
+      }
     }
 
     // ============================================================
