@@ -475,6 +475,10 @@
         const remL = Math.max(0, 3 - ((fd && fd.luckyUsed) || 0));
         parts.push(`<span class="xin-mini-pill" style="border-color:#facc15;background:rgba(234,179,8,0.22);color:#fef08a;">★${remL}</span>`);
       }
+      if (/calder/i.test(char.name || '') || String(char.id) === '158702475') {
+        const remG = Math.max(0, 3 - ((fd && fd.tinkerUsed) || 0));
+        parts.push(`<span class="xin-mini-pill" style="border-color:#38bdf8;background:rgba(14,165,233,0.24);color:#bae6fd;" title="ถุงมือเหล็กเวทมนตร์">⚙${remG}/3</span>`);
+      }
 
       // 5. Compact Manual Turn Economy (A / B / R)
       const econ = turnEconomy[String(char.id)] || {};

@@ -1109,13 +1109,14 @@ const socket = io();
       if (st && Array.isArray(st.portent)) {
         return {
           luckyUsed: Number(st.luckyUsed) || 0,
+          tinkerUsed: Number(st.tinkerUsed) || 0,
           portent: [
             { value: st.portent[0]?.value ?? null, used: !!st.portent[0]?.used },
             { value: st.portent[1]?.value ?? null, used: !!st.portent[1]?.used }
           ]
         };
       }
-      return { luckyUsed: 0, portent: [{ value: null, used: false }, { value: null, used: false }] };
+      return { luckyUsed: 0, tinkerUsed: 0, portent: [{ value: null, used: false }, { value: null, used: false }] };
     }
     function emitFateDice(charId, state, event = null) {
       const id = String(charId);
@@ -1193,15 +1194,54 @@ const socket = io();
       if (!window.__room) { openRoomModal(); return; }
       socket.emit('roll_dice', { roller: charName, sides: 20, count: 1, modifier: 0, label: 'Lucky Feat (d20)' });
     }
+    function toggleTinkerGauntletPip(charId, pipIndex) {
+      const maxUses = 3;
+      const st = getFateDice(charId);
+      const remBefore = Math.max(0, maxUses - (st.tinkerUsed || 0));
+      let nextUsed;
+      if (pipIndex < remBefore) {
+        nextUsed = Math.min(maxUses, (st.tinkerUsed || 0) + 1);
+      } else {
+        nextUsed = Math.max(0, (st.tinkerUsed || 0) - 1);
+      }
+      st.tinkerUsed = nextUsed;
+      if (window.Crit3D && window.Crit3D.playTurnEconSound) {
+        window.Crit3D.playTurnEconSound('action', pipIndex < remBefore, isSoundEnabled());
+      }
+      emitFateDice(charId, st, null);
+    }
+    function rollTinkerArmD6(charId) {
+      const charName = getCharNameById(charId);
+      if (!window.__room) { openRoomModal(); return; }
+      socket.emit('roll_dice', { roller: charName, sides: 6, count: 1, modifier: 0, label: 'ถุงมือเหล็กเวทมนตร์ (1d6)' });
+    }
     function renderFateDiceSection(char) {
       const subText = `${char.subclass || ''} ${char.classSummary || ''}`;
       const isDivination = /divination/i.test(subText);
+      const isCalder = /calder/i.test(char.name || '') || String(char.id) === '158702475';
       const hasLucky = Array.isArray(char.feats) && char.feats.some(f => /lucky/i.test(f?.name || ''));
-      if (!isDivination && !hasLucky) return '';
+      if (!isDivination && !hasLucky && !isCalder) return '';
 
       const id = String(char.id);
       const st = getFateDice(id);
       let html = '';
+
+      if (isCalder) {
+        const maxG = 3;
+        const remG = Math.max(0, maxG - (st.tinkerUsed || 0));
+        const gPips = [0, 1, 2].map(i => {
+          const isUsed = i >= remG;
+          return `<button type="button" onclick="toggleTinkerGauntletPip('${id}', ${i})" class="gauntlet-pip ${isUsed ? 'is-used' : ''}" title="${isUsed ? 'คลิกเพื่อคืนชาร์จถุงมือเหล็ก' : 'คลิกเพื่อใช้ชาร์จถุงมือเหล็ก (1/3)'}">${dndIco('gauntlet', 16)}</button>`;
+        }).join('');
+        html += `
+          <div class="fate-box mb-3 p-2.5" style="border-color:#0284c7;">
+            <div class="flex items-center justify-between gap-1 mb-1.5">
+              <span class="text-[10px] uppercase font-bold tracking-wider inline-flex items-center gap-1" style="color:#0284c7;">${dndIco('gauntlet', 13)} ถุงมือเหล็กเวทมนตร์ (${remG}/${maxG})</span>
+              <button type="button" onclick="rollTinkerArmD6('${id}')" class="btn-ghost text-[9.5px] px-1.5 py-0.5" title="ทอย 1d6 สุ่มผลกลไกแขนกล">ทอย 1d6</button>
+            </div>
+            <div class="flex items-center gap-2">${gPips}<span class="text-[10px] ml-auto" style="color:var(--ink-dim);">3 ครั้ง / วัน</span></div>
+          </div>`;
+      }
 
       if (isDivination) {
         const slotsHtml = [0, 1].map(idx => {

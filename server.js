@@ -820,6 +820,7 @@ io.on('connection', (socket) => {
         : prev.portent;
       const cleanState = {
         luckyUsed: Math.max(0, Math.min(6, parseInt(st.luckyUsed, 10) || 0)),
+        tinkerUsed: Math.max(0, Math.min(3, parseInt(st.tinkerUsed, 10) || 0)),
         portent: cleanPortent
       };
       map[charId] = cleanState;

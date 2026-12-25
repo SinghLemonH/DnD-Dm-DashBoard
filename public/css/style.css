@@ -1510,6 +1510,30 @@ html, body {
   box-shadow: none;
   opacity: 0.4;
 }
+.gauntlet-pip {
+  width: 30px;
+  height: 28px;
+  border-radius: 6px;
+  border: 1.5px solid #0284c7;
+  background: linear-gradient(180deg, #38bdf8, #0369a1);
+  color: #f0f9ff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  box-shadow: 0 2px 0 rgba(12, 24, 38, 0.55);
+  transition: transform 0.12s ease, opacity 0.16s ease, filter 0.15s ease;
+}
+.gauntlet-pip:hover { transform: translateY(-1px); filter: brightness(1.1); }
+.gauntlet-pip:active { transform: scale(0.95); }
+.gauntlet-pip.is-used {
+  background: transparent;
+  border-style: dashed;
+  border-color: var(--border);
+  color: var(--ink-dim);
+  box-shadow: none;
+  opacity: 0.36;
+}
 
 /* ---- Arcane Shield (+5 AC) Looping Blue Ward Aura on Character Card ---- */
 @keyframes arcaneShieldAura {

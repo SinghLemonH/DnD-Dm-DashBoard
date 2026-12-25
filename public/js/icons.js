@@ -44,7 +44,8 @@
     users: `<circle cx="9" cy="8" r="3.5"/><path d="M3 20a6 6 0 0 1 12 0"/><circle cx="17" cy="9" r="2.5"/><path d="M16 14.5A5 5 0 0 1 21 20"/>`,
     bolt: `<path d="M13 2 4 14h7l-1 8 9-12h-7l1-8Z"/>`,
     book: `<path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v16H6.5A2.5 2.5 0 0 0 4 21.5V5.5Z"/><path d="M4 18.5A2.5 2.5 0 0 1 6.5 16H20"/><path d="M8 7h8M8 11h6"/>`,
-    eye: `<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/>`
+    eye: `<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/>`,
+    gauntlet: `<path d="M6 12V6.5a1.5 1.5 0 0 1 3 0V10"/><path d="M9 10V4.5a1.5 1.5 0 0 1 3 0V10"/><path d="M12 10V5.5a1.5 1.5 0 0 1 3 0V10.5"/><path d="M15 10.5V7.5a1.5 1.5 0 0 1 3 0V14a6 6 0 0 1-6 6H9.5A4.5 4.5 0 0 1 5 15.5V12h1Z"/><path d="M7.5 17.5h9"/><polygon points="12,12 13.7,14 12,16 10.3,14" fill="currentColor"/>`
   };
 
   function icon(name, size = 15, cls = '') {
