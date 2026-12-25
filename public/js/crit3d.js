@@ -1939,44 +1939,44 @@
     }, 3900);
   }
 
-  // เสียงเรียบง่ายแยกกัน 3 แบบสำหรับกดปุ่ม Action / Bonus / Reaction บนการ์ด
+  // เสียงเรียบง่ายชัดเจนแยกกัน 3 แบบสำหรับกดปุ่ม Action / Bonus / Reaction บนการ์ด
   function playTurnEconSound(slot, isUsed, enabled = true) {
     const ctx = getAudio(enabled); if (!ctx) return;
     const now = ctx.currentTime;
     if (slot === 'action') {
-      // เสียงทุ้มนุ่มแน่นแบบเคาะไม้/กลองสั้นๆ
+      // เสียงทุ้มนุ่มแน่นแบบเคาะไม้/กลองสั้นๆ (ดังชัดขึ้น)
       const osc = ctx.createOscillator();
       const g = ctx.createGain();
       osc.type = 'triangle';
-      osc.frequency.setValueAtTime(isUsed ? 340 : 250, now);
-      osc.frequency.exponentialRampToValueAtTime(isUsed ? 175 : 410, now + 0.11);
-      g.gain.setValueAtTime(0.18, now);
-      g.gain.exponentialRampToValueAtTime(0.001, now + 0.13);
+      osc.frequency.setValueAtTime(isUsed ? 360 : 260, now);
+      osc.frequency.exponentialRampToValueAtTime(isUsed ? 185 : 440, now + 0.13);
+      g.gain.setValueAtTime(0.46, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
       osc.connect(g); g.connect(audioDest(ctx));
-      osc.start(now); osc.stop(now + 0.14);
+      osc.start(now); osc.stop(now + 0.17);
     } else if (slot === 'bonus') {
-      // เสียงป๊อปใสเบาๆ โทนสูงกว่า Action
+      // เสียงป๊อปใสชัดเจน โทนสูงกว่า Action
       const osc = ctx.createOscillator();
       const g = ctx.createGain();
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(isUsed ? 640 : 540, now);
-      osc.frequency.exponentialRampToValueAtTime(isUsed ? 480 : 760, now + 0.09);
-      g.gain.setValueAtTime(0.13, now);
-      g.gain.exponentialRampToValueAtTime(0.001, now + 0.11);
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(isUsed ? 660 : 540, now);
+      osc.frequency.exponentialRampToValueAtTime(isUsed ? 490 : 800, now + 0.11);
+      g.gain.setValueAtTime(0.38, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
       osc.connect(g); g.connect(audioDest(ctx));
-      osc.start(now); osc.stop(now + 0.12);
+      osc.start(now); osc.stop(now + 0.15);
     } else {
-      // Reaction: เสียงติ๊กสะบัดคมๆ สองจังหวะสั้นๆ
-      [0, 0.055].forEach((offset, idx) => {
+      // Reaction: เสียงติ๊กสะบัดคมๆ สองจังหวะชัดเจน
+      [0, 0.06].forEach((offset, idx) => {
         const osc = ctx.createOscillator();
         const g = ctx.createGain();
         osc.type = 'triangle';
-        const f = isUsed ? (idx === 0 ? 920 : 690) : (idx === 0 ? 720 : 980);
+        const f = isUsed ? (idx === 0 ? 940 : 700) : (idx === 0 ? 740 : 1020);
         osc.frequency.setValueAtTime(f, now + offset);
-        g.gain.setValueAtTime(0.11, now + offset);
-        g.gain.exponentialRampToValueAtTime(0.001, now + offset + 0.055);
+        g.gain.setValueAtTime(0.36, now + offset);
+        g.gain.exponentialRampToValueAtTime(0.001, now + offset + 0.075);
         osc.connect(g); g.connect(audioDest(ctx));
-        osc.start(now + offset); osc.stop(now + offset + 0.06);
+        osc.start(now + offset); osc.stop(now + offset + 0.08);
       });
     }
   }
