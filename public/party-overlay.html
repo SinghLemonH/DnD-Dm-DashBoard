@@ -382,6 +382,7 @@
     };
     let lastChars = [];
     let acOverrides = {};
+    let speedOverrides = {};
     let turnEconomy = {};
     let activeSpells = {};
     let fateDice = {};
@@ -522,6 +523,7 @@
         const pct = Math.max(0, Math.min(100, (hp / maxHp) * 100));
         const hpColor = pct <= 25 ? 'var(--hp-low)' : (pct <= 55 ? 'var(--hp-mid)' : 'var(--hp-ok)');
         const baseAc = Object.prototype.hasOwnProperty.call(acOverrides, id) ? acOverrides[id] : char.ac;
+        const speedVal = Object.prototype.hasOwnProperty.call(speedOverrides, id) ? speedOverrides[id] : (char.speed || 30);
         const isShielded = !!shieldBuffs[id];
         const acVal = isShielded ? (Number(baseAc) || 0) + 5 : baseAc;
         const accent = accentForClass(char.class);
@@ -545,7 +547,7 @@
               <div class="mini-avatar">${avatarHtml}</div>
               <div class="mini-title">
                 <div class="mini-name">${esc(shortName(char.name))}</div>
-                <div class="mini-class">${esc(shortClass(char))} · ${esc(char.speed || 30)}ft</div>
+                <div class="mini-class">${esc(shortClass(char))} · ${esc(speedVal)}ft</div>
               </div>
               <div class="mini-ac${isShielded ? ' is-shielded' : ''}" title="Armor Class">AC ${esc(acVal ?? '?')}${isShielded ? ' (+5)' : ''}</div>
             </div>
@@ -588,6 +590,13 @@
     socket.on('ac_overrides_init', (map) => {
       if (map && typeof map === 'object') {
         acOverrides = { ...map };
+        renderHud();
+      }
+    });
+
+    socket.on('speed_overrides_init', (map) => {
+      if (map && typeof map === 'object') {
+        speedOverrides = { ...map };
         renderHud();
       }
     });

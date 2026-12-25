@@ -3142,6 +3142,8 @@ const socket = io();
         const turnEconHtml = renderTurnEconomyBar(char);
         const acOverride = getAcOverride(char.id);
         const baseDisplayAc = acOverride !== null ? acOverride : char.ac;
+        const speedOverride = getSpeedOverride(char.id);
+        const displaySpeed = speedOverride !== null ? speedOverride : (char.speed || 30);
         const hasShieldBuff = !!shieldBuffMap[String(char.id)];
         const displayAc = hasShieldBuff ? (Number(baseDisplayAc) || 0) + 5 : baseDisplayAc;
         const shieldBannerHtml = hasShieldBuff ? `
@@ -3195,17 +3197,16 @@ const socket = io();
                     </div>
                     <div class="text-[10px] uppercase" style="color:var(--ink-dim);">AC${acOverride !== null ? ' <span title="ตั้งค่าเอง ไม่ใช้ค่าคำนวณอัตโนมัติ" style=\'color:var(--arcane-bright);\'>✍️</span>' : ''}</div>
                 </div>
-                <div class="flex flex-col"><div class="mono font-bold" style="color:var(--ink);">${char.speed || 30}<span class="text-[10px] font-normal ml-0.5" style="color:var(--ink-dim);">ft</span></div><div class="text-[10px] uppercase" style="color:var(--ink-dim);">SPEED</div></div>
+                <div class="flex flex-col relative">
+                    <div class="flex items-center justify-center gap-1">
+                        <div class="mono font-bold" style="color:var(--ink);">${displaySpeed}<span class="text-[10px] font-normal ml-0.5" style="color:var(--ink-dim);">ft</span></div>
+                        <button onclick="editSpeed('${char.id}', ${char.speed || 30})" class="icon-btn" style="width:16px;height:16px;font-size:10px;" title="แก้ Speed เอง">${ICON_EDIT}</button>
+                    </div>
+                    <div class="text-[10px] uppercase" style="color:var(--ink-dim);">SPEED${speedOverride !== null ? ' <span title="ตั้งค่าเอง ไม่ใช้ค่าอัตโนมัติ" style=\'color:var(--arcane-bright);\'>✍️</span>' : ''}</div>
+                </div>
                 <div class="flex flex-col"><div class="mono font-bold" style="color:var(--ink);">${char.gold}</div><div class="text-[10px] uppercase" style="color:var(--ink-dim);">GOLD</div></div>
             </div>
             ${shieldBannerHtml}
-            ${char.passives ? `
-            <div class="grid grid-cols-3 gap-1.5 text-center mb-4 passive-strip">
-                <div class="passive-pill" title="Passive Perception"><span class="passive-label">PER</span><span class="mono font-bold">${char.passives.perception}</span></div>
-                <div class="passive-pill" title="Passive Investigation"><span class="passive-label">INV</span><span class="mono font-bold">${char.passives.investigation}</span></div>
-                <div class="passive-pill" title="Passive Insight"><span class="passive-label">INS</span><span class="mono font-bold">${char.passives.insight}</span></div>
-            </div>` : ''}
-
             <div>${turnEconHtml}</div>
             <div>${heldHandsHtml}</div>
             <div>${fateDiceHtml}</div>
@@ -3600,6 +3601,54 @@ const socket = io();
         Object.entries(acOverrideMap).forEach(([cid, val]) => {
           if (Number.isFinite(parseInt(val, 10))) {
             try { localStorage.setItem(getAcOverrideKey(cid), String(val)); } catch (e) {}
+          }
+        });
+        if (window.__lastCharacters) renderCharacters(window.__lastCharacters);
+      }
+    });
+
+    // Manual Speed override (ซิงค์ทุกคนในห้องเดียวกัน + จำใน localStorage)
+    let speedOverrideMap = {};
+    function getSpeedOverrideKey(charId) { return `dm-dashboard-speed-override-${charId}`; }
+    function getSpeedOverride(charId) {
+      const id = String(charId);
+      if (Object.prototype.hasOwnProperty.call(speedOverrideMap, id)) {
+        const n = parseInt(speedOverrideMap[id], 10);
+        return Number.isFinite(n) ? n : null;
+      }
+      const raw = localStorage.getItem(getSpeedOverrideKey(id));
+      if (raw === null || raw === '') return null;
+      const n = parseInt(raw, 10);
+      return Number.isFinite(n) ? n : null;
+    }
+    function editSpeed(charId, autoSpeed) {
+      const id = String(charId);
+      const current = getSpeedOverride(id);
+      const input = prompt(`ใส่ค่า Speed (ft.) ของตัวละครนี้\n(ค่าที่คำนวณอัตโนมัติ: ${autoSpeed} ft.)\nเว้นว่างไว้แล้วกด OK เพื่อกลับไปใช้ค่าอัตโนมัติ`, current !== null ? String(current) : String(autoSpeed));
+      if (input === null) return;
+      const trimmed = input.trim();
+      let val = null;
+      if (trimmed === '') {
+        delete speedOverrideMap[id];
+        localStorage.removeItem(getSpeedOverrideKey(id));
+      } else {
+        const n = parseInt(trimmed, 10);
+        if (!Number.isFinite(n) || n < 0 || n > 300) { alert('กรุณาใส่ตัวเลข 0-300'); return; }
+        val = n;
+        speedOverrideMap[id] = n;
+        localStorage.setItem(getSpeedOverrideKey(id), String(n));
+      }
+      if (window.__room) {
+        socket.emit('speed_override_update', { charId: id, speed: val });
+      }
+      if (window.__lastCharacters) renderCharacters(window.__lastCharacters);
+    }
+    socket.on('speed_overrides_init', (serverMap) => {
+      if (serverMap && typeof serverMap === 'object') {
+        speedOverrideMap = { ...serverMap };
+        Object.entries(speedOverrideMap).forEach(([cid, val]) => {
+          if (Number.isFinite(parseInt(val, 10))) {
+            try { localStorage.setItem(getSpeedOverrideKey(cid), String(val)); } catch (e) {}
           }
         });
         if (window.__lastCharacters) renderCharacters(window.__lastCharacters);

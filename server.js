@@ -278,6 +278,7 @@ const owlbearUsedByRoom = new Map(); // roomCode -> boolean (Shared Command: 1 �
 const partyStashByRoom = new Map(); // roomCode -> { coins: { pp, gp, sp, cp }, items: [] }
 const handsStateByRoom = new Map(); // roomCode -> { [charId]: { mode: '1h'|'2h', left, right, twoHand } }
 const acOverridesByRoom = new Map(); // roomCode -> { [charId]: number }
+const speedOverridesByRoom = new Map(); // roomCode -> { [charId]: number }
 const turnEconomyByRoom = new Map(); // roomCode -> { [charId]: { action: boolean, bonus: boolean, reaction: boolean } } (true = จ่ายแล้ว)
 const activeSpellByRoom = new Map(); // roomCode -> { [charId]: { name, level, school, concentration, charClass } }
 const spellPrepByRoom = new Map(); // roomCode -> { [charId]: { [spellNameLower]: boolean } } (override prepared state)
@@ -365,6 +366,7 @@ io.on('connection', (socket) => {
       socket.emit('stash_init', partyStashByRoom.get(room) || null);
       socket.emit('hands_init', handsStateByRoom.get(room) || {});
       socket.emit('ac_overrides_init', acOverridesByRoom.get(room) || {});
+      socket.emit('speed_overrides_init', speedOverridesByRoom.get(room) || {});
       socket.emit('turn_economy_init', turnEconomyByRoom.get(room) || {});
       socket.emit('active_spells_init', activeSpellByRoom.get(room) || {});
       socket.emit('spell_prep_init', spellPrepByRoom.get(room) || {});
@@ -630,6 +632,27 @@ io.on('connection', (socket) => {
       io.to(room).emit('ac_overrides_init', map);
     } catch (e) {
       console.error('Error handling ac_override_update:', e.message);
+    }
+  });
+
+  // ซิงค์ค่าแก้ Speed เอง (Manual Speed Override) ภายในห้องเดียวกันเท่านั้น (Web + OBS Party HUD)
+  socket.on('speed_override_update', (payload) => {
+    try {
+      const room = socket.data.room;
+      if (!room || !payload || !payload.charId) return;
+      const charId = String(payload.charId).slice(0, 40);
+      if (!speedOverridesByRoom.has(room)) speedOverridesByRoom.set(room, {});
+      const map = speedOverridesByRoom.get(room);
+      if (payload.speed === null || payload.speed === undefined || payload.speed === '') {
+        delete map[charId];
+      } else {
+        const n = parseInt(payload.speed, 10);
+        if (!Number.isFinite(n) || n < 0 || n > 300) return;
+        map[charId] = n;
+      }
+      io.to(room).emit('speed_overrides_init', map);
+    } catch (e) {
+      console.error('Error handling speed_override_update:', e.message);
     }
   });
 
