@@ -908,71 +908,62 @@ const socket = io();
 
       const esc = (s) => String(s || '').replace(/[&<>"']/g, ch => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[ch]));
       const spells = Array.isArray(char.spells) ? char.spells : [];
-      const preparedList = spells.filter(sp => isSpellPreparedForChar(id, sp));
-      const unpreparedList = spells.filter(sp => !isSpellPreparedForChar(id, sp));
-      const swappablePreparedCount = preparedList.filter(sp => sp.canSwap).length;
+      const lockedSpells = spells.filter(sp => !sp.canSwap);
+      const swappableSpells = spells.filter(sp => sp.canSwap);
+      const onCount = swappableSpells.filter(sp => isSpellPreparedForChar(id, sp)).length;
 
       titleEl.innerHTML = `${dndIco('sparkle', 17)} จัดเวทที่เตรียม · ${esc(char.name)}`;
 
-      const renderChip = (sp, isPrepared) => {
-        const dotColor = getSchoolAccent(sp.school);
-        const lvTxt = sp.level === 0 ? 'C' : `L${sp.level}`;
-        if (!sp.canSwap) {
+      // จัดกลุ่มเวทที่เปิด/ปิดได้ตาม Spell Level (Lv 1, Lv 2, Lv 3...)
+      const byLevel = new Map();
+      swappableSpells.forEach(sp => {
+        const lv = sp.level || 1;
+        if (!byLevel.has(lv)) byLevel.set(lv, []);
+        byLevel.get(lv).push(sp);
+      });
+
+      const sectionsHtml = [...byLevel.entries()].sort((a, b) => a[0] - b[0]).map(([lv, list]) => {
+        const tiles = list.map(sp => {
+          const isOn = isSpellPreparedForChar(id, sp);
+          const dotColor = getSchoolAccent(sp.school);
+          const safeName = esc(sp.name).replace(/'/g, "\\'");
           return `
-            <div class="prep-spell-chip is-locked" title="เวทติดตัว (Cantrip / Domain / Race) ไม่ต้องสลับ">
-              <div class="flex items-center gap-2 min-w-0 flex-1">
-                <span class="spell-school-dot" style="background:${dotColor};"></span>
-                <span class="mono text-[10px] font-bold shrink-0" style="color:var(--arcane);">${lvTxt}</span>
-                <span class="text-xs font-semibold truncate" style="color:var(--ink);">${esc(sp.name)}</span>
+            <button type="button" onclick="setSpellPreparedState('${id}', '${safeName}', ${!isOn})" class="prep-tile ${isOn ? 'is-on' : ''}" title="คลิกเพื่อ${isOn ? 'ปิด (ถอดเวท)' : 'เปิด (เตรียมเวท)'}">
+              <div class="flex items-center justify-between gap-1.5 w-full">
+                <span class="inline-flex items-center gap-1.5 text-[10px] font-bold truncate" style="color:var(--ink-dim);">
+                  <span class="spell-school-dot" style="background:${dotColor};"></span>
+                  ${esc(sp.school)}
+                </span>
+                <span class="prep-tile-state">${isOn ? 'ON ✓' : 'OFF'}</span>
               </div>
-              <span class="badge shrink-0" style="font-size:8.5px;padding:0 5px;color:var(--ink-dim);">${sp.level === 0 ? 'Cantrip' : 'ติดตัว'}</span>
-            </div>`;
-        }
-        const safeName = esc(sp.name).replace(/'/g, "\\'");
+              <div class="text-xs font-bold leading-snug" style="color:${isOn ? 'var(--ink)' : 'var(--ink-dim)'};">${esc(sp.name)}</div>
+              ${sp.concentration ? `<div class="text-[9.5px] font-semibold" style="color:var(--arcane);">Concentration</div>` : ''}
+            </button>`;
+        }).join('');
+
         return `
-          <div class="prep-spell-chip" draggable="true" ondragstart="onSpellPrepDragStart(event, '${safeName}')">
-            <div class="flex items-center gap-2 min-w-0 flex-1">
-              <span class="spell-school-dot" style="background:${dotColor};"></span>
-              <span class="mono text-[10px] font-bold shrink-0" style="color:var(--arcane);">${lvTxt}</span>
-              <div class="min-w-0 flex-1">
-                <div class="text-xs font-semibold truncate" style="color:var(--ink);">${esc(sp.name)}</div>
-                <div class="text-[9.5px] truncate" style="color:var(--ink-dim);">${esc(sp.school)}${sp.concentration ? ' · Conc.' : ''}</div>
-              </div>
-            </div>
-            <button type="button" onclick="setSpellPreparedState('${id}', '${safeName}', ${!isPrepared})" class="icon-btn shrink-0" style="width:24px;height:24px;font-size:11px;" title="${isPrepared ? 'ย้ายไปฝั่งไม่ได้เตรียม' : 'ย้ายมาเตรียมพร้อมใช้'}">${isPrepared ? '→' : '←'}</button>
+          <div>
+            <div class="text-[11px] font-bold uppercase tracking-wider mb-2" style="color:var(--arcane);">Level ${lv} Spells</div>
+            <div class="prep-tile-grid">${tiles}</div>
           </div>`;
-      };
+      }).join('');
+
+      const lockedHtml = lockedSpells.length > 0 ? `
+        <div class="pt-2 border-t" style="border-color:var(--border);">
+          <div class="text-[10.5px] font-bold uppercase tracking-wider mb-1.5" style="color:var(--ink-dim);">เวทติดตัว (Cantrip / Domain / Race · เปิดตลอด)</div>
+          <div class="flex flex-wrap gap-1.5">
+            ${lockedSpells.map(sp => `<span class="prep-locked-chip"><span class="spell-school-dot" style="background:${getSchoolAccent(sp.school)};"></span>${esc(sp.name)}</span>`).join('')}
+          </div>
+        </div>` : '';
 
       bodyEl.innerHTML = `
-        <div class="p-4 space-y-3">
+        <div class="p-4 space-y-4">
           <div class="flex flex-wrap items-center justify-between gap-2 text-xs p-2.5 rounded" style="background:var(--surface-inset); border:1px solid var(--border);">
-            <span style="color:var(--ink-dim);">ลากสลับเวทระหว่าง 2 ช่อง (หรือกดปุ่มลูกศร) · ซิงค์ให้ทุกคนในห้องเห็นพร้อมกัน</span>
+            <span style="color:var(--ink);">กำลังเตรียมอยู่ <strong class="mono" style="color:var(--emerald);">${onCount}</strong> / ${swappableSpells.length} เวท <span style="color:var(--ink-dim);">(คลิกที่บล็อกเพื่อเปิด/ปิด)</span></span>
             <button type="button" onclick="resetSpellPrepToDdb('${id}')" class="btn px-2.5 py-1 text-[11px]">↺ รีเซ็ตตาม D&amp;D Beyond</button>
           </div>
-          <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5">
-            <div>
-              <div class="flex items-center justify-between mb-1.5">
-                <span class="text-xs font-bold uppercase tracking-wider" style="color:var(--emerald);">เวทที่เตรียมพร้อมใช้ (${swappablePreparedCount} เตรียม + ${preparedList.length - swappablePreparedCount} ติดตัว)</span>
-              </div>
-              <div class="prep-dropzone space-y-1.5 scrollbar-fantasy"
-                   ondragover="event.preventDefault(); this.classList.add('drag-over')"
-                   ondragleave="this.classList.remove('drag-over')"
-                   ondrop="onSpellPrepDrop(event, '${id}', true)">
-                ${preparedList.length ? preparedList.map(sp => renderChip(sp, true)).join('') : '<div class="text-xs py-8 text-center" style="color:var(--ink-dim);">ลากเวทมาวางช่องนี้เพื่อเตรียมใช้งาน</div>'}
-              </div>
-            </div>
-            <div>
-              <div class="flex items-center justify-between mb-1.5">
-                <span class="text-xs font-bold uppercase tracking-wider" style="color:var(--ink-dim);">เวทที่ยังไม่ได้เตรียม (${unpreparedList.length})</span>
-              </div>
-              <div class="prep-dropzone space-y-1.5 scrollbar-fantasy"
-                   ondragover="event.preventDefault(); this.classList.add('drag-over')"
-                   ondragleave="this.classList.remove('drag-over')"
-                   ondrop="onSpellPrepDrop(event, '${id}', false)">
-                ${unpreparedList.length ? unpreparedList.map(sp => renderChip(sp, false)).join('') : '<div class="text-xs py-8 text-center" style="color:var(--ink-dim);">ยังไม่มีเวทที่ถอดเก็บไว้ (ลากจากซ้ายมาวางได้)</div>'}
-              </div>
-            </div>
-          </div>
+          ${sectionsHtml || '<div class="text-xs py-6 text-center" style="color:var(--ink-dim);">ไม่มีเวท Lv 1+ ที่ต้องเลือกเตรียมใน D&amp;D Beyond</div>'}
+          ${lockedHtml}
         </div>
       `;
     }
