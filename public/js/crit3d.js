@@ -2317,9 +2317,110 @@
     }, 3800);
   }
 
+  // ============================================================
+  // 🔮 FATE DICE ALERTS: Divination Portent (3D) & Lucky Feat (Toast)
+  // ============================================================
+  function showFateDiceAlert({ kind = 'lucky', charName = 'Adventurer', value = null, remaining = 2, max = 3, soundEnabled = true }) {
+    ensureStylesAndDom();
+    if (kind === 'portent' && value != null) {
+      ensureThree();
+      if (!threeRenderer) return;
+      if (critAnimId) cancelAnimationFrame(critAnimId);
+      if (critHideTimer) clearTimeout(critHideTimer);
+      if (dieGroup) { threeScene.remove(dieGroup); dieGroup = null; }
+
+      playSchoolSpellSound('divination', 4, soundEnabled);
+
+      dieGroup = new THREE.Group();
+      const coreGeo = new THREE.IcosahedronGeometry(1.08, 0);
+      const coreMat = new THREE.MeshStandardMaterial({
+        color: 0x4338ca, emissive: 0x6366f1, emissiveIntensity: 0.55,
+        roughness: 0.2, metalness: 0.72, flatShading: true
+      });
+      const coreHolder = new THREE.Group();
+      coreHolder.add(
+        new THREE.Mesh(coreGeo, coreMat),
+        new THREE.LineSegments(new THREE.EdgesGeometry(coreGeo), new THREE.LineBasicMaterial({ color: 0xfef08a }))
+      );
+      dieGroup.add(coreHolder);
+
+      const ring = new THREE.Mesh(
+        new THREE.TorusGeometry(1.42, 0.036, 8, 36),
+        new THREE.MeshBasicMaterial({ color: 0xfbbf24 })
+      );
+      ring.rotation.x = Math.PI / 2.2;
+      dieGroup.add(ring);
+
+      const spriteMat = new THREE.SpriteMaterial({
+        map: makeNumberTexture(String(value), '#fef9c3'),
+        transparent: true, depthTest: false
+      });
+      faceSprite = new THREE.Sprite(spriteMat);
+      faceSprite.scale.set(1.25, 1.25, 1);
+      faceSprite.position.set(0, 0, 1.38);
+      dieGroup.add(faceSprite);
+      threeScene.add(dieGroup);
+
+      const stage = document.getElementById('crit-alert-stage');
+      stage.className = 'active mode-school-divination';
+      document.getElementById('crit-title').textContent = `PORTENT · ${value}!`;
+      document.getElementById('crit-subtitle').textContent = `${charName} · School of Divination`;
+      document.getElementById('crit-formula').textContent = `แทนที่ผลทอย d20 ด้วยเต๋าทำนายที่เก็บไว้ (${value})`;
+
+      const start = performance.now();
+      function tick(now) {
+        const elapsed = (now - start) / 1000;
+        coreHolder.rotation.y += 0.035;
+        coreHolder.rotation.x += 0.02;
+        ring.rotation.z += 0.045;
+        const pop = elapsed < 0.34
+          ? 0.25 + 0.85 * Math.sin((elapsed / 0.34) * (Math.PI / 2))
+          : 1.0 + Math.sin(elapsed * 4) * 0.035;
+        dieGroup.scale.setScalar(pop);
+        faceSprite.material.opacity = elapsed > 0.2 ? Math.min(1, (elapsed - 0.2) * 3.5) : 0;
+        threeRenderer.render(threeScene, threeCam);
+        critAnimId = requestAnimationFrame(tick);
+      }
+      critAnimId = requestAnimationFrame(tick);
+
+      critHideTimer = setTimeout(() => {
+        stage.classList.remove('active');
+        setTimeout(() => { if (critAnimId) { cancelAnimationFrame(critAnimId); critAnimId = null; } }, 300);
+      }, 3900);
+      return;
+    }
+
+    // Lucky Feat spend / restore Toast + chime
+    playSchoolSpellSound(kind === 'lucky_restore' ? 'abjuration' : 'divination', 1, soundEnabled);
+    let stack = document.getElementById('web-dice-toast-stack');
+    if (!stack) {
+      stack = document.createElement('div');
+      stack.id = 'web-dice-toast-stack';
+      document.body.appendChild(stack);
+    }
+    const SVG_STAR = '<svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>';
+    const isRestore = kind === 'lucky_restore';
+    const card = document.createElement('div');
+    card.className = `web-roll-toast ${isRestore ? 'is-zen' : 'is-crit'}`;
+    card.innerHTML = `
+      <div class="web-toast-die">${SVG_STAR}</div>
+      <div class="web-toast-meta">
+        <div class="web-toast-head">
+          <span class="web-toast-name">${escapeHtml(charName)}</span>
+          <span class="web-toast-tag">${isRestore ? 'LUCKY RESTORED' : 'LUCKY FEAT'}</span>
+        </div>
+        <div class="web-toast-sub">${isRestore ? 'ฟื้นฟูแต้ม Lucky พร้อมใช้งาน' : 'จ่าย 1 Luck Point เพื่อทอย d20 ใหม่ / แทรกผลทอย!'}</div>
+      </div>
+      <div class="web-toast-total" style="font-size:18px;">${remaining}/${max}</div>
+    `;
+    stack.appendChild(card);
+    while (stack.children.length > 3) stack.firstElementChild.remove();
+    setTimeout(() => { card.classList.add('leaving'); setTimeout(() => card.remove(), 420); }, 3800);
+  }
+
   window.Crit3D = {
     show, triggerFromEntry, show2DToast, showSpellCast, showManaRestore,
     showRageBurst, showRageCalmRestore, setRageFireBorder, showFighterSkill, triggerUiStompQuake,
-    playTurnEconSound, showTurnEconToast, showNamedSpellCast, setVolume, getVolume
+    playTurnEconSound, showTurnEconToast, showNamedSpellCast, showFateDiceAlert, setVolume, getVolume
   };
 })();

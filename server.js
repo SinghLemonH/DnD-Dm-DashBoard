@@ -279,6 +279,7 @@ const acOverridesByRoom = new Map(); // roomCode -> { [charId]: number }
 const turnEconomyByRoom = new Map(); // roomCode -> { [charId]: { action: boolean, bonus: boolean, reaction: boolean } } (true = จ่ายแล้ว)
 const activeSpellByRoom = new Map(); // roomCode -> { [charId]: { name, level, school, concentration, charClass } }
 const spellPrepByRoom = new Map(); // roomCode -> { [charId]: { [spellNameLower]: boolean } } (override prepared state)
+const fateDiceByRoom = new Map(); // roomCode -> { [charId]: { luckyUsed: number, portent: [{ value, used }, { value, used }] } }
 const rageStateByRoom = new Map(); // roomCode -> { [charId]: { used, max, active } }
 const xinSkillsByRoom = new Map(); // roomCode -> { dashUsed: boolean, ultUsed: boolean }
 const MAX_TRACKER_COMBATANTS = 60;
@@ -364,6 +365,7 @@ io.on('connection', (socket) => {
       socket.emit('turn_economy_init', turnEconomyByRoom.get(room) || {});
       socket.emit('active_spells_init', activeSpellByRoom.get(room) || {});
       socket.emit('spell_prep_init', spellPrepByRoom.get(room) || {});
+      socket.emit('fate_dice_init', fateDiceByRoom.get(room) || {});
       socket.emit('rage_init', rageStateByRoom.get(room) || {});
       socket.emit('xin_skills_init', xinSkillsByRoom.get(room) || { dashUsed: false, ultUsed: false });
       socket.emit('auth_status', characterRoutes.getAuthStatus());
@@ -728,6 +730,49 @@ io.on('connection', (socket) => {
       io.to(room).emit('spell_prep_init', map);
     } catch (e) {
       console.error('Error handling spell_prep_update:', e.message);
+    }
+  });
+
+  // ซิงค์ Lucky Feat (Luck Points) & Wizard Divination (Portent Dice 2 ลูก) ภายในห้องเดียวกัน + แจ้งเตือน OBS
+  socket.on('fate_dice_update', (payload) => {
+    try {
+      const room = socket.data.room;
+      if (!room || !payload || !payload.charId) return;
+      const charId = String(payload.charId).slice(0, 40);
+      if (!fateDiceByRoom.has(room)) fateDiceByRoom.set(room, {});
+      const map = fateDiceByRoom.get(room);
+      const prev = map[charId] || { luckyUsed: 0, portent: [{ value: null, used: false }, { value: null, used: false }] };
+      const st = payload.state || {};
+      const clampD20 = (v) => {
+        if (v === null || v === undefined || v === '') return null;
+        const n = parseInt(v, 10);
+        return Number.isFinite(n) ? Math.max(1, Math.min(20, n)) : null;
+      };
+      const cleanPortent = Array.isArray(st.portent)
+        ? [0, 1].map(i => ({
+            value: clampD20(st.portent[i]?.value),
+            used: !!st.portent[i]?.used
+          }))
+        : prev.portent;
+      const cleanState = {
+        luckyUsed: Math.max(0, Math.min(6, parseInt(st.luckyUsed, 10) || 0)),
+        portent: cleanPortent
+      };
+      map[charId] = cleanState;
+      io.to(room).emit('fate_dice_init', map);
+
+      if (payload.event && payload.event.kind) {
+        io.to(room).emit('fate_dice_event', {
+          charId,
+          charName: String(payload.charName || 'Adventurer').slice(0, 60),
+          kind: String(payload.event.kind).slice(0, 30),
+          value: clampD20(payload.event.value),
+          remaining: parseInt(payload.event.remaining, 10) || 0,
+          max: parseInt(payload.event.max, 10) || 3
+        });
+      }
+    } catch (e) {
+      console.error('Error handling fate_dice_update:', e.message);
     }
   });
 

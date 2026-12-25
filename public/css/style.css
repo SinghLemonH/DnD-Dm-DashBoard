@@ -1451,3 +1451,62 @@ html, body {
   border: 1.5px dashed var(--border);
   color: var(--ink-dim);
 }
+
+/* ---- Divination Portent Dice & Lucky Feat Box on Party Cards ---- */
+.fate-box {
+  background: var(--surface-inset);
+  border: 1.5px solid var(--gold);
+  border-radius: 6px;
+}
+.portent-slot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px;
+  padding: 4px 6px;
+  border-radius: 5px;
+  background: var(--panel);
+  border: 1.5px solid #6366f1;
+}
+.portent-slot.is-used {
+  opacity: 0.45;
+  border-style: dashed;
+  border-color: var(--border);
+}
+.portent-input {
+  width: 38px;
+  padding: 2px 3px;
+  text-align: center;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 13px;
+  font-weight: 800;
+  border-radius: 4px;
+  border: 1.5px solid var(--border);
+  background: var(--surface-inset);
+  color: var(--ink);
+}
+.lucky-pip {
+  width: 24px;
+  height: 24px;
+  border-radius: 5px;
+  border: 1.5px solid #a16207;
+  background: linear-gradient(180deg, #facc15, #ca8a04);
+  color: #261404;
+  font-size: 12px;
+  font-weight: 900;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  box-shadow: 0 2px 0 rgba(20, 10, 4, 0.45);
+  transition: transform 0.12s ease, opacity 0.16s ease;
+}
+.lucky-pip:hover { transform: translateY(-1px); }
+.lucky-pip.is-used {
+  background: transparent;
+  border-style: dashed;
+  border-color: var(--border);
+  color: var(--ink-dim);
+  box-shadow: none;
+  opacity: 0.4;
+}

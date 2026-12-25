@@ -326,6 +326,11 @@
     window.Crit3D.showNamedSpellCast({ ...ev, soundEnabled });
   });
 
+  socket.on('fate_dice_event', (ev) => {
+    if (!ev || !window.Crit3D || !window.Crit3D.showFateDiceAlert) return;
+    window.Crit3D.showFateDiceAlert({ ...ev, soundEnabled });
+  });
+
   window.simFighter = function (skill, action) {
     if (!window.Crit3D || !window.Crit3D.showFighterSkill) return;
     window.Crit3D.showFighterSkill({

@@ -937,7 +937,7 @@ const socket = io();
                 <span class="prep-tile-state">${isOn ? 'ON ✓' : 'OFF'}</span>
               </div>
               <div class="text-xs font-bold leading-snug" style="color:${isOn ? 'var(--ink)' : 'var(--ink-dim)'};">${esc(sp.name)}</div>
-              ${sp.concentration ? `<div class="text-[9.5px] font-semibold" style="color:var(--arcane);">Concentration</div>` : ''}
+              ${(sp.concentration || sp.ritual) ? `<div class="flex flex-wrap items-center gap-1 mt-0.5">${sp.ritual ? `<span class="badge" style="font-size:8.5px;padding:0 5px;color:#0ea5e9;border-color:#0ea5e9;" title="Ritual Spell (ร่ายแบบพิธีกรรม +10 นาที ไม่เสีย Spell Slot)">RITUAL</span>` : ''}${sp.concentration ? `<span class="badge" style="font-size:8.5px;padding:0 5px;color:var(--arcane);border-color:var(--gold);">CONC</span>` : ''}</div>` : ''}
             </button>`;
         }).join('');
 
@@ -1048,9 +1048,10 @@ const socket = io();
         const label = lv === 0 ? 'Cantrips (Lv 0)' : `Level ${lv} Spells`;
         const opts = list.map(sp => {
           const concTag = sp.concentration ? ' · Conc.' : '';
+          const ritTag = sp.ritual ? ' · Ritual' : '';
           const schTag = sp.school ? ` [${sp.school}]` : '';
           const isSel = active && active.spellName === sp.name ? 'selected' : '';
-          return `<option value="${sp.idx}" ${isSel}>${esc(sp.name)}${schTag}${concTag}</option>`;
+          return `<option value="${sp.idx}" ${isSel}>${esc(sp.name)}${schTag}${ritTag}${concTag}</option>`;
         }).join('');
         return `<optgroup label="${label}">${opts}</optgroup>`;
       }).join('');
@@ -1094,6 +1095,146 @@ const socket = io();
     socket.on('named_spell_cast', (ev) => {
       if (!ev || !window.Crit3D || !window.Crit3D.showNamedSpellCast) return;
       window.Crit3D.showNamedSpellCast({ ...ev, soundEnabled: isSoundEnabled() });
+    });
+
+    // ============================================================
+    // 🔮 Lucky Feat & Wizard School of Divination (Portent Dice Storage)
+    // ============================================================
+    let fateDiceMap = {}; // { [charId]: { luckyUsed: 0, portent: [{ value, used }, { value, used }] } }
+    function getFateDice(charId) {
+      const st = fateDiceMap[String(charId)];
+      if (st && Array.isArray(st.portent)) {
+        return {
+          luckyUsed: Number(st.luckyUsed) || 0,
+          portent: [
+            { value: st.portent[0]?.value ?? null, used: !!st.portent[0]?.used },
+            { value: st.portent[1]?.value ?? null, used: !!st.portent[1]?.used }
+          ]
+        };
+      }
+      return { luckyUsed: 0, portent: [{ value: null, used: false }, { value: null, used: false }] };
+    }
+    function emitFateDice(charId, state, event = null) {
+      const id = String(charId);
+      fateDiceMap[id] = state;
+      const charName = getCharNameById(id);
+      if (window.__room) {
+        socket.emit('fate_dice_update', { charId: id, charName, state, event });
+      } else if (event && window.Crit3D && window.Crit3D.showFateDiceAlert) {
+        window.Crit3D.showFateDiceAlert({ ...event, charName, soundEnabled: isSoundEnabled() });
+      }
+      if (window.__lastCharacters) renderCharacters(window.__lastCharacters);
+    }
+    function rollPortentPair(charId) {
+      const st = getFateDice(charId);
+      const r1 = Math.floor(Math.random() * 20) + 1;
+      const r2 = Math.floor(Math.random() * 20) + 1;
+      st.portent = [{ value: r1, used: false }, { value: r2, used: false }];
+      emitFateDice(charId, st, null);
+    }
+    function setPortentValue(charId, idx, rawVal) {
+      const st = getFateDice(charId);
+      const trimmed = String(rawVal || '').trim();
+      if (trimmed === '') {
+        st.portent[idx] = { value: null, used: false };
+      } else {
+        const n = Math.max(1, Math.min(20, parseInt(trimmed, 10) || 1));
+        st.portent[idx] = { value: n, used: false };
+      }
+      emitFateDice(charId, st, null);
+    }
+    function usePortentSlot(charId, idx) {
+      const st = getFateDice(charId);
+      const slot = st.portent[idx];
+      if (!slot || slot.value == null) return;
+      if (slot.used) {
+        slot.used = false;
+        emitFateDice(charId, st, null);
+      } else {
+        slot.used = true;
+        emitFateDice(charId, st, { kind: 'portent', value: slot.value });
+      }
+    }
+    function toggleLuckyPip(charId, maxPoints, pipIndex) {
+      const st = getFateDice(charId);
+      const remainingBefore = Math.max(0, maxPoints - st.luckyUsed);
+      // คลิกเม็ดที่ยังเปิดอยู่ (pipIndex < remainingBefore) -> จ่าย 1 แต้ม, คลิกเม็ดที่ดับแล้ว -> คืน 1 แต้ม
+      let nextUsed;
+      let kind;
+      if (pipIndex < remainingBefore) {
+        nextUsed = Math.min(maxPoints, st.luckyUsed + 1);
+        kind = 'lucky';
+      } else {
+        nextUsed = Math.max(0, st.luckyUsed - 1);
+        kind = 'lucky_restore';
+      }
+      st.luckyUsed = nextUsed;
+      emitFateDice(charId, st, { kind, remaining: Math.max(0, maxPoints - nextUsed), max: maxPoints });
+    }
+    function rollLuckyD20(charId) {
+      const charName = getCharNameById(charId);
+      if (!window.__room) { openRoomModal(); return; }
+      socket.emit('roll_dice', { roller: charName, sides: 20, count: 1, modifier: 0, label: 'Lucky Feat (d20)' });
+    }
+    function renderFateDiceSection(char) {
+      const subText = `${char.subclass || ''} ${char.classSummary || ''}`;
+      const isDivination = /divination/i.test(subText);
+      const hasLucky = Array.isArray(char.feats) && char.feats.some(f => /lucky/i.test(f?.name || ''));
+      if (!isDivination && !hasLucky) return '';
+
+      const id = String(char.id);
+      const st = getFateDice(id);
+      let html = '';
+
+      if (isDivination) {
+        const slotsHtml = [0, 1].map(idx => {
+          const p = st.portent[idx] || { value: null, used: false };
+          const hasVal = p.value !== null && p.value !== undefined;
+          return `
+            <div class="portent-slot ${p.used ? 'is-used' : ''}">
+              <span class="text-[9.5px] font-bold" style="color:var(--ink-dim);">d20 #${idx + 1}</span>
+              <input type="number" min="1" max="20" value="${hasVal ? p.value : ''}" placeholder="-" onchange="setPortentValue('${id}', ${idx}, this.value)" class="portent-input" title="พิมพ์เลข Portent d20 เอง หรือกดปุ่มทอยเก็บด้านบน" />
+              <button type="button" onclick="usePortentSlot('${id}', ${idx})" ${!hasVal ? 'disabled' : ''} class="btn ${p.used ? '' : 'btn-violet'} px-1.5 py-0.5 text-[10px]" style="${!hasVal ? 'opacity:0.4;cursor:not-allowed;' : ''}">${p.used ? 'คืน' : 'ใช้'}</button>
+            </div>`;
+        }).join('');
+
+        html += `
+          <div class="fate-box mb-3 p-2.5">
+            <div class="flex items-center justify-between gap-1 mb-1.5">
+              <span class="text-[10px] uppercase font-bold tracking-wider inline-flex items-center gap-1" style="color:#6366f1;">${dndIco('d20', 12)} PORTENT DICE (Divination)</span>
+              <button type="button" onclick="rollPortentPair('${id}')" class="btn-ghost text-[9.5px] px-1.5 py-0.5" title="ทอยเก็บเต๋า Portent ใหม่ 2 ลูก (Long Rest)">ทอย 2d20</button>
+            </div>
+            <div class="grid grid-cols-2 gap-1.5">${slotsHtml}</div>
+          </div>`;
+      }
+
+      if (hasLucky) {
+        const maxPts = 3;
+        const rem = Math.max(0, maxPts - st.luckyUsed);
+        const pips = [0, 1, 2].map(i => {
+          const isUsed = i >= rem;
+          return `<button type="button" onclick="toggleLuckyPip('${id}', ${maxPts}, ${i})" class="lucky-pip ${isUsed ? 'is-used' : ''}" title="${isUsed ? 'คลิกเพื่อคืนแต้ม Lucky' : 'คลิกเพื่อจ่าย 1 Luck Point'}">★</button>`;
+        }).join('');
+
+        html += `
+          <div class="fate-box mb-3 p-2.5">
+            <div class="flex items-center justify-between gap-1 mb-1.5">
+              <span class="text-[10px] uppercase font-bold tracking-wider inline-flex items-center gap-1" style="color:var(--arcane);">${dndIco('sparkle', 12)} LUCKY FEAT (${rem}/${maxPts})</span>
+              <button type="button" onclick="rollLuckyD20('${id}')" class="btn-ghost text-[9.5px] px-1.5 py-0.5" title="ทอยลูกเต๋า Lucky d20 ทันที">ทอย d20</button>
+            </div>
+            <div class="flex items-center gap-1.5">${pips}</div>
+          </div>`;
+      }
+
+      return html;
+    }
+    socket.on('fate_dice_init', (map) => {
+      fateDiceMap = (map && typeof map === 'object') ? { ...map } : {};
+      if (window.__lastCharacters) renderCharacters(window.__lastCharacters);
+    });
+    socket.on('fate_dice_event', (ev) => {
+      if (!ev || !window.Crit3D || !window.Crit3D.showFateDiceAlert) return;
+      window.Crit3D.showFateDiceAlert({ ...ev, soundEnabled: isSoundEnabled() });
     });
     function renderTurnEconomyBar(char) {
       const id = String(char.id);
@@ -2779,6 +2920,7 @@ const socket = io();
 
         const spellSectionHtml = renderSpellSlotSection(char);
         const spellCastHtml = renderSpellCastSection(char);
+        const fateDiceHtml = renderFateDiceSection(char);
         const heldHandsHtml = renderHeldHandsSection(char);
         const turnEconHtml = renderTurnEconomyBar(char);
         const acOverride = getAcOverride(char.id);
@@ -2840,6 +2982,7 @@ const socket = io();
 
             <div>${turnEconHtml}</div>
             <div>${heldHandsHtml}</div>
+            <div>${fateDiceHtml}</div>
             <div>${spellCastHtml}</div>
             <div>${spellSectionHtml}</div>
 

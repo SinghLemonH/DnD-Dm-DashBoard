@@ -744,6 +744,7 @@ function extractKnownSpells(rawData) {
     const key = name.toLowerCase();
     const school = String(def.school || '').trim() || 'Evocation';
     const concentration = !!def.concentration;
+    const ritual = !!def.ritual;
     const existing = byName.get(key);
     if (!existing || (prepared && !existing.prepared) || (alwaysPrepared && !existing.alwaysPrepared)) {
       byName.set(key, {
@@ -751,6 +752,7 @@ function extractKnownSpells(rawData) {
         level,
         school,
         concentration,
+        ritual,
         prepared,
         alwaysPrepared,
         canSwap: isPreparedCaster && level > 0 && !alwaysPrepared,
