@@ -228,9 +228,13 @@ const socket = io();
         if (items.length === 0) {
           list.innerHTML = `<div class="text-xs py-6 text-center" style="color:var(--ink-dim);">ยังไม่มีไอเท็มใน Party Inventory ของ D&amp;D Beyond</div>`;
         } else {
+          window.__itemDetailRegistry = window.__itemDetailRegistry || {};
           const esc = (s) => String(s || '').replace(/[&<>"']/g, ch => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[ch]));
-          list.innerHTML = items.map(it => `
-            <div class="stash-item-row flex items-center justify-between gap-2 px-3 py-2 text-xs">
+          list.innerHTML = items.map((it, idx) => {
+            const regKey = `pi-${idx}`;
+            window.__itemDetailRegistry[regKey] = { ...it, owner: 'กองกลางปาร์ตี้' };
+            return `
+            <button type="button" onclick="openItemDetailModal('${regKey}')" class="stash-item-row w-full text-left flex items-center justify-between gap-2 px-3 py-2 text-xs cursor-pointer transition-colors hover:brightness-95" title="คลิกเพื่อดูรายละเอียดไอเท็ม">
               <div class="min-w-0 flex-1">
                 <div class="flex items-center gap-2">
                   <span class="font-semibold truncate" style="color:${it.magic ? 'var(--emerald)' : 'var(--ink)'};">${esc(it.name)}</span>
@@ -239,8 +243,9 @@ const socket = io();
                 ${it.notes ? `<div class="text-[11px] truncate mt-0.5" style="color:var(--ink-dim);">${esc(it.notes)}</div>` : ''}
               </div>
               <span class="mono font-bold shrink-0" style="color:var(--arcane);">×${it.qty || 1}</span>
-            </div>
-          `).join('');
+            </button>
+          `;
+          }).join('');
         }
       }
       updateTreasuryGrandTotal();
@@ -337,6 +342,7 @@ const socket = io();
           if (q && !nameLow.includes(q) && !String(ch.name || '').toLowerCase().includes(q)) return;
 
           rows.push({
+            ...it,
             name: it.name,
             qty: it.qty || 1,
             owner: ch.name,
@@ -353,19 +359,70 @@ const socket = io();
         return;
       }
 
+      window.__itemDetailRegistry = window.__itemDetailRegistry || {};
       const esc = (s) => String(s || '').replace(/[&<>"']/g, ch => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[ch]));
-      list.innerHTML = rows.map(r => `
-        <div class="stash-item-row flex items-center justify-between gap-2 px-3 py-1.5 text-xs">
+      list.innerHTML = rows.map((r, idx) => {
+        const regKey = `mem-${idx}`;
+        window.__itemDetailRegistry[regKey] = r;
+        return `
+        <button type="button" onclick="openItemDetailModal('${regKey}')" class="stash-item-row w-full text-left flex items-center justify-between gap-2 px-3 py-1.5 text-xs cursor-pointer transition-colors hover:brightness-95" title="คลิกเพื่อดูรายละเอียดไอเท็ม">
           <div class="min-w-0 flex-1 flex items-center gap-2">
-            <span class="font-semibold truncate" style="color:var(--ink);">${esc(r.name)}</span>
+            <span class="font-semibold truncate" style="color:${r.magic ? 'var(--emerald)' : 'var(--ink)'};">${esc(r.name)}</span>
             ${r.magic ? `<span class="badge" style="font-size:9px;padding:1px 5px;color:var(--violet);border-color:var(--violet);">${esc(r.rarity)}</span>` : ''}
           </div>
           <div class="flex items-center gap-2 shrink-0">
             <span class="mono font-bold" style="color:var(--arcane);">×${r.qty}</span>
             <span class="badge" style="font-size:9px;padding:1px 6px;color:var(--ink-dim);">${esc(r.owner)}</span>
           </div>
+        </button>
+      `;
+      }).join('');
+    }
+
+    function openItemDetailModal(regKey) {
+      const it = window.__itemDetailRegistry && window.__itemDetailRegistry[regKey];
+      if (!it) return;
+      const esc = (s) => String(s || '').replace(/[&<>"']/g, ch => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[ch]));
+      const titleEl = document.getElementById('stat-modal-title');
+      const bodyEl = document.getElementById('stat-modal-body');
+      const backdrop = document.getElementById('stat-modal-backdrop');
+      if (!titleEl || !bodyEl || !backdrop) return;
+
+      titleEl.textContent = it.name || 'Item Detail';
+
+      const badges = [];
+      if (it.type) badges.push(`<span class="badge" style="color:var(--ink-dim);">${esc(it.type)}</span>`);
+      if (it.rarity && it.rarity !== 'Common') badges.push(`<span class="badge" style="color:var(--violet);border-color:var(--violet);">${esc(it.rarity)}</span>`);
+      if (it.attunement) badges.push(`<span class="badge" style="color:var(--rose);border-color:var(--rose);">Requires Attunement</span>`);
+      if (it.equipped) badges.push(`<span class="badge" style="color:var(--emerald);border-color:var(--emerald);">Equipped</span>`);
+
+      const metaRows = [];
+      metaRows.push(`<div class="stat-row"><span class="text-xs" style="color:var(--ink-dim);">เจ้าของ / แหล่งที่มา</span><strong class="text-xs">${esc(it.owner || 'กองกลางปาร์ตี้')}</strong></div>`);
+      metaRows.push(`<div class="stat-row"><span class="text-xs" style="color:var(--ink-dim);">จำนวน</span><strong class="mono text-xs" style="color:var(--arcane);">×${it.qty || 1}</strong></div>`);
+      if (it.damage) metaRows.push(`<div class="stat-row"><span class="text-xs" style="color:var(--ink-dim);">Damage</span><strong class="mono text-xs" style="color:var(--rose);">${esc(it.damage)}</strong></div>`);
+      if (it.armorClass) metaRows.push(`<div class="stat-row"><span class="text-xs" style="color:var(--ink-dim);">Armor Class</span><strong class="mono text-xs">${esc(it.armorClass)}</strong></div>`);
+      if (it.weight) metaRows.push(`<div class="stat-row"><span class="text-xs" style="color:var(--ink-dim);">น้ำหนัก (ต่อชิ้น)</span><strong class="mono text-xs">${esc(it.weight)} lb.</strong></div>`);
+      if (it.cost) metaRows.push(`<div class="stat-row"><span class="text-xs" style="color:var(--ink-dim);">มูลค่า</span><strong class="mono text-xs" style="color:var(--arcane);">${esc(it.cost)} gp</strong></div>`);
+      if (Array.isArray(it.properties) && it.properties.length > 0) {
+        metaRows.push(`<div class="stat-row"><span class="text-xs" style="color:var(--ink-dim);">คุณสมบัติ</span><span class="text-xs text-right">${esc(it.properties.join(', '))}</span></div>`);
+      }
+
+      const descText = it.description || it.notes || 'ไอเท็มนี้ไม่มีคำอธิบายเพิ่มเติมใน D&D Beyond (เช่น ไอเท็มที่สร้างเองแบบ Custom)';
+      const tagsHtml = (Array.isArray(it.tags) && it.tags.length > 0)
+        ? `<div class="px-4 pb-3 flex flex-wrap gap-1">${it.tags.map(t => `<span class="badge" style="font-size:9px;padding:1px 6px;color:var(--ink-dim);">${esc(t)}</span>`).join('')}</div>`
+        : '';
+
+      bodyEl.innerHTML = `
+        <div class="px-4 pt-3 pb-2 flex flex-wrap gap-1.5">${badges.join('')}</div>
+        <div class="border-y" style="border-color:var(--border);">${metaRows.join('')}</div>
+        <div class="p-4">
+          <div class="text-[11px] uppercase font-bold tracking-wider mb-1.5" style="color:var(--arcane);">รายละเอียด (D&amp;D Beyond)</div>
+          <p class="text-xs leading-relaxed whitespace-pre-line" style="color:var(--ink);">${esc(descText)}</p>
+          ${it.notes && it.description && it.notes !== it.description ? `<div class="mt-3 pt-2 border-t text-[11px]" style="border-color:var(--border); color:var(--ink-dim);"><strong>Note:</strong> ${esc(it.notes)}</div>` : ''}
         </div>
-      `).join('');
+        ${tagsHtml}
+      `;
+      backdrop.classList.remove('hidden');
     }
 
     function updateTreasuryGrandTotal() {

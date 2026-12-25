@@ -865,10 +865,12 @@ function transformCharacterData(rawData) {
         .filter(i => i && i.definition && i.definition.name)
         .map(i => {
           const def = i.definition;
-          const propNames = Array.isArray(def.properties) ? def.properties.map(p => String(p.name || '').toLowerCase()) : [];
+          const propList = Array.isArray(def.properties) ? def.properties.map(p => String(p.name || '').trim()).filter(Boolean) : [];
+          const propNames = propList.map(p => p.toLowerCase());
           const nameLow = String(def.name || '').toLowerCase();
           const twoHanded = propNames.includes('two-handed') || /(greataxe|greatsword|longbow|shortbow|halberd|glaive|pike|maul|heavy crossbow|light crossbow|greatclub|lance)/i.test(nameLow);
           const versatile = propNames.includes('versatile') || /(spear|longsword|quarterstaff|battleaxe|warhammer|trident)/i.test(nameLow);
+          const dmgStr = def.damage?.diceString ? `${def.damage.diceString}${def.damageType ? ' ' + def.damageType : ''}` : '';
           return {
             name: def.name,
             qty: Math.max(1, parseInt(i.quantity, 10) || 1),
@@ -877,7 +879,16 @@ function transformCharacterData(rawData) {
             magic: !!def.magic,
             equipped: !!i.equipped,
             twoHanded,
-            versatile
+            versatile,
+            weight: def.weight || 0,
+            cost: def.cost || 0,
+            attunement: !!def.canAttune,
+            damage: dmgStr,
+            armorClass: def.armorClass || 0,
+            properties: propList,
+            tags: Array.isArray(def.tags) ? def.tags : [],
+            notes: i.notes || def.notes || '',
+            description: stripHtmlText(def.description || def.snippet || '', 1200)
           };
         })
     : [];
@@ -1108,6 +1119,8 @@ function normalizePartyInventory(raw, campaignId) {
       const name = def.name || it.name;
       if (!name) return;
       const tagsNote = Array.isArray(def.tags) && def.tags.length > 0 ? def.tags.join(', ') : '';
+      const propList = Array.isArray(def.properties) ? def.properties.map(p => String(p.name || '').trim()).filter(Boolean) : [];
+      const dmgStr = def.damage?.diceString ? `${def.damage.diceString}${def.damageType ? ' ' + def.damageType : ''}` : '';
       items.push({
         id: it.id || def.id || name,
         name: String(name),
@@ -1115,7 +1128,15 @@ function normalizePartyInventory(raw, campaignId) {
         type: def.isCustomItem ? 'Custom' : (def.filterType || def.type || 'Item'),
         rarity: def.rarity || 'Common',
         magic: !!def.magic || (def.rarity && def.rarity !== 'Common'),
-        notes: it.notes || def.notes || tagsNote
+        weight: def.weight || it.weight || 0,
+        cost: def.cost || it.cost || 0,
+        attunement: !!def.canAttune,
+        damage: dmgStr,
+        armorClass: def.armorClass || 0,
+        properties: propList,
+        tags: Array.isArray(def.tags) ? def.tags : [],
+        notes: it.notes || def.notes || tagsNote,
+        description: stripHtmlText(def.description || def.snippet || it.description || '', 1200)
       });
     });
   }
