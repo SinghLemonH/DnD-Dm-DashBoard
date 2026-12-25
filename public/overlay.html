@@ -321,6 +321,11 @@
     window.Crit3D.showTurnEconToast({ ...ev, soundEnabled });
   });
 
+  socket.on('named_spell_cast', (ev) => {
+    if (!ev || !window.Crit3D || !window.Crit3D.showNamedSpellCast) return;
+    window.Crit3D.showNamedSpellCast({ ...ev, soundEnabled });
+  });
+
   window.simFighter = function (skill, action) {
     if (!window.Crit3D || !window.Crit3D.showFighterSkill) return;
     window.Crit3D.showFighterSkill({

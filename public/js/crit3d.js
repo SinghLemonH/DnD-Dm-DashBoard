@@ -437,6 +437,39 @@
         html[data-theme="midnight"] .web-roll-toast.is-econ-bonus .web-toast-total    { color: #fde68a; }
         html[data-theme="midnight"] .web-roll-toast.is-econ-reaction .web-toast-total { color: #93c5fd; }
 
+        /* ---- 8 D&D Magic School 3D Stage Themes ---- */
+        #crit-alert-stage.mode-school-evocation .crit-rays     { opacity: 0.96; background: repeating-conic-gradient(from 0deg, rgba(255, 87, 34, 0.5) 0deg 10deg, rgba(250, 204, 21, 0.34) 10deg 16deg, transparent 16deg 26deg); -webkit-mask-image: radial-gradient(circle, black 26%, transparent 76%); mask-image: radial-gradient(circle, black 26%, transparent 76%); }
+        #crit-alert-stage.mode-school-evocation .crit-ring     { border-color: #ff6b2b; border-width: 5px; }
+        #crit-alert-stage.mode-school-evocation .crit-ribbon   { border-color: #ff6b2b; background: linear-gradient(180deg, #471408, #1f0703); color: #ffedd5; box-shadow: 0 0 36px rgba(255, 87, 34, 0.55), 0 12px 32px rgba(0,0,0,0.8); }
+
+        #crit-alert-stage.mode-school-abjuration .crit-rays    { opacity: 0.92; background: repeating-conic-gradient(from 0deg, rgba(56, 189, 248, 0.44) 0deg 12deg, rgba(224, 242, 254, 0.24) 12deg 18deg, transparent 18deg 30deg); -webkit-mask-image: radial-gradient(circle, black 24%, transparent 74%); mask-image: radial-gradient(circle, black 24%, transparent 74%); }
+        #crit-alert-stage.mode-school-abjuration .crit-ring    { border-color: #38bdf8; border-width: 5px; }
+        #crit-alert-stage.mode-school-abjuration .crit-ribbon  { border-color: #38bdf8; background: linear-gradient(180deg, #0b2942, #051321); color: #e0f2fe; box-shadow: 0 0 34px rgba(56, 189, 248, 0.5), 0 12px 32px rgba(0,0,0,0.8); }
+
+        #crit-alert-stage.mode-school-divination .crit-rays    { opacity: 0.94; background: repeating-conic-gradient(from 0deg, rgba(251, 191, 36, 0.46) 0deg 12deg, rgba(129, 140, 248, 0.3) 12deg 18deg, transparent 18deg 30deg); -webkit-mask-image: radial-gradient(circle, black 25%, transparent 75%); mask-image: radial-gradient(circle, black 25%, transparent 75%); }
+        #crit-alert-stage.mode-school-divination .crit-ring    { border-color: #fbbf24; border-width: 5px; }
+        #crit-alert-stage.mode-school-divination .crit-ribbon  { border-color: #fbbf24; background: linear-gradient(180deg, #271f47, #110d24); color: #fef3c7; box-shadow: 0 0 34px rgba(251, 191, 36, 0.48), 0 12px 32px rgba(0,0,0,0.8); }
+
+        #crit-alert-stage.mode-school-conjuration .crit-rays   { opacity: 0.94; background: repeating-conic-gradient(from 0deg, rgba(16, 185, 129, 0.46) 0deg 11deg, rgba(94, 234, 212, 0.28) 11deg 17deg, transparent 17deg 28deg); -webkit-mask-image: radial-gradient(circle, black 25%, transparent 76%); mask-image: radial-gradient(circle, black 25%, transparent 76%); }
+        #crit-alert-stage.mode-school-conjuration .crit-ring   { border-color: #10b981; border-width: 5px; }
+        #crit-alert-stage.mode-school-conjuration .crit-ribbon { border-color: #34d399; background: linear-gradient(180deg, #083326, #031a13); color: #d1fae5; box-shadow: 0 0 34px rgba(16, 185, 129, 0.5), 0 12px 32px rgba(0,0,0,0.8); }
+
+        #crit-alert-stage.mode-school-enchantment .crit-rays   { opacity: 0.94; background: repeating-conic-gradient(from 0deg, rgba(236, 72, 153, 0.46) 0deg 12deg, rgba(216, 180, 254, 0.3) 12deg 18deg, transparent 18deg 30deg); -webkit-mask-image: radial-gradient(circle, black 24%, transparent 75%); mask-image: radial-gradient(circle, black 24%, transparent 75%); }
+        #crit-alert-stage.mode-school-enchantment .crit-ring   { border-color: #ec4899; border-width: 5px; }
+        #crit-alert-stage.mode-school-enchantment .crit-ribbon { border-color: #f472b6; background: linear-gradient(180deg, #42102c, #210717); color: #fce7f3; box-shadow: 0 0 34px rgba(236, 72, 153, 0.52), 0 12px 32px rgba(0,0,0,0.8); }
+
+        #crit-alert-stage.mode-school-illusion .crit-rays      { opacity: 0.92; background: repeating-conic-gradient(from 0deg, rgba(139, 92, 246, 0.46) 0deg 12deg, rgba(103, 232, 249, 0.28) 12deg 18deg, transparent 18deg 30deg); -webkit-mask-image: radial-gradient(circle, black 24%, transparent 75%); mask-image: radial-gradient(circle, black 24%, transparent 75%); }
+        #crit-alert-stage.mode-school-illusion .crit-ring      { border-color: #a78bfa; border-width: 5px; }
+        #crit-alert-stage.mode-school-illusion .crit-ribbon    { border-color: #a78bfa; background: linear-gradient(180deg, #241347, #100824); color: #ede9fe; box-shadow: 0 0 34px rgba(139, 92, 246, 0.52), 0 12px 32px rgba(0,0,0,0.8); }
+
+        #crit-alert-stage.mode-school-necromancy .crit-rays    { opacity: 0.94; background: repeating-conic-gradient(from 0deg, rgba(132, 204, 22, 0.44) 0deg 10deg, rgba(88, 28, 135, 0.36) 10deg 16deg, transparent 16deg 26deg); -webkit-mask-image: radial-gradient(circle, black 26%, transparent 76%); mask-image: radial-gradient(circle, black 26%, transparent 76%); }
+        #crit-alert-stage.mode-school-necromancy .crit-ring    { border-color: #84cc16; border-width: 5px; }
+        #crit-alert-stage.mode-school-necromancy .crit-ribbon  { border-color: #a3e635; background: linear-gradient(180deg, #1b290c, #0d0817); color: #ecfccb; box-shadow: 0 0 36px rgba(132, 204, 22, 0.45), 0 12px 32px rgba(0,0,0,0.85); }
+
+        #crit-alert-stage.mode-school-transmutation .crit-rays { opacity: 0.94; background: repeating-conic-gradient(from 0deg, rgba(245, 158, 11, 0.46) 0deg 12deg, rgba(45, 212, 191, 0.3) 12deg 18deg, transparent 18deg 30deg); -webkit-mask-image: radial-gradient(circle, black 25%, transparent 75%); mask-image: radial-gradient(circle, black 25%, transparent 75%); }
+        #crit-alert-stage.mode-school-transmutation .crit-ring { border-color: #f59e0b; border-width: 5px; }
+        #crit-alert-stage.mode-school-transmutation .crit-ribbon { border-color: #fbbf24; background: linear-gradient(180deg, #3b2308, #141f1e); color: #fef3c7; box-shadow: 0 0 34px rgba(245, 158, 11, 0.48), 0 12px 32px rgba(0,0,0,0.8); }
+
         /* ---- Fighter ACTION SURGE (War-Stomp + UI Gravity Drop & Smooth Snap-back) & SECOND WIND ---- */
         #crit-alert-stage.mode-surge .crit-rays {
           opacity: 1;
@@ -2039,9 +2072,254 @@
     }, 3200);
   }
 
+  // ============================================================
+  // ✨ SCHOOL-THEMED NAMED SPELL CAST (3D + เสียงแยกตาม 8 School of Magic)
+  // ============================================================
+  const SCHOOL_THEMES = {
+    evocation:     { key: 'evocation',     label: 'Evocation',     core: 0xdc2626, edge: 0xfacc15, ring: 0xff6b2b, text: '#fef08a', geo: 'icosa' },
+    abjuration:    { key: 'abjuration',    label: 'Abjuration',    core: 0x0284c7, edge: 0xe0f2fe, ring: 0x38bdf8, text: '#e0f2fe', geo: 'octa' },
+    divination:    { key: 'divination',    label: 'Divination',    core: 0x6366f1, edge: 0xfef08a, ring: 0xfbbf24, text: '#fef9c3', geo: 'dodeca' },
+    conjuration:   { key: 'conjuration',   label: 'Conjuration',   core: 0x059669, edge: 0x5eead4, ring: 0x10b981, text: '#d1fae5', geo: 'octa' },
+    enchantment:   { key: 'enchantment',   label: 'Enchantment',   core: 0xdb2777, edge: 0xf5d0fe, ring: 0xec4899, text: '#fce7f3', geo: 'dodeca' },
+    illusion:      { key: 'illusion',      label: 'Illusion',      core: 0x7c3aed, edge: 0x67e8f9, ring: 0xa78bfa, text: '#ede9fe', geo: 'icosa' },
+    necromancy:    { key: 'necromancy',    label: 'Necromancy',    core: 0x3f6212, edge: 0xbef264, ring: 0x84cc16, text: '#ecfccb', geo: 'tetra' },
+    transmutation: { key: 'transmutation', label: 'Transmutation', core: 0xd97706, edge: 0x5eead4, ring: 0xf59e0b, text: '#fef3c7', geo: 'box' }
+  };
+
+  function resolveSchoolTheme(school, charClass) {
+    const s = String(school || '').trim().toLowerCase();
+    for (const k of Object.keys(SCHOOL_THEMES)) {
+      if (s.includes(k)) return SCHOOL_THEMES[k];
+    }
+    const c = String(charClass || '').toLowerCase();
+    if (c.includes('cleric') || c.includes('paladin')) return SCHOOL_THEMES.abjuration;
+    if (c.includes('bard')) return SCHOOL_THEMES.enchantment;
+    if (c.includes('sorcerer')) return SCHOOL_THEMES.evocation;
+    if (c.includes('wizard')) return SCHOOL_THEMES.divination;
+    if (c.includes('warlock')) return SCHOOL_THEMES.necromancy;
+    if (c.includes('druid') || c.includes('ranger')) return SCHOOL_THEMES.conjuration;
+    if (c.includes('artificer')) return SCHOOL_THEMES.transmutation;
+    return SCHOOL_THEMES.evocation;
+  }
+
+  function playSchoolSpellSound(schoolKey, level = 1, enabled = true) {
+    const ctx = getAudio(enabled); if (!ctx) return;
+    const now = ctx.currentTime;
+    const lvBoost = 1 + Math.min(9, level) * 0.06;
+
+    if (schoolKey === 'evocation') {
+      // เสียงระเบิดพลังไฟ/สายฟ้าพุ่งแรง
+      const sub = ctx.createOscillator();
+      const sg = ctx.createGain();
+      sub.type = 'sine';
+      sub.frequency.setValueAtTime(160, now);
+      sub.frequency.exponentialRampToValueAtTime(34, now + 0.45);
+      sg.gain.setValueAtTime(0.36 * lvBoost, now);
+      sg.gain.exponentialRampToValueAtTime(0.001, now + 0.52);
+      sub.connect(sg); sg.connect(audioDest(ctx));
+      sub.start(now); sub.stop(now + 0.55);
+
+      const dur = 0.85;
+      const buf = ctx.createBuffer(1, Math.floor(ctx.sampleRate * dur), ctx.sampleRate);
+      const d = buf.getChannelData(0);
+      for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+      const src = ctx.createBufferSource(); src.buffer = buf;
+      const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 1.1;
+      bp.frequency.setValueAtTime(420, now); bp.frequency.exponentialRampToValueAtTime(1600, now + 0.25); bp.frequency.exponentialRampToValueAtTime(240, now + dur);
+      const ng = ctx.createGain();
+      ng.gain.setValueAtTime(0.001, now); ng.gain.linearRampToValueAtTime(0.28, now + 0.08); ng.gain.exponentialRampToValueAtTime(0.001, now + dur);
+      src.connect(bp); bp.connect(ng); ng.connect(audioDest(ctx));
+      src.start(now); src.stop(now + dur + 0.05);
+
+      [293.66, 440, 587.33].forEach((f, i) => {
+        const osc = ctx.createOscillator(); const g = ctx.createGain();
+        osc.type = 'sawtooth'; osc.frequency.setValueAtTime(f, now + 0.05 + i * 0.04);
+        const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1800;
+        g.gain.setValueAtTime(0.11, now + 0.05 + i * 0.04); g.gain.exponentialRampToValueAtTime(0.001, now + 0.95);
+        osc.connect(lp); lp.connect(g); g.connect(audioDest(ctx));
+        osc.start(now + 0.05 + i * 0.04); osc.stop(now + 1.0);
+      });
+    } else if (schoolKey === 'abjuration') {
+      // เสียงกางโล่แก้วคริสตัลก้องกังวาน
+      [523.25, 659.25, 783.99, 1046.5, 1567.98].forEach((f, i) => {
+        const osc = ctx.createOscillator(); const g = ctx.createGain();
+        osc.type = i % 2 === 0 ? 'triangle' : 'sine';
+        const t = now + i * 0.055;
+        osc.frequency.setValueAtTime(f, t);
+        g.gain.setValueAtTime(0.001, t); g.gain.linearRampToValueAtTime(0.14, t + 0.03); g.gain.exponentialRampToValueAtTime(0.001, t + 1.25);
+        osc.connect(g); g.connect(audioDest(ctx));
+        osc.start(t); osc.stop(t + 1.3);
+      });
+    } else if (schoolKey === 'divination') {
+      // เสียงพิณทิพย์ไล่โน้ตลึกลับสว่างไสว
+      [440, 554.37, 659.25, 880, 1108.73, 1318.51].forEach((f, i) => {
+        const osc = ctx.createOscillator(); const g = ctx.createGain();
+        osc.type = 'sine';
+        const t = now + i * 0.075;
+        osc.frequency.setValueAtTime(f, t);
+        g.gain.setValueAtTime(0.001, t); g.gain.linearRampToValueAtTime(0.13, t + 0.025); g.gain.exponentialRampToValueAtTime(0.001, t + 1.3);
+        osc.connect(g); g.connect(audioDest(ctx));
+        osc.start(t); osc.stop(t + 1.35);
+      });
+    } else if (schoolKey === 'conjuration') {
+      // เสียงเปิดประตูมิติวาร์ปดูดแล้วปุ้งออกมา
+      const osc = ctx.createOscillator(); const g = ctx.createGain();
+      osc.type = 'sawtooth';
+      const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 3.5;
+      osc.frequency.setValueAtTime(95, now); osc.frequency.exponentialRampToValueAtTime(420, now + 0.45); osc.frequency.exponentialRampToValueAtTime(140, now + 1.0);
+      bp.frequency.setValueAtTime(220, now); bp.frequency.exponentialRampToValueAtTime(1600, now + 0.5);
+      g.gain.setValueAtTime(0.001, now); g.gain.linearRampToValueAtTime(0.22, now + 0.2); g.gain.exponentialRampToValueAtTime(0.001, now + 1.05);
+      osc.connect(bp); bp.connect(g); g.connect(audioDest(ctx));
+      osc.start(now); osc.stop(now + 1.1);
+      [587.33, 880].forEach((f, i) => {
+        const o2 = ctx.createOscillator(); const g2 = ctx.createGain();
+        o2.type = 'triangle'; o2.frequency.setValueAtTime(f, now + 0.35 + i * 0.08);
+        g2.gain.setValueAtTime(0.14, now + 0.35 + i * 0.08); g2.gain.exponentialRampToValueAtTime(0.001, now + 1.15);
+        o2.connect(g2); g2.connect(audioDest(ctx)); o2.start(now + 0.35 + i * 0.08); o2.stop(now + 1.2);
+      });
+    } else if (schoolKey === 'enchantment') {
+      // เสียงมนต์สะกดหวานชวนฝันแบบคอร์ดลอย
+      [392.0, 493.88, 587.33, 739.99, 987.77].forEach((f, i) => {
+        const osc = ctx.createOscillator(); const lfo = ctx.createOscillator(); const lg = ctx.createGain(); const g = ctx.createGain();
+        osc.type = 'sine'; osc.frequency.setValueAtTime(f, now + i * 0.06);
+        lfo.frequency.value = 5.5; lg.gain.value = 4;
+        lfo.connect(lg); lg.connect(osc.frequency);
+        g.gain.setValueAtTime(0.001, now + i * 0.06); g.gain.linearRampToValueAtTime(0.11, now + i * 0.06 + 0.14); g.gain.exponentialRampToValueAtTime(0.001, now + 1.45);
+        osc.connect(g); g.connect(audioDest(ctx));
+        lfo.start(now + i * 0.06); osc.start(now + i * 0.06);
+        lfo.stop(now + 1.5); osc.stop(now + 1.5);
+      });
+    } else if (schoolKey === 'illusion') {
+      // เสียงภาพลวงตาพร่าเลือนลึกลับ
+      [329.63, 333.5, 493.88, 498.2, 740].forEach((f, i) => {
+        const osc = ctx.createOscillator(); const g = ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(f, now + i * 0.04);
+        osc.frequency.exponentialRampToValueAtTime(f * 1.12, now + 0.7);
+        g.gain.setValueAtTime(0.001, now + i * 0.04); g.gain.linearRampToValueAtTime(0.10, now + 0.2); g.gain.exponentialRampToValueAtTime(0.001, now + 1.25);
+        osc.connect(g); g.connect(audioDest(ctx));
+        osc.start(now + i * 0.04); osc.stop(now + 1.3);
+      });
+    } else if (schoolKey === 'necromancy') {
+      // เสียงวิญญาณหลอนทุ้มต่ำคอร์ดไมเนอร์หม่น
+      [110.0, 130.81, 164.81, 207.65].forEach((f, i) => {
+        const osc = ctx.createOscillator(); const lp = ctx.createBiquadFilter(); const g = ctx.createGain();
+        osc.type = 'sawtooth'; lp.type = 'lowpass'; lp.frequency.value = 540;
+        osc.frequency.setValueAtTime(f, now + i * 0.07);
+        osc.frequency.exponentialRampToValueAtTime(f * 0.92, now + 1.35);
+        g.gain.setValueAtTime(0.001, now + i * 0.07); g.gain.linearRampToValueAtTime(0.14, now + 0.25); g.gain.exponentialRampToValueAtTime(0.001, now + 1.45);
+        osc.connect(lp); lp.connect(g); g.connect(audioDest(ctx));
+        osc.start(now + i * 0.07); osc.stop(now + 1.5);
+      });
+    } else {
+      // Transmutation: เสียงแปรธาตุโลหะ/คริสตัลไต่ระดับ
+      [261.63, 392.0, 523.25, 659.25].forEach((f, i) => {
+        const osc = ctx.createOscillator(); const g = ctx.createGain();
+        osc.type = 'triangle';
+        const t = now + i * 0.07;
+        osc.frequency.setValueAtTime(f * 0.85, t);
+        osc.frequency.exponentialRampToValueAtTime(f * 1.15, t + 0.35);
+        g.gain.setValueAtTime(0.14, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.95);
+        osc.connect(g); g.connect(audioDest(ctx));
+        osc.start(t); osc.stop(t + 1.0);
+      });
+    }
+  }
+
+  function showNamedSpellCast({ charName = 'Spellcaster', charClass = '', spellName = 'Spell', level = 0, school = 'Evocation', concentration = false, soundEnabled = true }) {
+    ensureStylesAndDom();
+    ensureThree();
+    if (!threeRenderer) return;
+    if (critAnimId) cancelAnimationFrame(critAnimId);
+    if (critHideTimer) clearTimeout(critHideTimer);
+    if (dieGroup) { threeScene.remove(dieGroup); dieGroup = null; }
+
+    const theme = resolveSchoolTheme(school, charClass);
+    playSchoolSpellSound(theme.key, level, soundEnabled);
+
+    dieGroup = new THREE.Group();
+    let coreGeo;
+    if (theme.geo === 'octa') coreGeo = new THREE.OctahedronGeometry(1.02, 0);
+    else if (theme.geo === 'dodeca') coreGeo = new THREE.DodecahedronGeometry(0.98, 0);
+    else if (theme.geo === 'tetra') coreGeo = new THREE.TetrahedronGeometry(1.12, 0);
+    else if (theme.geo === 'box') coreGeo = new THREE.BoxGeometry(1.22, 1.22, 1.22);
+    else coreGeo = new THREE.IcosahedronGeometry(1.0, 0);
+
+    const coreMat = new THREE.MeshStandardMaterial({
+      color: theme.core,
+      emissive: theme.core,
+      emissiveIntensity: 0.55,
+      roughness: 0.22,
+      metalness: 0.65,
+      flatShading: true,
+      transparent: theme.key === 'illusion',
+      opacity: theme.key === 'illusion' ? 0.72 : 1
+    });
+    const coreHolder = new THREE.Group();
+    coreHolder.add(
+      new THREE.Mesh(coreGeo, coreMat),
+      new THREE.LineSegments(new THREE.EdgesGeometry(coreGeo), new THREE.LineBasicMaterial({ color: theme.edge }))
+    );
+    dieGroup.add(coreHolder);
+
+    const r1 = new THREE.Mesh(
+      new THREE.TorusGeometry(1.32, 0.036, 8, 36),
+      new THREE.MeshBasicMaterial({ color: theme.ring })
+    );
+    const r2 = new THREE.Mesh(
+      new THREE.TorusGeometry(1.52, 0.025, 8, 36),
+      new THREE.MeshBasicMaterial({ color: theme.edge })
+    );
+    r1.rotation.x = Math.PI / 2.2;
+    r2.rotation.y = Math.PI / 3;
+    dieGroup.add(r1, r2);
+
+    const badgeTxt = level === 0 ? 'CANTRIP' : `LV ${level}`;
+    const spriteMat = new THREE.SpriteMaterial({
+      map: makeNumberTexture(badgeTxt, theme.text),
+      transparent: true,
+      depthTest: false
+    });
+    faceSprite = new THREE.Sprite(spriteMat);
+    faceSprite.scale.set(1.18, 1.18, 1);
+    faceSprite.position.set(0, 0, 1.36);
+    dieGroup.add(faceSprite);
+    threeScene.add(dieGroup);
+
+    const stage = document.getElementById('crit-alert-stage');
+    stage.className = `active mode-school-${theme.key}`;
+    document.getElementById('crit-title').textContent = `${String(spellName).toUpperCase()}!`;
+    document.getElementById('crit-subtitle').textContent = `${charName} · School of ${theme.label}`;
+    document.getElementById('crit-formula').textContent = `${level === 0 ? 'Cantrip' : `Level ${level} Spell`}${concentration ? ' · CONCENTRATION' : ''}`;
+
+    const start = performance.now();
+    const spinSpeed = theme.key === 'evocation' ? 0.075 : (theme.key === 'divination' ? 0.025 : 0.045);
+    function tick(now) {
+      const elapsed = (now - start) / 1000;
+      coreHolder.rotation.y += spinSpeed;
+      coreHolder.rotation.x += spinSpeed * 0.6;
+      r1.rotation.z += theme.key === 'conjuration' ? 0.09 : 0.05;
+      r2.rotation.z -= theme.key === 'conjuration' ? 0.08 : 0.035;
+      r2.rotation.x += 0.02;
+      const pop = elapsed < 0.34
+        ? 0.25 + 0.85 * Math.sin((elapsed / 0.34) * (Math.PI / 2))
+        : 1.0 + Math.sin(elapsed * 4.5) * 0.04;
+      dieGroup.scale.setScalar(pop);
+      faceSprite.material.opacity = elapsed > 0.22 ? Math.min(1, (elapsed - 0.22) * 3.5) : 0;
+      threeRenderer.render(threeScene, threeCam);
+      critAnimId = requestAnimationFrame(tick);
+    }
+    critAnimId = requestAnimationFrame(tick);
+
+    critHideTimer = setTimeout(() => {
+      stage.classList.remove('active');
+      setTimeout(() => { if (critAnimId) { cancelAnimationFrame(critAnimId); critAnimId = null; } }, 300);
+    }, 3800);
+  }
+
   window.Crit3D = {
     show, triggerFromEntry, show2DToast, showSpellCast, showManaRestore,
     showRageBurst, showRageCalmRestore, setRageFireBorder, showFighterSkill, triggerUiStompQuake,
-    playTurnEconSound, showTurnEconToast, setVolume, getVolume
+    playTurnEconSound, showTurnEconToast, showNamedSpellCast, setVolume, getVolume
   };
 })();

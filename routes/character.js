@@ -724,6 +724,68 @@ function extractSpellSlots(rawData) {
   return slots.sort((a, b) => a.level - b.level || (a.isPact ? 1 : -1));
 }
 
+// ดึงรายชื่อเวททั้งหมดที่ตัวละครนี้เรียน/เตรียมอยู่จริงจาก D&D Beyond เท่านั้น (ไม่สร้างเวทสมมติ)
+function extractKnownSpells(rawData) {
+  const byName = new Map();
+  const classNameById = new Map();
+  (Array.isArray(rawData.classes) ? rawData.classes : []).forEach(c => {
+    if (c && c.id != null) {
+      classNameById.set(c.id, String(c.definition?.name || '').trim());
+    }
+  });
+
+  const addSpell = (s, sourceLabel, isPreparedCaster) => {
+    const def = s?.definition;
+    if (!def || !def.name) return;
+    const level = Math.max(0, Math.min(9, parseInt(def.level, 10) || 0));
+    const prepared = !!s.prepared || !!s.alwaysPrepared || level === 0;
+    // สำหรับคลาสสายเตรียมเวท (Wizard / Cleric / Druid / Paladin / Artificer)
+    // ถ้า DDB ระบุสถานะ prepared/alwaysPrepared ให้เก็บเฉพาะเวทที่เตรียมหรือ Cantrip
+    // (ยกเว้น Wizard Spellbook ที่มีเวทในเล่มก็ให้โชว์ได้โดยติดป้าย prepared ไว้)
+    const name = String(def.name).trim();
+    const key = name.toLowerCase();
+    const school = String(def.school || '').trim() || 'Evocation';
+    const concentration = !!def.concentration;
+    const existing = byName.get(key);
+    if (!existing || (prepared && !existing.prepared)) {
+      byName.set(key, {
+        name,
+        level,
+        school,
+        concentration,
+        prepared: isPreparedCaster ? prepared : true,
+        source: sourceLabel || ''
+      });
+    }
+  };
+
+  // 1. Class Spells (Spellbook / Known / Prepared)
+  if (Array.isArray(rawData.classSpells)) {
+    rawData.classSpells.forEach(cs => {
+      const clsName = classNameById.get(cs?.characterClassId) || '';
+      const isPrep = /(wizard|cleric|druid|paladin|artificer)/i.test(clsName);
+      const list = Array.isArray(cs?.spells) ? cs.spells : [];
+      // สำหรับสายเตรียมเวทที่ไม่ได้ใช้ Spellbook (Cleric/Druid/Paladin/Artificer) ให้เอาเฉพาะที่เตรียมไว้จริงหรือ Cantrip
+      const isStrictPrep = /(cleric|druid|paladin|artificer)/i.test(clsName);
+      list.forEach(s => {
+        const lv = parseInt(s?.definition?.level, 10) || 0;
+        if (isStrictPrep && lv > 0 && !s.prepared && !s.alwaysPrepared) return;
+        addSpell(s, clsName || 'Class', isPrep);
+      });
+    });
+  }
+
+  // 2. Spells จาก Race / Class feature / Feat / Background / Magic Item
+  if (rawData.spells && typeof rawData.spells === 'object') {
+    ['class', 'race', 'feat', 'background', 'item'].forEach(src => {
+      const list = Array.isArray(rawData.spells[src]) ? rawData.spells[src] : [];
+      list.forEach(s => addSpell(s, src.charAt(0).toUpperCase() + src.slice(1), false));
+    });
+  }
+
+  return [...byName.values()].sort((a, b) => a.level - b.level || a.name.localeCompare(b.name));
+}
+
 // ดึง Barbarian Rage Slots จริงจาก D&D Beyond (actions.class -> "Rage" -> limitedUse.numberUsed / maxUses)
 function extractRageSlots(rawData) {
   const classes = Array.isArray(rawData.classes) ? rawData.classes : [];
@@ -845,6 +907,7 @@ function transformCharacterData(rawData) {
   const ddbSpellSlots = extractSpellSlots(rawData);
   const ddbRage = extractRageSlots(rawData);
   const ddbFighter = extractFighterSlots(rawData);
+  const knownSpells = extractKnownSpells(rawData);
   const feats = extractFeats(rawData);
   const backgroundInfo = extractBackgroundInfo(rawData);
   const racialTraits = extractRacialTraits(rawData);
@@ -935,6 +998,7 @@ function transformCharacterData(rawData) {
     ddbSpellSlots: ddbSpellSlots,
     ddbRage: ddbRage,
     ddbFighter: ddbFighter,
+    spells: knownSpells,
     feats: feats,
     backgroundInfo: backgroundInfo,
     racialTraits: racialTraits,
@@ -1169,6 +1233,7 @@ module.exports = {
   fetchGameLog,
   isChampionAttackCrit,
   extractSpellSlots,
+  extractKnownSpells,
   extractRageSlots,
   extractFighterSlots,
   calculateAC,

@@ -277,6 +277,7 @@ const partyStashByRoom = new Map(); // roomCode -> { coins: { pp, gp, sp, cp }, 
 const handsStateByRoom = new Map(); // roomCode -> { [charId]: { mode: '1h'|'2h', left, right, twoHand } }
 const acOverridesByRoom = new Map(); // roomCode -> { [charId]: number }
 const turnEconomyByRoom = new Map(); // roomCode -> { [charId]: { action: boolean, bonus: boolean, reaction: boolean } } (true = จ่ายแล้ว)
+const activeSpellByRoom = new Map(); // roomCode -> { [charId]: { name, level, school, concentration, charClass } }
 const rageStateByRoom = new Map(); // roomCode -> { [charId]: { used, max, active } }
 const xinSkillsByRoom = new Map(); // roomCode -> { dashUsed: boolean, ultUsed: boolean }
 const MAX_TRACKER_COMBATANTS = 60;
@@ -360,6 +361,7 @@ io.on('connection', (socket) => {
       socket.emit('hands_init', handsStateByRoom.get(room) || {});
       socket.emit('ac_overrides_init', acOverridesByRoom.get(room) || {});
       socket.emit('turn_economy_init', turnEconomyByRoom.get(room) || {});
+      socket.emit('active_spells_init', activeSpellByRoom.get(room) || {});
       socket.emit('rage_init', rageStateByRoom.get(room) || {});
       socket.emit('xin_skills_init', xinSkillsByRoom.get(room) || { dashUsed: false, ultUsed: false });
       socket.emit('auth_status', characterRoutes.getAuthStatus());
@@ -663,6 +665,44 @@ io.on('connection', (socket) => {
       }
     } catch (e) {
       console.error('Error handling turn_economy_update:', e.message);
+    }
+  });
+
+  // เลือกร่ายเวทจริงจากรายการเวทใน D&D Beyond -> อัปเดตสถานะกำลังร่าย + ยิง 3D School Effect & Sound ทั้งห้อง (Web + OBS)
+  socket.on('cast_named_spell', (payload) => {
+    try {
+      const room = socket.data.room;
+      if (!room || !payload || !payload.charId || !payload.spellName) return;
+      const charId = String(payload.charId).slice(0, 40);
+      const spellObj = {
+        charId,
+        charName: String(payload.charName || 'Spellcaster').slice(0, 60),
+        charClass: String(payload.charClass || '').slice(0, 60),
+        spellName: String(payload.spellName).trim().slice(0, 80),
+        level: Math.max(0, Math.min(9, parseInt(payload.level, 10) || 0)),
+        school: String(payload.school || 'Evocation').trim().slice(0, 30),
+        concentration: !!payload.concentration
+      };
+      if (!activeSpellByRoom.has(room)) activeSpellByRoom.set(room, {});
+      activeSpellByRoom.get(room)[charId] = spellObj;
+      io.to(room).emit('active_spells_init', activeSpellByRoom.get(room));
+      io.to(room).emit('named_spell_cast', spellObj);
+    } catch (e) {
+      console.error('Error handling cast_named_spell:', e.message);
+    }
+  });
+
+  socket.on('clear_named_spell', (payload) => {
+    try {
+      const room = socket.data.room;
+      if (!room || !payload || !payload.charId) return;
+      const charId = String(payload.charId).slice(0, 40);
+      if (activeSpellByRoom.has(room)) {
+        delete activeSpellByRoom.get(room)[charId];
+        io.to(room).emit('active_spells_init', activeSpellByRoom.get(room));
+      }
+    } catch (e) {
+      console.error('Error handling clear_named_spell:', e.message);
     }
   });
 

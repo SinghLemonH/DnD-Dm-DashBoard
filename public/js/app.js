@@ -832,6 +832,118 @@ const socket = io();
       if (!ev || !window.Crit3D || !window.Crit3D.showTurnEconToast) return;
       window.Crit3D.showTurnEconToast({ ...ev, soundEnabled: isSoundEnabled() });
     });
+
+    // ============================================================
+    // ✨ Active Spell Picker & School-Themed Cast (เฉพาะผู้ร่ายเวท · ดึงเวทจริงจาก DDB เท่านั้น)
+    // ============================================================
+    let activeSpellMap = {}; // { [charId]: { spellName, level, school, concentration, charClass } }
+    const SCHOOL_COLOR_MAP = {
+      evocation: '#ef4444', abjuration: '#0ea5e9', divination: '#eab308',
+      conjuration: '#10b981', enchantment: '#ec4899', illusion: '#8b5cf6',
+      necromancy: '#84cc16', transmutation: '#f59e0b'
+    };
+    function getSchoolAccent(school) {
+      const low = String(school || '').toLowerCase();
+      for (const [k, v] of Object.entries(SCHOOL_COLOR_MAP)) {
+        if (low.includes(k)) return v;
+      }
+      return '#8b5cf6';
+    }
+    function confirmCastSpell(charId) {
+      const id = String(charId);
+      const sel = document.getElementById(`spell-picker-${id}`);
+      if (!sel || !sel.value) return;
+      const char = (window.__lastCharacters || []).find(c => String(c.id) === id);
+      const spells = (char && Array.isArray(char.spells)) ? char.spells : [];
+      const chosen = spells[parseInt(sel.value, 10)];
+      if (!chosen) return;
+      const payload = {
+        charId: id,
+        charName: char.name || 'Spellcaster',
+        charClass: char.classSummary || char.class || '',
+        spellName: chosen.name,
+        level: chosen.level || 0,
+        school: chosen.school || 'Evocation',
+        concentration: !!chosen.concentration
+      };
+      activeSpellMap[id] = payload;
+      if (window.__room) {
+        socket.emit('cast_named_spell', payload);
+      } else if (window.Crit3D && window.Crit3D.showNamedSpellCast) {
+        window.Crit3D.showNamedSpellCast({ ...payload, soundEnabled: isSoundEnabled() });
+      }
+      if (window.__lastCharacters) renderCharacters(window.__lastCharacters);
+    }
+    function clearActiveSpell(charId) {
+      const id = String(charId);
+      delete activeSpellMap[id];
+      if (window.__room) socket.emit('clear_named_spell', { charId: id });
+      if (window.__lastCharacters) renderCharacters(window.__lastCharacters);
+    }
+    function renderSpellCastSection(char) {
+      const spells = Array.isArray(char.spells) ? char.spells : [];
+      const hasSlots = Array.isArray(char.ddbSpellSlots) && char.ddbSpellSlots.length > 0;
+      if (!hasSlots && spells.length === 0) return ''; // ซ่อนช่องนี้สำหรับคนร่ายเวทไม่ได้
+      if (spells.length === 0) return '';
+
+      const id = String(char.id);
+      const esc = (s) => String(s || '').replace(/[&<>"']/g, ch => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[ch]));
+      const active = activeSpellMap[id];
+
+      // จัดกลุ่มเวทตาม Level (Cantrip -> Lv 1 -> Lv 2 -> ...)
+      const grouped = new Map();
+      spells.forEach((sp, idx) => {
+        const lv = sp.level || 0;
+        if (!grouped.has(lv)) grouped.set(lv, []);
+        grouped.get(lv).push({ ...sp, idx });
+      });
+      const optGroupsHtml = [...grouped.entries()].sort((a, b) => a[0] - b[0]).map(([lv, list]) => {
+        const label = lv === 0 ? 'Cantrips (Lv 0)' : `Level ${lv} Spells`;
+        const opts = list.map(sp => {
+          const concTag = sp.concentration ? ' · Conc.' : '';
+          const schTag = sp.school ? ` [${sp.school}]` : '';
+          const isSel = active && active.spellName === sp.name ? 'selected' : '';
+          return `<option value="${sp.idx}" ${isSel}>${esc(sp.name)}${schTag}${concTag}</option>`;
+        }).join('');
+        return `<optgroup label="${label}">${opts}</optgroup>`;
+      }).join('');
+
+      const activeHtml = active ? `
+        <div class="active-spell-banner" style="border-color:${getSchoolAccent(active.school)};">
+          <div class="flex items-center gap-1.5 min-w-0 flex-1">
+            <span class="spell-school-dot" style="background:${getSchoolAccent(active.school)}; box-shadow:0 0 6px ${getSchoolAccent(active.school)};"></span>
+            <div class="min-w-0 flex-1">
+              <div class="text-[11px] font-bold truncate" style="color:var(--ink);">${esc(active.spellName)}</div>
+              <div class="text-[9px] truncate" style="color:var(--ink-dim);">${esc(active.school)}${active.concentration ? ' · Concentration' : ''}</div>
+            </div>
+          </div>
+          <button type="button" onclick="clearActiveSpell('${id}')" class="icon-btn shrink-0" style="width:20px;height:20px;font-size:10px;color:var(--rose);" title="หยุดร่าย / เลิก Concentration">✕</button>
+        </div>` : '';
+
+      return `
+        <div class="spell-cast-box mb-3 p-2.5">
+          <div class="flex items-center justify-between mb-1.5">
+            <span class="text-[10px] uppercase font-bold tracking-wider inline-flex items-center gap-1" style="color:var(--violet);">${dndIco('sparkle', 12)} เลือกร่ายเวท (${spells.length})</span>
+            <span class="badge" style="font-size:8px;padding:0 5px;color:var(--ink-dim);">D&amp;D BEYOND</span>
+          </div>
+          ${activeHtml}
+          <div class="flex items-center gap-1.5">
+            <select id="spell-picker-${id}" class="flex-1 min-w-0 px-2 py-1 text-xs">
+              <option value="">-- เลือกเวทที่เรียนอยู่ --</option>
+              ${optGroupsHtml}
+            </select>
+            <button type="button" onclick="confirmCastSpell('${id}')" class="btn btn-violet px-2.5 py-1 text-xs whitespace-nowrap shrink-0" title="ยืนยันร่ายเวท (ขึ้น 3D + เสียงตามสายเวททั้งเว็บและ OBS)">ร่าย</button>
+          </div>
+        </div>`;
+    }
+    socket.on('active_spells_init', (map) => {
+      activeSpellMap = (map && typeof map === 'object') ? { ...map } : {};
+      if (window.__lastCharacters) renderCharacters(window.__lastCharacters);
+    });
+    socket.on('named_spell_cast', (ev) => {
+      if (!ev || !window.Crit3D || !window.Crit3D.showNamedSpellCast) return;
+      window.Crit3D.showNamedSpellCast({ ...ev, soundEnabled: isSoundEnabled() });
+    });
     function renderTurnEconomyBar(char) {
       const id = String(char.id);
       const st = getCharTurnEconomy(id);
@@ -2515,6 +2627,7 @@ const socket = io();
         }
 
         const spellSectionHtml = renderSpellSlotSection(char);
+        const spellCastHtml = renderSpellCastSection(char);
         const heldHandsHtml = renderHeldHandsSection(char);
         const turnEconHtml = renderTurnEconomyBar(char);
         const acOverride = getAcOverride(char.id);
@@ -2576,6 +2689,7 @@ const socket = io();
 
             <div>${turnEconHtml}</div>
             <div>${heldHandsHtml}</div>
+            <div>${spellCastHtml}</div>
             <div>${spellSectionHtml}</div>
 
             <div class="flex flex-wrap gap-1 mb-4 min-h-[20px]">${conditionsHtml}</div>

@@ -1360,3 +1360,29 @@ html, body {
     max-width: none !important;
   }
 }
+
+/* ---- Active Spell Caster Picker Box (Spellcasters only, live from D&D Beyond) ---- */
+.spell-cast-box {
+  background: var(--surface-inset);
+  border: 1.5px solid var(--border);
+  border-radius: 6px;
+}
+.active-spell-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 5px 8px;
+  border-radius: 5px;
+  background: rgba(124, 58, 237, 0.14);
+  border: 1.5px solid var(--violet);
+  margin-bottom: 6px;
+}
+.spell-school-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+#character-grid.fit-all .spell-cast-box { padding: 5px !important; }
+#character-grid.fit-all .spell-cast-box select { font-size: 10px !important; padding: 3px 4px !important; }
