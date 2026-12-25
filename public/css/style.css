@@ -1510,3 +1510,45 @@ html, body {
   box-shadow: none;
   opacity: 0.4;
 }
+
+/* ---- Arcane Shield (+5 AC) Looping Blue Ward Aura on Character Card ---- */
+@keyframes arcaneShieldAura {
+  0%, 100% {
+    box-shadow:
+      0 0 0 2.5px rgba(56, 189, 248, 0.85),
+      0 0 18px 3px rgba(14, 165, 233, 0.55),
+      inset 0 0 18px rgba(56, 189, 248, 0.22);
+  }
+  50% {
+    box-shadow:
+      0 0 0 3.5px rgba(125, 211, 252, 1),
+      0 0 30px 6px rgba(56, 189, 248, 0.78),
+      inset 0 0 28px rgba(125, 211, 252, 0.34);
+  }
+}
+.char-card.has-arcane-shield {
+  border-color: #38bdf8 !important;
+  animation: arcaneShieldAura 2.2s ease-in-out infinite !important;
+}
+.arcane-shield-pill {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  width: 100%;
+  padding: 5px 9px;
+  border-radius: 6px;
+  background: linear-gradient(90deg, rgba(14, 165, 233, 0.2), rgba(56, 189, 248, 0.32), rgba(14, 165, 233, 0.2));
+  border: 1.5px solid #0ea5e9;
+  color: #0369a1;
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: transform 0.12s ease, filter 0.15s ease;
+}
+html[data-theme="midnight"] .arcane-shield-pill {
+  background: linear-gradient(90deg, rgba(14, 165, 233, 0.25), rgba(56, 189, 248, 0.38), rgba(14, 165, 233, 0.25));
+  color: #bae6fd;
+}
+.arcane-shield-pill:hover { filter: brightness(1.08); transform: translateY(-1px); }
+.arcane-shield-pill:active { transform: scale(0.98); }

@@ -282,6 +282,7 @@ const turnEconomyByRoom = new Map(); // roomCode -> { [charId]: { action: boolea
 const activeSpellByRoom = new Map(); // roomCode -> { [charId]: { name, level, school, concentration, charClass } }
 const spellPrepByRoom = new Map(); // roomCode -> { [charId]: { [spellNameLower]: boolean } } (override prepared state)
 const fateDiceByRoom = new Map(); // roomCode -> { [charId]: { luckyUsed: number, portent: [{ value, used }, { value, used }] } }
+const shieldBuffByRoom = new Map(); // roomCode -> { [charId]: boolean } (Arcane Shield +5 AC aura)
 const rageStateByRoom = new Map(); // roomCode -> { [charId]: { used, max, active } }
 const xinSkillsByRoom = new Map(); // roomCode -> { dashUsed: boolean, ultUsed: boolean }
 const MAX_TRACKER_COMBATANTS = 60;
@@ -368,6 +369,7 @@ io.on('connection', (socket) => {
       socket.emit('active_spells_init', activeSpellByRoom.get(room) || {});
       socket.emit('spell_prep_init', spellPrepByRoom.get(room) || {});
       socket.emit('fate_dice_init', fateDiceByRoom.get(room) || {});
+      socket.emit('shield_buff_init', shieldBuffByRoom.get(room) || {});
       socket.emit('rage_init', rageStateByRoom.get(room) || {});
       socket.emit('xin_skills_init', xinSkillsByRoom.get(room) || { dashUsed: false, ultUsed: false });
       socket.emit('auth_status', characterRoutes.getAuthStatus());
@@ -707,8 +709,31 @@ io.on('connection', (socket) => {
         }
       }
       io.to(room).emit('named_spell_cast', spellObj);
+
+      // ถ้าร่ายเวท "Shield" -> เปิดออร่าโล่กันเวท (+5 AC) ให้อัตโนมัติทั้งเว็บและ OBS Party HUD
+      if (/^\s*shield\s*$/i.test(spellObj.spellName)) {
+        if (!shieldBuffByRoom.has(room)) shieldBuffByRoom.set(room, {});
+        shieldBuffByRoom.get(room)[charId] = true;
+        io.to(room).emit('shield_buff_init', shieldBuffByRoom.get(room));
+      }
     } catch (e) {
       console.error('Error handling cast_named_spell:', e.message);
+    }
+  });
+
+  // เปิด/ปิดออร่าโล่กันเวท Shield (+5 AC) แบบซิงค์ทั้งห้อง (Web + OBS)
+  socket.on('shield_buff_toggle', (payload) => {
+    try {
+      const room = socket.data.room;
+      if (!room || !payload || !payload.charId) return;
+      const charId = String(payload.charId).slice(0, 40);
+      if (!shieldBuffByRoom.has(room)) shieldBuffByRoom.set(room, {});
+      const map = shieldBuffByRoom.get(room);
+      if (payload.active) map[charId] = true;
+      else delete map[charId];
+      io.to(room).emit('shield_buff_init', map);
+    } catch (e) {
+      console.error('Error handling shield_buff_toggle:', e.message);
     }
   });
 

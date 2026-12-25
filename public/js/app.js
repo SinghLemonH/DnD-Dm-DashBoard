@@ -1253,6 +1253,27 @@ const socket = io();
       if (!ev || !window.Crit3D || !window.Crit3D.showFateDiceAlert) return;
       window.Crit3D.showFateDiceAlert({ ...ev, soundEnabled: isSoundEnabled() });
     });
+
+    // ============================================================
+    // 🛡️ Arcane Shield (+5 AC) Looping Blue Ward Aura (Web + OBS)
+    // ============================================================
+    let shieldBuffMap = {}; // { [charId]: true }
+    function toggleArcaneShield(charId, active) {
+      const id = String(charId);
+      if (active) shieldBuffMap[id] = true;
+      else delete shieldBuffMap[id];
+      if (!active && window.Crit3D && window.Crit3D.playTurnEconSound) {
+        window.Crit3D.playTurnEconSound('bonus', true, isSoundEnabled());
+      }
+      if (window.__room) {
+        socket.emit('shield_buff_toggle', { charId: id, active: !!active });
+      }
+      if (window.__lastCharacters) renderCharacters(window.__lastCharacters);
+    }
+    socket.on('shield_buff_init', (map) => {
+      shieldBuffMap = (map && typeof map === 'object') ? { ...map } : {};
+      if (window.__lastCharacters) renderCharacters(window.__lastCharacters);
+    });
     function renderTurnEconomyBar(char) {
       const id = String(char.id);
       const st = getCharTurnEconomy(id);
@@ -2941,11 +2962,18 @@ const socket = io();
         const heldHandsHtml = renderHeldHandsSection(char);
         const turnEconHtml = renderTurnEconomyBar(char);
         const acOverride = getAcOverride(char.id);
-        const displayAc = acOverride !== null ? acOverride : char.ac;
+        const baseDisplayAc = acOverride !== null ? acOverride : char.ac;
+        const hasShieldBuff = !!shieldBuffMap[String(char.id)];
+        const displayAc = hasShieldBuff ? (Number(baseDisplayAc) || 0) + 5 : baseDisplayAc;
+        const shieldBannerHtml = hasShieldBuff ? `
+          <button type="button" onclick="toggleArcaneShield('${char.id}', false)" class="arcane-shield-pill mb-3" title="คลิกเพื่อปิดโล่เวท Shield (+5 AC)">
+            <span class="inline-flex items-center gap-1.5">${dndIco('shield', 13)} ARCANE SHIELD (+5 AC)</span>
+            <span class="text-[10px] opacity-80">✕ ปิด</span>
+          </button>` : '';
         const isCritical = hpPercent > 0 && hpPercent <= 25 && !isDown;
 
         return `
-        <div class="char-card card p-5 ${animClass} ${isCritical ? 'is-critical' : ''} ${cardStateClass}" draggable="true" data-char-id="${char.id}" data-hp-delta="${hpDelta}"
+        <div class="char-card card p-5 ${animClass} ${isCritical ? 'is-critical' : ''} ${hasShieldBuff ? 'has-arcane-shield' : ''} ${cardStateClass}" draggable="true" data-char-id="${char.id}" data-hp-delta="${hpDelta}"
             style="border-left-color: ${accentColor};"
             ondragstart="handleDragStart(event, '${char.id}')" ondragend="handleDragEnd(event)"
             ondragover="handleDragOver(event)" ondragleave="handleDragLeave(event)" ondrop="handleDrop(event, '${char.id}')">
@@ -2980,16 +3008,17 @@ const socket = io();
             </div>
             <div class="hp-track mb-4"><div class="hp-fill ${fillClass}" style="width:${Math.max(0, hpPercent)}%"></div></div>
             ${deathSaveSection}
-            <div class="grid grid-cols-2 gap-2 text-center mb-3 stat-strip">
+            <div class="grid grid-cols-2 gap-2 text-center mb-3 stat-strip" style="${hasShieldBuff ? 'border-color:#0ea5e9; background:rgba(14,165,233,0.1);' : ''}">
                 <div class="flex flex-col relative">
                     <div class="flex items-center justify-center gap-1">
-                        <div class="mono font-bold" style="color:var(--ink);">${displayAc}</div>
+                        <div class="mono font-bold" style="color:${hasShieldBuff ? '#0284c7' : 'var(--ink)'};">${displayAc}${hasShieldBuff ? '<span class="text-[10px] ml-0.5" style="color:#0ea5e9;">(+5)</span>' : ''}</div>
                         <button onclick="editAc('${char.id}', ${char.ac})" class="icon-btn" style="width:16px;height:16px;font-size:10px;" title="แก้ AC เอง">${ICON_EDIT}</button>
                     </div>
                     <div class="text-[10px] uppercase" style="color:var(--ink-dim);">AC${acOverride !== null ? ' <span title="ตั้งค่าเอง ไม่ใช้ค่าคำนวณอัตโนมัติ" style=\'color:var(--arcane-bright);\'>✍️</span>' : ''}</div>
                 </div>
                 <div class="flex flex-col"><div class="mono font-bold" style="color:var(--ink);">${char.gold}</div><div class="text-[10px] uppercase" style="color:var(--ink-dim);">GOLD</div></div>
             </div>
+            ${shieldBannerHtml}
             ${char.passives ? `
             <div class="grid grid-cols-3 gap-1.5 text-center mb-4 passive-strip">
                 <div class="passive-pill" title="Passive Perception"><span class="passive-label">PER</span><span class="mono font-bold">${char.passives.perception}</span></div>
