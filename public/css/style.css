@@ -1152,90 +1152,129 @@ select option { background: var(--panel); color: var(--ink); }
 }
 
 /* ---- Manual Action / Bonus / Reaction (Turn Economy) Strip on Party Cards ---- */
+@keyframes econBounceBig {
+  0%   { transform: scale(0.82) translateY(3px); }
+  30%  { transform: scale(1.26) translateY(-7px); }
+  55%  { transform: scale(0.92) translateY(2px); }
+  78%  { transform: scale(1.10) translateY(-2px); }
+  100% { transform: scale(1) translateY(0); }
+}
+@keyframes econBounceMed {
+  0%   { transform: scale(0.88) translateY(2px); }
+  38%  { transform: scale(1.14) translateY(-3px); }
+  70%  { transform: scale(0.96) translateY(1px); }
+  100% { transform: scale(1) translateY(0); }
+}
+@keyframes econShakeX {
+  0%, 100% { transform: translateX(0) rotate(0deg); }
+  15%  { transform: translateX(-7px) rotate(-3deg); }
+  32%  { transform: translateX(7px) rotate(3deg); }
+  50%  { transform: translateX(-5px) rotate(-2deg); }
+  68%  { transform: translateX(5px) rotate(2deg); }
+  84%  { transform: translateX(-2px) rotate(-1deg); }
+}
+
 .turn-econ-bar {
   display: flex;
   align-items: center;
-  gap: 5px;
-  padding: 5px 7px;
-  border-radius: 6px;
+  gap: 6px;
+  padding: 6px 7px;
+  border-radius: 7px;
   background: var(--surface-inset);
-  border: 1.5px solid var(--border);
+  border: 2px solid var(--border-strong);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25);
 }
 .econ-pill {
   flex: 1;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 4px;
-  padding: 4px 5px;
-  border-radius: 4px;
-  border: 1.5px solid var(--border-strong);
+  gap: 5px;
+  padding: 6px 6px;
+  border-radius: 5px;
+  border: 2px solid #2b180a;
   font-family: 'Inter', sans-serif;
-  font-size: 10px;
-  font-weight: 800;
-  letter-spacing: 0.03em;
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.05em;
   cursor: pointer;
-  transition: transform 0.1s ease, opacity 0.18s ease, background 0.18s ease, border-color 0.18s ease;
+  box-shadow: 0 2.5px 0 rgba(20, 10, 4, 0.65);
+  transition: transform 0.12s ease, opacity 0.18s ease, box-shadow 0.15s ease, filter 0.15s ease;
   white-space: nowrap;
 }
-.econ-pill:active { transform: scale(0.95); }
+.econ-pill:hover {
+  filter: brightness(1.08);
+  transform: translateY(-1px);
+  box-shadow: 0 3.5px 0 rgba(20, 10, 4, 0.7);
+}
+.econ-pill:active {
+  transform: translateY(1.5px);
+  box-shadow: 0 1px 0 rgba(20, 10, 4, 0.65);
+}
 .econ-pill .econ-dot {
-  width: 6px;
-  height: 6px;
+  width: 7px;
+  height: 7px;
   border-radius: 50%;
   background: currentColor;
+  box-shadow: 0 0 6px currentColor;
   flex-shrink: 0;
 }
 .econ-pill.econ-action {
-  background: rgba(184, 46, 46, 0.14);
-  border-color: var(--rose);
-  color: var(--rose);
+  background: linear-gradient(180deg, #d93838, #a31f1f);
+  border-color: #541010;
+  color: #fff6ed;
+  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.45);
 }
 .econ-pill.econ-bonus {
-  background: rgba(201, 139, 30, 0.16);
-  border-color: var(--gold);
-  color: var(--arcane);
+  background: linear-gradient(180deg, #ebb038, #c47e14);
+  border-color: #5c3706;
+  color: #261404;
 }
 .econ-pill.econ-reaction {
-  background: rgba(43, 108, 176, 0.14);
-  border-color: #2b6cb0;
-  color: #2b6cb0;
-}
-html[data-theme="midnight"] .econ-pill.econ-reaction {
-  background: rgba(96, 165, 250, 0.14);
-  border-color: #60a5fa;
-  color: #93c5fd;
+  background: linear-gradient(180deg, #2f7ad1, #1b4f94);
+  border-color: #0e2c57;
+  color: #edf6ff;
+  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.45);
 }
 .econ-pill.is-used {
   background: transparent !important;
+  border-style: dashed !important;
   border-color: var(--border) !important;
   color: var(--ink-dim) !important;
-  opacity: 0.45;
+  text-shadow: none !important;
+  box-shadow: none !important;
+  opacity: 0.44;
   text-decoration: line-through;
 }
 .econ-pill.is-used .econ-dot {
   background: transparent;
+  box-shadow: none;
   border: 1.5px solid currentColor;
 }
+.econ-pill.anim-action   { animation: econBounceBig 0.46s cubic-bezier(.22, 1.3, .36, 1) both; }
+.econ-pill.anim-bonus    { animation: econBounceMed 0.36s cubic-bezier(.22, 1.2, .36, 1) both; }
+.econ-pill.anim-reaction { animation: econShakeX 0.42s ease-in-out both; }
+
 .econ-reset-btn {
-  width: 22px;
-  height: 22px;
-  border-radius: 4px;
-  border: 1.5px solid var(--border);
+  width: 24px;
+  height: 24px;
+  border-radius: 5px;
+  border: 1.5px solid var(--border-strong);
   background: var(--panel);
-  color: var(--ink-dim);
-  font-size: 11px;
+  color: var(--ink);
+  font-size: 12px;
   font-weight: 800;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
   flex-shrink: 0;
-  transition: border-color 0.15s ease, color 0.15s ease;
+  box-shadow: 0 2px 0 rgba(20, 10, 4, 0.45);
+  transition: border-color 0.15s ease, color 0.15s ease, transform 0.1s ease;
 }
-.econ-reset-btn:hover { border-color: var(--gold); color: var(--arcane); }
+.econ-reset-btn:hover { border-color: var(--gold); color: var(--arcane); transform: rotate(-35deg); }
 
-#character-grid.fit-all .turn-econ-bar { padding: 3px 4px; gap: 3px; }
-#character-grid.fit-all .econ-pill { padding: 2px 3px; font-size: 9px; gap: 2px; }
-#character-grid.fit-all .econ-pill .econ-dot { width: 5px; height: 5px; }
-#character-grid.fit-all .econ-reset-btn { width: 18px; height: 18px; font-size: 10px; }
+#character-grid.fit-all .turn-econ-bar { padding: 4px 5px; gap: 4px; }
+#character-grid.fit-all .econ-pill { padding: 4px 3px; font-size: 9.5px; gap: 3px; border-width: 1.5px; }
+#character-grid.fit-all .econ-pill .econ-dot { width: 5.5px; height: 5.5px; }
+#character-grid.fit-all .econ-reset-btn { width: 20px; height: 20px; font-size: 10px; }

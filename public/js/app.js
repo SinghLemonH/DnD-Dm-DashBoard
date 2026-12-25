@@ -781,6 +781,7 @@ const socket = io();
     }
 
     let turnEconomyMap = {}; // { [charId]: { action: boolean, bonus: boolean, reaction: boolean } } (true = จ่ายแล้ว)
+    window.__lastEconAnim = null; // { id, slot, ts } สำหรับเล่นอนิเมชั่นเด้ง/สั่นหลัง re-render
     function getCharTurnEconomy(charId) {
       const st = turnEconomyMap[String(charId)];
       return st ? { action: !!st.action, bonus: !!st.bonus, reaction: !!st.reaction } : { action: false, bonus: false, reaction: false };
@@ -791,6 +792,7 @@ const socket = io();
       cur[slot] = !cur[slot];
       if (!cur.action && !cur.bonus && !cur.reaction) delete turnEconomyMap[id];
       else turnEconomyMap[id] = cur;
+      window.__lastEconAnim = { id, slot, ts: Date.now() };
       if (window.__room) {
         socket.emit('turn_economy_update', { charId: id, ...cur });
       }
@@ -799,6 +801,7 @@ const socket = io();
     function resetCharTurnEconomy(charId) {
       const id = String(charId);
       delete turnEconomyMap[id];
+      window.__lastEconAnim = null;
       if (window.__room) {
         socket.emit('turn_economy_update', { charId: id, action: false, bonus: false, reaction: false });
       }
@@ -808,22 +811,43 @@ const socket = io();
       const id = String(char.id);
       const st = getCharTurnEconomy(id);
       const anyUsed = st.action || st.bonus || st.reaction;
+      const anim = window.__lastEconAnim;
+      const animActive = anim && anim.id === id && (Date.now() - anim.ts) < 550;
+      const clsA = animActive && anim.slot === 'action' ? ' anim-action' : '';
+      const clsB = animActive && anim.slot === 'bonus' ? ' anim-bonus' : '';
+      const clsR = animActive && anim.slot === 'reaction' ? ' anim-reaction' : '';
       return `
         <div class="turn-econ-bar mb-3" title="คลิกเพื่อติ๊กว่าจ่าย Action / Bonus / Reaction แล้ว (ซิงค์ทั้งห้องและ OBS · รีเซ็ตอัตโนมัติเมื่อขึ้นรอบใหม่)">
-          <button type="button" onclick="toggleTurnEconomy('${id}', 'action')" class="econ-pill econ-action ${st.action ? 'is-used' : ''}" title="Action: ${st.action ? 'จ่ายแล้ว (คลิกคืน)' : 'พร้อมใช้ (คลิกจ่าย)'}">
+          <button type="button" onclick="toggleTurnEconomy('${id}', 'action')" class="econ-pill econ-action ${st.action ? 'is-used' : ''}${clsA}" title="Action: ${st.action ? 'จ่ายแล้ว (คลิกคืน)' : 'พร้อมใช้ (คลิกจ่าย)'}">
             <span class="econ-dot"></span>ACT
           </button>
-          <button type="button" onclick="toggleTurnEconomy('${id}', 'bonus')" class="econ-pill econ-bonus ${st.bonus ? 'is-used' : ''}" title="Bonus Action: ${st.bonus ? 'จ่ายแล้ว (คลิกคืน)' : 'พร้อมใช้ (คลิกจ่าย)'}">
+          <button type="button" onclick="toggleTurnEconomy('${id}', 'bonus')" class="econ-pill econ-bonus ${st.bonus ? 'is-used' : ''}${clsB}" title="Bonus Action: ${st.bonus ? 'จ่ายแล้ว (คลิกคืน)' : 'พร้อมใช้ (คลิกจ่าย)'}">
             <span class="econ-dot"></span>BON
           </button>
-          <button type="button" onclick="toggleTurnEconomy('${id}', 'reaction')" class="econ-pill econ-reaction ${st.reaction ? 'is-used' : ''}" title="Reaction: ${st.reaction ? 'จ่ายแล้ว (คลิกคืน)' : 'พร้อมใช้ (คลิกจ่าย)'}">
+          <button type="button" onclick="toggleTurnEconomy('${id}', 'reaction')" class="econ-pill econ-reaction ${st.reaction ? 'is-used' : ''}${clsR}" title="Reaction: ${st.reaction ? 'จ่ายแล้ว (คลิกคืน)' : 'พร้อมใช้ (คลิกจ่าย)'}">
             <span class="econ-dot"></span>REA
           </button>
           ${anyUsed ? `<button type="button" onclick="resetCharTurnEconomy('${id}')" class="econ-reset-btn" title="รีเซ็ต A/B/R ของตัวละครนี้">↺</button>` : ''}
         </div>`;
     }
     socket.on('turn_economy_init', (serverMap) => {
-      turnEconomyMap = (serverMap && typeof serverMap === 'object') ? { ...serverMap } : {};
+      const prevMap = turnEconomyMap;
+      const nextMap = (serverMap && typeof serverMap === 'object') ? { ...serverMap } : {};
+      // ถ้าเป็นการอัปเดตจากคนอื่นในห้อง ให้จับว่าช่องไหนเปลี่ยนเพื่อเล่นอนิเมชั่นเด้ง/สั่นด้วย
+      if (!window.__lastEconAnim || (Date.now() - window.__lastEconAnim.ts) > 250) {
+        const ids = new Set([...Object.keys(prevMap), ...Object.keys(nextMap)]);
+        for (const cid of ids) {
+          const p = prevMap[cid] || {};
+          const n = nextMap[cid] || {};
+          for (const slot of ['action', 'bonus', 'reaction']) {
+            if (!!p[slot] !== !!n[slot]) {
+              window.__lastEconAnim = { id: cid, slot, ts: Date.now() };
+              break;
+            }
+          }
+        }
+      }
+      turnEconomyMap = nextMap;
       if (window.__lastCharacters) renderCharacters(window.__lastCharacters);
     });
 
