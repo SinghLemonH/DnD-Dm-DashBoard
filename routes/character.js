@@ -555,15 +555,41 @@ function stripHtmlText(raw, maxLen = 280) {
 
 function extractFeats(rawData) {
   const list = Array.isArray(rawData.feats) ? rawData.feats : [];
+  const raceName = String(rawData.race?.fullName || rawData.race?.baseRaceName || rawData.race?.definition?.name || '');
+  const isVariantHuman = /variant\s*human/i.test(raceName) || (rawData.race?.racialTraits || []).some(t => /feat/i.test(t?.definition?.name || ''));
   const seen = new Set();
   const out = [];
+  let nonBoonIdx = 0;
+
   list.forEach(f => {
     const def = f?.definition || f;
     const name = String(def?.name || '').trim();
     if (!name || seen.has(name.toLowerCase())) return;
     seen.add(name.toLowerCase());
     const desc = stripHtmlText(def?.snippet || def?.description || '', 260);
-    out.push({ name, desc });
+
+    // ระบุที่มาของ Feat (Lv.1 Variant Human / Lv.4 Feat / Campaign Boon)
+    let sourceTag = 'Feat · DDB';
+    const ctId = Number(f?.componentTypeId || 0);
+    if (/hero'?s journey|dark bargain/i.test(name)) {
+      sourceTag = 'Campaign Boon';
+    } else if (ctId === 1960452172 || ctId === 306912077 || ctId === 1743923279) {
+      sourceTag = isVariantHuman ? 'Lv.1 Variant Human' : 'Lv.1 Origin / Race';
+    } else if (ctId === 12168134 || ctId === 258900837) {
+      sourceTag = 'Lv.4 Feat';
+    } else if (ctId === 222216831) {
+      sourceTag = 'Lv.1 Background';
+    } else {
+      // Fallback ถ้า DDB ไม่ส่ง componentTypeId: สำหรับ Variant Human ตัวแรกเป็น Lv.1 Variant Human ตัวถัดไปเป็น Lv.4 Feat
+      if (isVariantHuman && nonBoonIdx === 0) {
+        sourceTag = 'Lv.1 Variant Human';
+      } else {
+        sourceTag = 'Lv.4 Feat';
+      }
+      nonBoonIdx++;
+    }
+
+    out.push({ name, desc, sourceTag });
   });
   return out;
 }

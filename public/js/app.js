@@ -3911,12 +3911,37 @@ const socket = io();
         return out || fallbackTh;
       };
 
-      const ddbFeats = Array.isArray(char.feats) ? char.feats.map(f => ({
-        name: f.name,
-        tag: 'Feat · LIVE DDB',
-        desc: prepDesc(f.name, f.desc, 'ดึงอัตโนมัติจากชีต D&D Beyond')
-      })) : [];
-      const allFeatsAndTraits = [...ddbFeats, ...(sheet.specials || [])];
+      // แยก FEATS ที่ตัวละครเลือกมาโดยเฉพาะ (พร้อม Tag ที่มา เช่น Lv.1 Variant Human / Lv.4 Feat)
+      const raceStr = String((char.origin && char.origin.race) || '');
+      const isVarHuman = /variant\s*human/i.test(raceStr);
+      const ddbFeats = Array.isArray(char.feats) ? char.feats.map((f, idx) => {
+        let tag = f.sourceTag || 'Feat · DDB';
+        if (tag === 'Feat · DDB') {
+          if (/hero'?s journey|dark bargain/i.test(f.name || '')) tag = 'Campaign Boon';
+          else if (isVarHuman && idx === 0) tag = 'Lv.1 Variant Human';
+          else tag = 'Lv.4 Feat';
+        }
+        return {
+          name: f.name,
+          tag,
+          desc: prepDesc(f.name, f.desc, 'ดึงอัตโนมัติจากชีต D&D Beyond')
+        };
+      }) : [];
+
+      // เฉพาะ Xin Zhao ที่มีทั้ง Great Weapon Master และ Polearm Master (กันตกหล่นถ้าใน DDB ใส่ไม่ครบ)
+      if (/xin zhao/i.test(char.name || '') || String(char.id) === '157476494') {
+        const hasPam = ddbFeats.some(f => /polearm master/i.test(f.name || ''));
+        if (!hasPam) {
+          ddbFeats.push({
+            name: 'Polearm Master',
+            tag: 'Lv.1 Variant Human',
+            desc: prepDesc('Polearm Master', 'Bonus Action butt-end strike (1d4 + STR) and Reaction strike when enemies enter your reach.', '')
+          });
+        }
+      }
+
+      // กรองไม่ให้ Class Traits ไปซ้ำกับช่อง Feat ด้านบน
+      const classTraits = (sheet.specials || []).filter(sp => !/^feat:/i.test(String(sp.name || '').trim()));
 
       // Background & Racial Traits จริงจาก D&D Beyond
       const bgInfo = char.backgroundInfo || {};
@@ -4010,13 +4035,23 @@ const socket = io();
           </div>
         </div>
 
-        <!-- แถว 2: Feats & Class Traits (Live DDB) + Background & Racial Traits (Live DDB) -->
+        <!-- แถว 2: ช่อง FEAT แยกชัดเจน พร้อม Tag ที่มา (Lv.1 Variant Human / Lv.4 Feat) -->
+        <div class="action-col p-3.5 space-y-2" style="border-top:4px solid var(--gold);">
+          <div class="action-col-head text-xs uppercase font-bold tracking-wider flex items-center gap-1.5" style="color:var(--arcane);">
+            ${dndIco('sparkle', 14)} FEATS ประจำตัว (${ddbFeats.length} รายการ · แยกตามแหล่งที่มา)
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-2">
+            ${renderList(ddbFeats, 'ยังไม่ได้เลือก Feat ใน D&D Beyond')}
+          </div>
+        </div>
+
+        <!-- แถว 3: Class Traits & Passives + Background & Racial Traits -->
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-3.5">
           <div class="action-col p-3.5 space-y-2" style="border-top:4px solid var(--emerald);">
             <div class="action-col-head text-xs uppercase font-bold tracking-wider flex items-center gap-1.5" style="color:var(--emerald);">
-              ${dndIco('sparkle', 14)} FEATS &amp; CLASS TRAITS (จาก D&amp;D Beyond + สกิลประจำตัว)
+              ${dndIco('shield', 14)} CLASS TRAITS &amp; PASSIVES (สกิลติดตัวประจำคลาส)
             </div>
-            ${renderList(allFeatsAndTraits, 'ยังไม่ได้เลือก Feat ใน D&D Beyond')}
+            ${renderList(classTraits, 'ไม่มีรายการเพิ่มเติม')}
           </div>
 
           <div class="action-col p-3.5 space-y-2" style="border-top:4px solid var(--violet);">
