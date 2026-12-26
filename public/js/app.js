@@ -882,6 +882,63 @@ const socket = io();
       if (__prepModalCharId === id) renderSpellPrepModal(id);
     }
 
+    function openKnownSpellsModal(charId) {
+      __prepModalCharId = null;
+      const id = String(charId);
+      const char = (window.__lastCharacters || []).find(c => String(c.id) === id);
+      const titleEl = document.getElementById('stat-modal-title');
+      const bodyEl = document.getElementById('stat-modal-body');
+      const backdrop = document.getElementById('stat-modal-backdrop');
+      if (!char || !titleEl || !bodyEl || !backdrop) return;
+
+      const esc = (s) => String(s || '').replace(/[&<>"']/g, ch => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[ch]));
+      const spells = Array.isArray(char.spells) ? char.spells : [];
+      titleEl.innerHTML = `${dndIco('sparkle', 17)} เวทที่เรียนรู้ทั้งหมด (Known) · ${esc(char.name)}`;
+
+      const byLevel = new Map();
+      spells.forEach(sp => {
+        const lv = sp.level || 0;
+        if (!byLevel.has(lv)) byLevel.set(lv, []);
+        byLevel.get(lv).push(sp);
+      });
+
+      const sectionsHtml = [...byLevel.entries()].sort((a, b) => a[0] - b[0]).map(([lv, list]) => {
+        const lvTitle = lv === 0 ? 'Cantrips (Lv 0)' : `Level ${lv} Spells`;
+        const tiles = list.map(sp => {
+          const dotColor = getSchoolAccent(sp.school);
+          return `
+            <div class="prep-tile is-on" style="cursor:default; border-color:var(--violet);">
+              <div class="flex items-center justify-between gap-1.5 w-full">
+                <span class="inline-flex items-center gap-1.5 text-[10px] font-bold truncate" style="color:var(--ink-dim);">
+                  <span class="spell-school-dot" style="background:${dotColor};"></span>
+                  ${esc(sp.school)}
+                </span>
+                <span class="badge" style="font-size:8px;padding:0 5px;color:var(--violet);border-color:var(--violet);">KNOWN</span>
+              </div>
+              <div class="text-xs font-bold leading-snug" style="color:var(--ink);">${esc(sp.name)}</div>
+              ${(sp.concentration || sp.ritual) ? `<div class="flex flex-wrap items-center gap-1 mt-0.5">${sp.ritual ? `<span class="badge" style="font-size:8.5px;padding:0 5px;color:#0ea5e9;border-color:#0ea5e9;">RITUAL</span>` : ''}${sp.concentration ? `<span class="badge" style="font-size:8.5px;padding:0 5px;color:var(--arcane);border-color:var(--gold);">CONC</span>` : ''}</div>` : ''}
+            </div>`;
+        }).join('');
+        return `
+          <div>
+            <div class="text-[11px] font-bold uppercase tracking-wider mb-2" style="color:var(--arcane);">${lvTitle}</div>
+            <div class="prep-tile-grid">${tiles}</div>
+          </div>`;
+      }).join('');
+
+      bodyEl.innerHTML = `
+        <div class="p-4 space-y-4">
+          <div class="text-xs p-2.5 rounded" style="background:var(--surface-inset); border:1px solid var(--border); color:var(--ink-dim);">
+            คลาสสาย <strong>Known Spells</strong> (รู้ทั้งหมด <strong class="mono" style="color:var(--violet);">${spells.length}</strong> เวท · สลับเวทเองไม่ได้ · ดึงตรงจาก D&amp;D Beyond)
+          </div>
+          ${sectionsHtml || '<div class="text-xs py-6 text-center" style="color:var(--ink-dim);">ยังไม่มีรายการเวทใน D&amp;D Beyond</div>'}
+        </div>
+      `;
+      const box = backdrop.querySelector('.modal-box');
+      if (box) box.style.maxWidth = '760px';
+      backdrop.classList.remove('hidden');
+    }
+
     function openSpellPrepModal(charId) {
       __prepModalCharId = String(charId);
       renderSpellPrepModal(__prepModalCharId);
@@ -1062,8 +1119,7 @@ const socket = io();
           const concTag = sp.concentration ? ' · Conc.' : '';
           const ritTag = sp.ritual ? ' · Ritual' : '';
           const schTag = sp.school ? ` [${sp.school}]` : '';
-          const isSel = active && active.spellName === sp.name ? 'selected' : '';
-          return `<option value="${sp.idx}" ${isSel}>${esc(sp.name)}${schTag}${ritTag}${concTag}</option>`;
+          return `<option value="${sp.idx}">${esc(sp.name)}${schTag}${ritTag}${concTag}</option>`;
         }).join('');
         return `<optgroup label="${label}">${opts}</optgroup>`;
       }).join('');
@@ -1081,8 +1137,8 @@ const socket = io();
         </div>` : '';
 
       const prepBtnHtml = char.canPrepareSpells
-        ? `<button type="button" onclick="openSpellPrepModal('${id}')" class="btn-ghost text-[9.5px] px-1.5 py-0.5 inline-flex items-center gap-1" title="ลากสลับเวทที่เตรียม / ยังไม่ได้เตรียม (เฉพาะคลาสสายเตรียมเวท)">${dndIco('edit', 10)} จัดเวท</button>`
-        : `<span class="badge" style="font-size:8px;padding:0 5px;color:var(--ink-dim);" title="คลาสสายเวทรู้ตายตัว (Known Spells) สลับเวทเองไม่ได้">KNOWN</span>`;
+        ? `<button type="button" onclick="openSpellPrepModal('${id}')" class="btn-ghost text-[9.5px] px-1.5 py-0.5 inline-flex items-center gap-1" title="เปิด/ปิดเวทที่เตรียม (เฉพาะคลาสสายเตรียมเวท)">${dndIco('edit', 10)} จัดเวท</button>`
+        : `<button type="button" onclick="openKnownSpellsModal('${id}')" class="btn-ghost text-[9.5px] px-1.5 py-0.5 inline-flex items-center gap-1" title="คลิกเพื่อดูรายการเวทที่เรียนรู้ทั้งหมด (Known Spells)">${dndIco('book', 10)} KNOWN</button>`;
 
       return `
         <div class="spell-cast-box mb-3 p-2.5">
