@@ -56,6 +56,14 @@
       z-index: 10;
       transform-origin: bottom left;
     }
+    body.pos-bottom-center #hud-anchor {
+      bottom: 8px;
+      left: 50%;
+      transform: translateX(-50%);
+      transform-origin: bottom center;
+      width: calc(100vw - 24px);
+      max-width: 1320px;
+    }
     body.pos-bottom-left  #hud-anchor { bottom: 16px; left: 16px; transform-origin: bottom left; }
     body.pos-top-left     #hud-anchor { top: 16px; left: 16px; transform-origin: top left; }
     body.pos-bottom-right #hud-anchor { bottom: 16px; right: 16px; transform-origin: bottom right; }
@@ -65,17 +73,19 @@
       display: grid;
       gap: 7px;
     }
-    /* Layout 1 (default): 3x2 compact block in corner (~570px wide) */
+    /* Layout 1 (default): 6-wide slim horizontal strip pinned to bottom bar */
+    body.layout-row #party-hud-grid {
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+      gap: 8px;
+      align-items: end;
+    }
+    /* Layout 2: 3x2 compact block in corner (~570px wide) */
     body.layout-grid #party-hud-grid {
       grid-template-columns: repeat(3, 186px);
     }
-    /* Layout 2: slim vertical list on side edge (~215px wide) */
+    /* Layout 3: slim vertical list on side edge (~215px wide) */
     body.layout-list #party-hud-grid {
       grid-template-columns: 218px;
-    }
-    /* Layout 3: 6-wide slim bottom strip */
-    body.layout-row #party-hud-grid {
-      grid-template-columns: repeat(6, 174px);
     }
 
     .mini-card {
@@ -375,7 +385,7 @@
     }
   </style>
 </head>
-<body class="pos-bottom-left layout-grid">
+<body class="pos-bottom-center layout-row">
   <div id="hud-anchor">
     <div id="party-hud-grid"></div>
   </div>
@@ -383,14 +393,17 @@
   <script>
     const params = new URLSearchParams(window.location.search);
     const ROOM = (params.get('room') || '').trim();
-    const POS = (params.get('pos') || 'bottom-left').toLowerCase();
-    const LAYOUT = (params.get('layout') || 'grid').toLowerCase();
+    const POS = (params.get('pos') || 'bottom-center').toLowerCase();
+    const LAYOUT = (params.get('layout') || 'row').toLowerCase();
     const THEME = (params.get('theme') || 'dark').toLowerCase();
     const SCALE = Math.max(0.5, Math.min(1.6, parseFloat(params.get('scale') || '1') || 1));
 
     document.body.className = `pos-${POS} layout-${LAYOUT}${THEME === 'parchment' ? ' theme-parchment' : ''}`;
     if (SCALE !== 1) {
-      document.getElementById('hud-anchor').style.transform = `scale(${SCALE})`;
+      const anchor = document.getElementById('hud-anchor');
+      anchor.style.transform = POS === 'bottom-center'
+        ? `translateX(-50%) scale(${SCALE})`
+        : `scale(${SCALE})`;
     }
 
     const CLASS_COLORS = {

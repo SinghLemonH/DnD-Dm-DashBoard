@@ -219,8 +219,8 @@ const socket = io();
     function copyPartyHudLink() {
       const url = new URL('/party-overlay.html', window.location.origin);
       if (window.__room) url.searchParams.set('room', window.__room);
-      url.searchParams.set('pos', 'bottom-left');
-      url.searchParams.set('layout', 'grid');
+      url.searchParams.set('pos', 'bottom-center');
+      url.searchParams.set('layout', 'row');
       const link = url.toString();
       navigator.clipboard.writeText(link)
         .then(() => alert(`🛡️ คัดลอกลิงก์ OBS Party HUD (มุมซ้ายล่างแบบย่อ) แล้ว!\n\n${link}\n\nวางใน OBS → Browser Source (แนะนำ 1920x1080)\nปรับรูปแบบได้จาก URL:\n• &layout=grid (3×2 มุมซ้ายล่าง)\n• &layout=list (เรียงแนวตั้งชิดขอบซ้าย)\n• &layout=row (แถวยาวแนวนอนด้านล่าง)\n• &theme=parchment (ธีมกระดาษสีครีม)\n• &scale=0.85 (ย่อขนาดลงอีก)`))
