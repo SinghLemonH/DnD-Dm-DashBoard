@@ -3804,6 +3804,317 @@
   // ============================================================
   // ============================================================
   // ============================================================
+  // ============================================================
+  // 🔱 XIN ZHAO (LoL): E Audacious Charge (Blue Spear Dash) & R Crescent Guard (360° Sweep + 20ft Golden Dome)
+  // ============================================================
+  function playXinSkillSound(skill = 'E', enabled = true) {
+    const ctx = getAudio(enabled);
+    if (!ctx) return;
+    const dest = audioDest(ctx);
+    const now = ctx.currentTime;
+
+    if (skill === 'E') {
+      // 1) Fast wind dash whoosh (bandpass noise sweep)
+      const len = Math.floor(ctx.sampleRate * 0.52);
+      const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+      const d = buf.getChannelData(0);
+      for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.sin((i / len) * Math.PI);
+      const src = ctx.createBufferSource();
+      src.buffer = buf;
+      const filt = ctx.createBiquadFilter();
+      filt.type = 'bandpass';
+      filt.frequency.setValueAtTime(500, now);
+      filt.frequency.exponentialRampToValueAtTime(3400, now + 0.36);
+      filt.Q.value = 2.2;
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.28, now);
+      src.connect(filt); filt.connect(g); g.connect(dest);
+      src.start(now); src.stop(now + 0.54);
+
+      // 2) Sharp metallic spear thrust + azure impact at t = 0.34s
+      const hitT = now + 0.34;
+      const thrust = ctx.createOscillator();
+      const tg = ctx.createGain();
+      thrust.type = 'sawtooth';
+      thrust.frequency.setValueAtTime(680, hitT);
+      thrust.frequency.exponentialRampToValueAtTime(140, hitT + 0.24);
+      tg.gain.setValueAtTime(0.24, hitT);
+      tg.gain.exponentialRampToValueAtTime(0.001, hitT + 0.28);
+      thrust.connect(tg); tg.connect(dest);
+      thrust.start(hitT); thrust.stop(hitT + 0.3);
+
+      const impact = ctx.createOscillator();
+      const ig = ctx.createGain();
+      impact.type = 'sine';
+      impact.frequency.setValueAtTime(160, hitT);
+      impact.frequency.exponentialRampToValueAtTime(38, hitT + 0.32);
+      ig.gain.setValueAtTime(0.42, hitT);
+      ig.gain.exponentialRampToValueAtTime(0.001, hitT + 0.36);
+      impact.connect(ig); ig.connect(dest);
+      impact.start(hitT); impact.stop(hitT + 0.38);
+      return;
+    }
+
+    // R: Crescent Guard — 360° Spear Sweep Whoosh + Demacian Golden Bell Knockback + Protective Dome Hum
+    const sweepLen = Math.floor(ctx.sampleRate * 0.45);
+    const sweepBuf = ctx.createBuffer(1, sweepLen, ctx.sampleRate);
+    const sd = sweepBuf.getChannelData(0);
+    for (let i = 0; i < sweepLen; i++) sd[i] = (Math.random() * 2 - 1) * Math.sin((i / sweepLen) * Math.PI);
+    const sweepSrc = ctx.createBufferSource();
+    sweepSrc.buffer = sweepBuf;
+    const sf = ctx.createBiquadFilter();
+    sf.type = 'bandpass';
+    sf.frequency.setValueAtTime(1400, now);
+    sf.frequency.exponentialRampToValueAtTime(420, now + 0.42);
+    const sg = ctx.createGain();
+    sg.gain.setValueAtTime(0.32, now);
+    sweepSrc.connect(sf); sf.connect(sg); sg.connect(dest);
+    sweepSrc.start(now); sweepSrc.stop(now + 0.46);
+
+    // Resonant Demacian Golden Gong / Shockwave at t = 0.26s
+    const gongT = now + 0.26;
+    [130.81, 261.63, 392.0, 523.25, 783.99].forEach((f, idx) => {
+      const o = ctx.createOscillator();
+      const g = ctx.createGain();
+      o.type = idx === 0 ? 'sine' : (idx < 3 ? 'triangle' : 'sine');
+      o.frequency.setValueAtTime(f, gongT);
+      g.gain.setValueAtTime(0.0001, gongT);
+      g.gain.linearRampToValueAtTime(idx === 0 ? 0.34 : 0.12, gongT + 0.025);
+      g.gain.exponentialRampToValueAtTime(0.0001, gongT + 2.3);
+      o.connect(g); g.connect(dest);
+      o.start(gongT); o.stop(gongT + 2.4);
+    });
+  }
+
+  function buildDemacianSpearGroup() {
+    const spear = new THREE.Group();
+    const shaftMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.82, roughness: 0.28 });
+    const goldMat = new THREE.MeshStandardMaterial({ color: 0xfbbf24, emissive: 0xd97706, emissiveIntensity: 0.42, metalness: 0.9, roughness: 0.16 });
+    const steelMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, emissive: 0x94a3b8, emissiveIntensity: 0.25, metalness: 0.92, roughness: 0.14 });
+    const azureMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
+    const tasselMat = new THREE.MeshStandardMaterial({ color: 0xdc2626, emissive: 0x991b1b, emissiveIntensity: 0.35, roughness: 0.6 });
+
+    // Long Demacian spear shaft (pointing along +Y)
+    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.06, 2.35, 10), shaftMat);
+    shaft.position.set(0, -0.35, 0);
+    spear.add(shaft);
+
+    // Ornate golden spear collar + twin winged guards
+    const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.08, 0.24, 10), goldMat);
+    collar.position.set(0, 0.84, 0);
+    spear.add(collar);
+    [-1, 1].forEach(side => {
+      const wing = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.12, 0.08), goldMat);
+      wing.position.set(side * 0.2, 0.92, 0);
+      wing.rotation.z = side * 0.55;
+      spear.add(wing);
+    });
+
+    // Flowing crimson battle tassel
+    const tassel = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.42, 8), tasselMat);
+    tassel.position.set(0, 0.6, 0.12);
+    tassel.rotation.x = 0.35;
+    spear.add(tassel);
+
+    // Gleaming diamond spearhead + glowing Demacian azure crystal core
+    const head = new THREE.Mesh(new THREE.ConeGeometry(0.21, 0.92, 4), steelMat);
+    head.rotation.y = Math.PI / 4;
+    head.position.set(0, 1.4, 0);
+    spear.add(head);
+
+    const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.12, 0), azureMat);
+    gem.position.set(0, 1.06, 0.09);
+    spear.add(gem);
+
+    // Golden butt-cap
+    const cap = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.26, 6), goldMat);
+    cap.rotation.x = Math.PI;
+    cap.position.set(0, -1.62, 0);
+    spear.add(cap);
+
+    return spear;
+  }
+
+  function showXinZhaoSkill3D({ skill = 'E', charName = 'Xin Zhao', soundEnabled = true } = {}) {
+    ensureStylesAndDom();
+    ensureThree();
+    if (!threeRenderer) return;
+    if (critAnimId) cancelAnimationFrame(critAnimId);
+    if (critHideTimer) clearTimeout(critHideTimer);
+    if (dieGroup) { threeScene.remove(dieGroup); dieGroup = null; }
+
+    const isUlt = String(skill).toUpperCase() === 'R';
+    playXinSkillSound(isUlt ? 'R' : 'E', soundEnabled);
+
+    dieGroup = new THREE.Group();
+    const spear = buildDemacianSpearGroup();
+    const stage = document.getElementById('crit-alert-stage');
+
+    if (!isUlt) {
+      // === XIN ZHAO [E] AUDACIOUS CHARGE (Blue Wind Spear Dash!) ===
+      const dashGroup = new THREE.Group();
+      // Point spear forward-right diagonally like the LoL E icon!
+      spear.rotation.z = -Math.PI * 0.34;
+      spear.rotation.x = 0.35;
+      dashGroup.add(spear);
+
+      // Translucent azure wind-cone slipstream enveloping the spearhead
+      const windCone = new THREE.Mesh(
+        new THREE.ConeGeometry(0.72, 2.25, 16, 1, true),
+        new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.48, side: THREE.DoubleSide })
+      );
+      windCone.rotation.z = -Math.PI * 0.34;
+      windCone.rotation.x = 0.35;
+      windCone.position.set(0.45, 0.32, 0.2);
+      dashGroup.add(windCone);
+      dieGroup.add(dashGroup);
+
+      // Explosive azure impact shockwave rings
+      const impactRing1 = new THREE.Mesh(
+        new THREE.TorusGeometry(0.75, 0.065, 10, 44),
+        new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0 })
+      );
+      const impactRing2 = new THREE.Mesh(
+        new THREE.TorusGeometry(0.55, 0.045, 10, 44),
+        new THREE.MeshBasicMaterial({ color: 0xe0f2fe, transparent: true, opacity: 0 })
+      );
+      dieGroup.add(impactRing1, impactRing2);
+      threeScene.add(dieGroup);
+
+      stage.className = 'active mode-school-abjuration';
+      document.getElementById('crit-title').textContent = 'AUDACIOUS CHARGE · [E]!';
+      document.getElementById('crit-subtitle').textContent = `${charName} · พุ่งหอกทะลวงสายลม`;
+      document.getElementById('crit-formula').textContent = 'พุ่งเข้าประชิดศัตรูระยะ 15 ฟุตพร้อมแทงทะลวง!';
+
+      const start = performance.now();
+      let hitFired = false;
+      function tickE(now) {
+        const elapsed = (now - start) / 1000;
+        if (elapsed < 0.26) {
+          const t = elapsed / 0.26;
+          dashGroup.position.set(-2.4 + 0.25 * t, -1.2 + 0.15 * t, -1.4);
+          dieGroup.scale.setScalar(0.7 + 0.25 * t);
+        } else if (elapsed < 0.48) {
+          // Blazing high-speed dash thrust!
+          const t = (elapsed - 0.26) / 0.22;
+          const easeIn = t * t * t;
+          dashGroup.position.set(-2.15 + 2.45 * easeIn, -1.05 + 1.15 * easeIn, -1.4 + 2.15 * easeIn);
+          dieGroup.scale.setScalar(0.95 + 0.16 * easeIn);
+        } else {
+          const after = elapsed - 0.48;
+          if (!hitFired) {
+            hitFired = true;
+            triggerUiStompQuake();
+          }
+          const vib = Math.exp(-after * 6) * Math.sin(after * 65) * 0.07;
+          dashGroup.position.set(0.3 + vib, 0.1 + vib * 0.5, 0.75 - Math.min(0.45, after * 0.5));
+          windCone.rotation.y += 0.18;
+          windCone.material.opacity = Math.max(0.12, 0.55 * Math.exp(-after * 1.4));
+
+          const rt = Math.min(1, after / 0.65);
+          impactRing1.scale.setScalar(0.6 + rt * 2.8);
+          impactRing1.material.opacity = Math.max(0, 0.95 * (1 - rt));
+          impactRing2.scale.setScalar(0.5 + rt * 2.1);
+          impactRing2.material.opacity = Math.max(0, 0.9 * (1 - rt));
+        }
+        threeRenderer.render(threeScene, threeCam);
+        critAnimId = requestAnimationFrame(tickE);
+      }
+      critAnimId = requestAnimationFrame(tickE);
+    } else {
+      // === XIN ZHAO [R] CRESCENT GUARD (360° Golden Spear Sweep + 20ft Invulnerable Barrier Dome!) ===
+      const spinPivot = new THREE.Group();
+      spear.rotation.z = Math.PI / 2;
+      spear.position.set(0.45, 0, 0);
+      spinPivot.add(spear);
+
+      // Blazing 360° golden crescent slash arc trailing the sweeping spear
+      const slashArc = new THREE.Mesh(
+        new THREE.TorusGeometry(1.48, 0.16, 8, 48, Math.PI * 1.45),
+        new THREE.MeshBasicMaterial({ color: 0xfde047, transparent: true, opacity: 0.88 })
+      );
+      slashArc.rotation.x = Math.PI / 2;
+      spinPivot.add(slashArc);
+      spinPivot.rotation.x = 0.48; // tilt slightly so 360° sweep & dome look epic in 3D!
+      dieGroup.add(spinPivot);
+
+      // Translucent Demacian Golden-Azure Protective Barrier Dome (20 ft zone!)
+      const domeMesh = new THREE.Mesh(
+        new THREE.SphereGeometry(1.22, 24, 18),
+        new THREE.MeshStandardMaterial({
+          color: 0xfbbf24, emissive: 0xd97706, emissiveIntensity: 0.42,
+          transparent: true, opacity: 0, roughness: 0.15, metalness: 0.4
+        })
+      );
+      const domeWire = new THREE.Mesh(
+        new THREE.IcosahedronGeometry(1.25, 2),
+        new THREE.MeshBasicMaterial({ color: 0xfef08a, wireframe: true, transparent: true, opacity: 0 })
+      );
+      dieGroup.add(domeMesh, domeWire);
+
+      // Knockback golden perimeter ring blasting outward (20 ft knockback!)
+      const knockRing = new THREE.Mesh(
+        new THREE.TorusGeometry(1.1, 0.085, 10, 48),
+        new THREE.MeshBasicMaterial({ color: 0xfde047, transparent: true, opacity: 0 })
+      );
+      knockRing.rotation.x = Math.PI / 2 + 0.48;
+      dieGroup.add(knockRing);
+      threeScene.add(dieGroup);
+
+      stage.className = 'active mode-surge';
+      document.getElementById('crit-title').textContent = 'CRESCENT GUARD · [R]!';
+      document.getElementById('crit-subtitle').textContent = `${charName} · กวัดหอกเปิดโดมป้องกัน 20 ฟุต`;
+      document.getElementById('crit-formula').textContent = 'ปัดศัตรูออก 20 ฟุต · ศัตรูนอกระยะ 20 ฟุตโจมตีไม่เข้า 2 เทิร์น!';
+
+      const start = performance.now();
+      let sweepHit = false;
+      function tickR(now) {
+        const elapsed = (now - start) / 1000;
+        if (elapsed < 0.58) {
+          // Blazing 360° spear sweep!
+          const t = elapsed / 0.58;
+          const ease = 1 - Math.pow(1 - t, 3);
+          spinPivot.rotation.y = ease * Math.PI * 2.4;
+          slashArc.material.opacity = Math.sin(t * Math.PI) * 0.95;
+          dieGroup.scale.setScalar(0.72 + 0.32 * ease);
+          if (elapsed > 0.24 && !sweepHit) {
+            sweepHit = true;
+            triggerUiStompQuake();
+          }
+        } else {
+          const after = elapsed - 0.58;
+          spinPivot.rotation.y += 0.015;
+          slashArc.material.opacity = Math.max(0, 0.45 * Math.exp(-after * 3));
+        }
+
+        // Knockback shockwave ring expands outward after 0.24s
+        if (elapsed > 0.24) {
+          const kt = Math.min(1, (elapsed - 0.24) / 0.72);
+          knockRing.scale.setScalar(0.65 + kt * 2.45);
+          knockRing.material.opacity = Math.max(0, 0.95 * (1 - kt));
+
+          // Golden protective dome manifests & pulses majestically!
+          const dt = Math.min(1, (elapsed - 0.24) / 0.45);
+          const pulse = 1 + Math.sin(elapsed * 3.5) * 0.035;
+          domeMesh.scale.setScalar((0.5 + 0.55 * dt) * pulse);
+          domeMesh.material.opacity = dt * 0.26;
+          domeWire.scale.setScalar((0.5 + 0.55 * dt) * pulse);
+          domeWire.material.opacity = dt * 0.42;
+          domeWire.rotation.y -= 0.012;
+        }
+
+        threeRenderer.render(threeScene, threeCam);
+        critAnimId = requestAnimationFrame(tickR);
+      }
+      critAnimId = requestAnimationFrame(tickR);
+    }
+
+    critHideTimer = setTimeout(() => {
+      stage.classList.remove('active');
+      setTimeout(() => { if (critAnimId) { cancelAnimationFrame(critAnimId); critAnimId = null; } }, 300);
+    }, isUlt ? 4300 : 3700);
+  }
+
   // 🦉🐻 OWLBEAR SHARED COMMAND: 3D Owlbear Leaping Out to Center Screen!
   // ============================================================
   function playOwlbearRoarSound(enabled = true) {
@@ -4618,6 +4929,6 @@
     showRageBurst, showRageCalmRestore, setRageFireBorder, showFighterSkill, triggerUiStompQuake,
     playTurnEconSound, showTurnEconToast, showNamedSpellCast, showFateDiceAlert,
     showBardicInspiration3D, showSorceryPoint3D, showTinkerGauntlet3D,
-    showArcaneRecovery3D, showChannelDivinityHeal3D, showObjectionDice3D, showSongOfRest3D, showOwlbearLeap3D, triggerPartyCardsHealWave, setVolume, getVolume
+    showArcaneRecovery3D, showChannelDivinityHeal3D, showObjectionDice3D, showSongOfRest3D, showOwlbearLeap3D, showXinZhaoSkill3D, triggerPartyCardsHealWave, setVolume, getVolume
   };
 })();

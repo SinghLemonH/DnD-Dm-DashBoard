@@ -606,7 +606,7 @@ io.on('connection', (socket) => {
     }
   });
 
-  // สกิลเฉพาะตัวของ Xin Zhao (ID 157476494) ซิงค์สถานะ พร้อมใช้ (สี) / ใช้แล้ว (สีเทา) ทั้งห้อง
+  // สกิลเฉพาะตัวของ Xin Zhao (ID 157476494) ซิงค์สถานะ พร้อมใช้ (สี) / ใช้แล้ว (สีเทา) ทั้งห้อง + ยิงอนิเมชั่น E / R
   socket.on('xin_skills_toggle', (payload) => {
     try {
       const room = socket.data.room;
@@ -616,8 +616,11 @@ io.on('connection', (socket) => {
         dashUsed: payload.dashUsed !== undefined ? !!payload.dashUsed : cur.dashUsed,
         ultUsed: payload.ultUsed !== undefined ? !!payload.ultUsed : cur.ultUsed
       };
+      let triggered = null;
+      if (!cur.dashUsed && next.dashUsed) triggered = 'E';
+      else if (!cur.ultUsed && next.ultUsed) triggered = 'R';
       xinSkillsByRoom.set(room, next);
-      io.to(room).emit('xin_skills_update', next);
+      io.to(room).emit('xin_skills_update', { ...next, triggered });
     } catch (e) {
       console.error('Error handling xin_skills_toggle:', e.message);
     }

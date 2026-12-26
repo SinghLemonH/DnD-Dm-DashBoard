@@ -198,6 +198,8 @@
     <button class="test-btn" onclick="simLucky()" style="border-color:#f59e0b;color:#fef3c7;">Lucky OBJECTION!</button>
     <button class="test-btn" onclick="simSongOfRest()" style="border-color:#fbbf24;color:#fef9c3;">Song of Rest (3D)</button>
     <button class="test-btn" onclick="simOwlbear()" style="border-color:#84cc16;color:#ecfccb;">Owlbear Leap (3D)</button>
+    <button class="test-btn" onclick="simXin('E')" style="border-color:#38bdf8;color:#e0f2fe;">Xin E: Dash (3D)</button>
+    <button class="test-btn" onclick="simXin('R')" style="border-color:#facc15;color:#fef9c3;">Xin R: Ult (3D)</button>
   </div>
 
   <div id="banner-stack" class="pos-bottom-right"></div>
@@ -348,6 +350,12 @@
     }
   });
 
+  socket.on('xin_skills_update', (st) => {
+    if (st && (st.triggered === 'E' || st.triggered === 'R') && window.Crit3D && window.Crit3D.showXinZhaoSkill3D) {
+      window.Crit3D.showXinZhaoSkill3D({ skill: st.triggered, charName: 'Xin Zhao', soundEnabled });
+    }
+  });
+
   window.simFighter = function (skill, action) {
     if (!window.Crit3D || !window.Crit3D.showFighterSkill) return;
     window.Crit3D.showFighterSkill({
@@ -444,6 +452,10 @@
   window.simOwlbear = function () {
     if (!window.Crit3D || !window.Crit3D.showOwlbearLeap3D) return;
     window.Crit3D.showOwlbearLeap3D({ soundEnabled });
+  };
+  window.simXin = function (skill) {
+    if (!window.Crit3D || !window.Crit3D.showXinZhaoSkill3D) return;
+    window.Crit3D.showXinZhaoSkill3D({ skill: skill || 'E', charName: 'Xin Zhao', soundEnabled });
   };
   window.simMana = function () {
     if (!window.Crit3D || !window.Crit3D.showManaRestore) return;

@@ -2449,6 +2449,9 @@ const socket = io();
       if (!st) return;
       xinSkillState = { dashUsed: !!st.dashUsed, ultUsed: !!st.ultUsed };
       saveLocalXinSkills();
+      if ((st.triggered === 'E' || st.triggered === 'R') && window.Crit3D && window.Crit3D.showXinZhaoSkill3D) {
+        window.Crit3D.showXinZhaoSkill3D({ skill: st.triggered, charName: 'Xin Zhao', soundEnabled: isSoundEnabled() });
+      }
       if (window.__lastCharacters) renderCharacters(window.__lastCharacters);
     });
 
@@ -4796,7 +4799,7 @@ const socket = io();
                 <span class="xin-skill-key">E</span>
                 <span class="xin-skill-label">${xinSkillState.dashUsed ? 'USED' : 'Dash'}</span>
               </button>
-              <button type="button" onclick="toggleXinSkill('ultUsed')" class="xin-skill-btn ${xinSkillState.ultUsed ? 'is-used' : 'is-ready'}" title="Crescent Guard (1/Short Rest): เลือก 1 ตัวในวง ปัดตัวอื่นออก 20 ฟุต + นอก 20 ฟุตโจมตีไม่เข้า 1 เทิร์น · คลิกสลับสถานะ">
+              <button type="button" onclick="toggleXinSkill('ultUsed')" class="xin-skill-btn ${xinSkillState.ultUsed ? 'is-used' : 'is-ready'}" title="Crescent Guard (1/Short Rest): เลือก 1 ตัวในวง ปัดตัวอื่นออก 20 ฟุต + นอก 20 ฟุตโจมตีไม่เข้า 2 เทิร์น · คลิกสลับสถานะ">
                 <img src="/assets/xin-ult.png" alt="Crescent Guard" class="xin-skill-img" />
                 <span class="xin-skill-key">R</span>
                 <span class="xin-skill-label">${xinSkillState.ultUsed ? 'USED' : 'Ult'}</span>
