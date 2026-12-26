@@ -3438,11 +3438,17 @@ const socket = io();
         const isInvOpen = openInventories.has(char.id.toString());
         const invDisplayClass = isInvOpen ? '' : 'hidden';
         const btnLabel = isInvOpen ? 'Hide inventory' : 'Show inventory';
-        const items = (char.inventory && char.inventory.length > 0) ? char.inventory : ['No items in inventory'];
-        const inventoryListHtml = items.map(item => {
-          const qty = item.includes('Potion') || item.includes('Scroll') ? '×1' : '-';
-          return `<div class="flex justify-between items-center py-1.5 border-b text-sm" style="border-color:var(--border); color:var(--ink);"><span>${escHtml(item)}</span><span class="mono text-xs" style="color:var(--ink-dim);">${qty}</span></div>`;
-        }).join('');
+        window.__itemDetailRegistry = window.__itemDetailRegistry || {};
+        const cardInvDetails = Array.isArray(char.inventoryDetails) && char.inventoryDetails.length > 0
+          ? char.inventoryDetails
+          : null;
+        const inventoryListHtml = cardInvDetails
+          ? cardInvDetails.map((it, idx) => {
+              const regKey = `card-${char.id}-${idx}`;
+              window.__itemDetailRegistry[regKey] = { ...it, owner: char.name };
+              return `<button type="button" onclick="openItemDetailModal('${regKey}')" class="w-full text-left flex justify-between items-center py-1.5 border-b text-xs cursor-pointer hover:brightness-95" style="border-color:var(--border); color:${it.magic ? 'var(--emerald)' : 'var(--ink)'};" title="คลิกเพื่ออ่านรายละเอียดไอเท็มภาษาไทย"><span class="truncate pr-2">${escHtml(it.name)}</span><span class="mono text-[11px] shrink-0" style="color:var(--ink-dim);">×${it.qty || 1}</span></button>`;
+            }).join('')
+          : `<div class="py-1.5 text-xs" style="color:var(--ink-dim);">No items in inventory</div>`;
 
         // เทียบ HP กับรอบก่อนหน้า เพื่อเลือกแอนิเมชันของการ์ด และเลขลอยดาเมจ/ฮีล
         const prevHp = window.__prevHpMap[char.id];
