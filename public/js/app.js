@@ -1731,10 +1731,7 @@ const socket = io();
           <div class="fate-box mb-3 p-2.5" style="border-color:#ea580c;">
             <div class="flex items-center justify-between gap-1 mb-1.5">
               <span class="text-[10px] uppercase font-bold tracking-wider inline-flex items-center gap-1" style="color:#c2410c;">${dndIco('flame', 12)} SORCERY POINTS (${remSp}/${sp.max})</span>
-              <div class="flex items-center gap-1">
-                <button type="button" onclick="previewClassResource3D('${id}', 'sorcery', null, ${remSp}, ${sp.max})" class="btn-ghost text-[9.5px] px-1.5 py-0.5" title="เล่นเอฟเฟกต์ 3D Sorcery Point ทั้งเว็บและ OBS">3D</button>
-                <span class="text-[9px] font-bold uppercase px-1.5 py-0.5 rounded" style="background:rgba(234,88,12,0.12);color:#c2410c;">LIVE DDB</span>
-              </div>
+              <span class="text-[9px] font-bold uppercase px-1.5 py-0.5 rounded" style="background:rgba(234,88,12,0.12);color:#c2410c;">LIVE DDB</span>
             </div>
             <div class="flex flex-wrap items-center gap-1.5">${spPips}<span class="text-[9.5px] ml-auto" style="color:var(--ink-dim);">Long Rest</span></div>
           </div>`;
@@ -1747,12 +1744,9 @@ const socket = io();
         html += `
           <div class="fate-box mb-3 px-2.5 py-2 flex items-center justify-between gap-2" style="border-color:${isReady ? '#0284c7' : 'var(--border)'};" title="Arcane Recovery (Live D&D Beyond · ฟื้นช่องเวทรวมสูงสุด ${ar.maxSlotLevels} Lv. ระหว่าง Short Rest)">
             <span class="text-[10px] uppercase font-bold tracking-wider inline-flex items-center gap-1" style="color:${isReady ? '#0369a1' : 'var(--ink-dim)'};">${dndIco('sparkle', 12)} ARCANE RECOVERY</span>
-            <div class="flex items-center gap-1.5">
-              <button type="button" onclick="previewClassResource3D('${id}', 'arcane_recovery', ${ar.maxSlotLevels}, ${isReady ? 0 : 1}, 1)" class="btn-ghost text-[9.5px] px-1.5 py-0.5" title="เล่นเอฟเฟกต์ 3D คัมภีร์เปิดหน้ารัวๆ ทั้งเว็บและ OBS">3D</button>
-              <span class="text-[10px] font-bold px-2 py-0.5 rounded-full inline-flex items-center gap-1" style="${isReady ? 'background:rgba(2,132,199,0.16);color:#0369a1;border:1px solid #0284c7;' : 'background:var(--bg-inset);color:var(--ink-dim);border:1px solid var(--border);opacity:0.75;'}">
-                <span style="width:6px;height:6px;border-radius:50%;background:${isReady ? '#0ea5e9' : '#9ca3af'};"></span>${isReady ? 'พร้อมใช้' : 'ใช้แล้ว'}
-              </span>
-            </div>
+            <span class="text-[10px] font-bold px-2 py-0.5 rounded-full inline-flex items-center gap-1" style="${isReady ? 'background:rgba(2,132,199,0.16);color:#0369a1;border:1px solid #0284c7;' : 'background:var(--bg-inset);color:var(--ink-dim);border:1px solid var(--border);opacity:0.75;'}">
+              <span style="width:6px;height:6px;border-radius:50%;background:${isReady ? '#0ea5e9' : '#9ca3af'};"></span>${isReady ? 'พร้อมใช้' : 'ใช้แล้ว'}
+            </span>
           </div>`;
       }
 
@@ -1767,12 +1761,9 @@ const socket = io();
               <div class="text-[10px] uppercase font-bold tracking-wider inline-flex items-center gap-1" style="color:${isReady ? '#047857' : 'var(--ink-dim)'};">${dndIco('heart', 12)} CHANNEL DIVINITY (${remCd}/${cd.max})</div>
               <div class="text-[9.5px]" style="color:var(--ink-dim);">Preserve Life · ฮีลรวม ${cd.healPool} HP · Short Rest</div>
             </div>
-            <div class="flex items-center gap-1.5 shrink-0">
-              <button type="button" onclick="previewClassResource3D('${id}', 'channel_divinity', ${cd.healPool}, ${Math.max(0, remCd - 1)}, ${cd.max})" class="btn-ghost text-[9.5px] px-1.5 py-0.5" title="เล่นเอฟเฟกต์ออร่าเขียว + ฮีลทุกการ์ด ทั้งเว็บและ OBS">3D</button>
-              <span class="text-[10px] font-bold px-2 py-0.5 rounded-full inline-flex items-center gap-1" style="${isReady ? 'background:rgba(16,185,129,0.16);color:#047857;border:1px solid #059669;' : 'background:var(--bg-inset);color:var(--ink-dim);border:1px solid var(--border);opacity:0.75;'}">
-                <span style="width:6px;height:6px;border-radius:50%;background:${isReady ? '#10b981' : '#9ca3af'};"></span>${isReady ? 'พร้อมใช้' : 'ใช้แล้ว'}
-              </span>
-            </div>
+            <span class="text-[10px] font-bold px-2 py-0.5 rounded-full inline-flex items-center gap-1 shrink-0" style="${isReady ? 'background:rgba(16,185,129,0.16);color:#047857;border:1px solid #059669;' : 'background:var(--bg-inset);color:var(--ink-dim);border:1px solid var(--border);opacity:0.75;'}">
+              <span style="width:6px;height:6px;border-radius:50%;background:${isReady ? '#10b981' : '#9ca3af'};"></span>${isReady ? 'พร้อมใช้' : 'ใช้แล้ว'}
+            </span>
           </div>`;
       }
 
@@ -1788,10 +1779,7 @@ const socket = io();
           <div class="fate-box mb-3 p-2.5" style="border-color:#9333ea;">
             <div class="flex items-center justify-between gap-1 mb-1.5">
               <span class="text-[10px] uppercase font-bold tracking-wider inline-flex items-center gap-1" style="color:#7e22ce;">${dndIco('sparkle', 12)} BARDIC INSPIRATION · d${bi.dieSides} (${remBi}/${bi.max})</span>
-              <div class="flex items-center gap-1">
-                <button type="button" onclick="previewClassResource3D('${id}', 'inspiration', ${bi.dieSides}, ${remBi}, ${bi.max})" class="btn-ghost text-[9.5px] px-1.5 py-0.5" title="เล่นเอฟเฟกต์ 3D Bardic Inspiration + เสียงพิณ Harmony ทั้งเว็บและ OBS">3D</button>
-                <button type="button" onclick="rollBardicInspirationDie('${id}', ${bi.dieSides})" class="btn-ghost text-[9.5px] px-1.5 py-0.5" title="ทอยลูกเต๋า Bardic Inspiration 1d${bi.dieSides}">ทอย d${bi.dieSides}</button>
-              </div>
+              <button type="button" onclick="rollBardicInspirationDie('${id}', ${bi.dieSides})" class="btn-ghost text-[9.5px] px-1.5 py-0.5" title="ทอยลูกเต๋า Bardic Inspiration 1d${bi.dieSides}">ทอย d${bi.dieSides}</button>
             </div>
             <div class="flex flex-wrap items-center gap-1.5">${biPips}<span class="text-[9.5px] ml-auto" style="color:var(--ink-dim);">${bi.shortRest ? 'Short Rest' : 'Long Rest'}</span></div>
           </div>`;
@@ -1808,10 +1796,7 @@ const socket = io();
           <div class="fate-box mb-3 p-2.5" style="border-color:#0284c7;">
             <div class="flex items-center justify-between gap-1 mb-1.5">
               <span class="text-[10px] uppercase font-bold tracking-wider inline-flex items-center gap-1" style="color:#0284c7;">${dndIco('gauntlet', 13)} ถุงมือเหล็กเวทมนตร์ (${remG}/${maxG})</span>
-              <div class="flex items-center gap-1">
-                <button type="button" onclick="previewClassResource3D('${id}', 'gauntlet', null, ${remG}, ${maxG})" class="btn-ghost text-[9.5px] px-1.5 py-0.5" title="เล่นเอฟเฟกต์ 3D หมัดกลไก Hextech ทั้งเว็บและ OBS">3D</button>
-                <button type="button" onclick="rollTinkerArmD6('${id}')" class="btn-ghost text-[9.5px] px-1.5 py-0.5" title="ทอย 1d6 สุ่มผลกลไกแขนกล">ทอย 1d6</button>
-              </div>
+              <button type="button" onclick="rollTinkerArmD6('${id}')" class="btn-ghost text-[9.5px] px-1.5 py-0.5" title="ทอย 1d6 สุ่มผลกลไกแขนกล">ทอย 1d6</button>
             </div>
             <div class="flex items-center gap-2">${gPips}<span class="text-[10px] ml-auto" style="color:var(--ink-dim);">3 ครั้ง / วัน</span></div>
           </div>`;
