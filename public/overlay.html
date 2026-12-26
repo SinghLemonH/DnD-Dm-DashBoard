@@ -196,6 +196,7 @@
     <button class="test-btn" onclick="simChannelDivinity()" style="border-color:#34d399;color:#d1fae5;">Channel Divinity (3D)</button>
     <button class="test-btn" onclick="simPortent()" style="border-color:#ef4444;color:#fecaca;">Portent OBJECTION!</button>
     <button class="test-btn" onclick="simLucky()" style="border-color:#f59e0b;color:#fef3c7;">Lucky OBJECTION!</button>
+    <button class="test-btn" onclick="simSongOfRest()" style="border-color:#fbbf24;color:#fef9c3;">Song of Rest (3D)</button>
   </div>
 
   <div id="banner-stack" class="pos-bottom-right"></div>
@@ -422,6 +423,14 @@
       charName: 'Calder',
       remaining: 2,
       max: 3,
+      soundEnabled
+    });
+  };
+  window.simSongOfRest = function () {
+    if (!window.Crit3D || !window.Crit3D.showSongOfRest3D) return;
+    window.Crit3D.showSongOfRest3D({
+      charName: 'Nepya',
+      dieSides: 6,
       soundEnabled
     });
   };

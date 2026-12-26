@@ -3755,6 +3755,183 @@
   }
 
   // ============================================================
+  // ============================================================
+  // 🌙 BARD SONG OF REST: 3D Starlit Campfire + Crescent Moon + Cozy Lullaby
+  // ============================================================
+  function playSongOfRestLullaby(enabled = true) {
+    const ctx = getAudio(enabled);
+    if (!ctx) return;
+    const dest = audioDest(ctx);
+    const now = ctx.currentTime;
+
+    // 1) Warm cozy Fmaj7 flute/pad drone
+    const pad = [174.61, 261.63, 329.63, 349.23]; // F3, C4, E4, F4
+    const filt = ctx.createBiquadFilter();
+    filt.type = 'lowpass';
+    filt.frequency.setValueAtTime(980, now);
+    filt.connect(dest);
+    pad.forEach((f, i) => {
+      const o = ctx.createOscillator();
+      const g = ctx.createGain();
+      o.type = 'sine';
+      o.frequency.setValueAtTime(f, now);
+      g.gain.setValueAtTime(0.0001, now);
+      g.gain.linearRampToValueAtTime(0.06, now + 0.65 + i * 0.1);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + 3.7);
+      o.connect(g); g.connect(filt);
+      o.start(now); o.stop(now + 3.8);
+    });
+
+    // 2) Gentle slow music-box / flute lullaby melody (F4 -> A4 -> C5 -> E5 -> D5 -> C5 -> A4)
+    const melody = [349.23, 440.0, 523.25, 659.25, 587.33, 523.25, 440.0];
+    melody.forEach((f, idx) => {
+      const t = now + 0.18 + idx * 0.34;
+      const o = ctx.createOscillator();
+      const g = ctx.createGain();
+      o.type = 'sine';
+      o.frequency.setValueAtTime(f, t);
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.linearRampToValueAtTime(0.115, t + 0.045);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 1.5);
+      o.connect(g); g.connect(dest);
+      o.start(t); o.stop(t + 1.55);
+    });
+  }
+
+  function showSongOfRest3D({ charName = 'Nepya', dieSides = 6, soundEnabled = true }) {
+    ensureStylesAndDom();
+    ensureThree();
+    if (!threeRenderer) return;
+    if (critAnimId) cancelAnimationFrame(critAnimId);
+    if (critHideTimer) clearTimeout(critHideTimer);
+    if (dieGroup) { threeScene.remove(dieGroup); dieGroup = null; }
+
+    playSongOfRestLullaby(soundEnabled);
+
+    dieGroup = new THREE.Group();
+    const campGroup = new THREE.Group();
+
+    const woodMat = new THREE.MeshStandardMaterial({ color: 0x5c3a21, roughness: 0.85, metalness: 0.05 });
+    const innerFlameMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
+    const outerFlameMat = new THREE.MeshStandardMaterial({
+      color: 0xf97316, emissive: 0xea580c, emissiveIntensity: 0.85,
+      transparent: true, opacity: 0.86, roughness: 0.3
+    });
+    const moonMat = new THREE.MeshStandardMaterial({
+      color: 0xfef9c3, emissive: 0xfde047, emissiveIntensity: 0.65,
+      metalness: 0.5, roughness: 0.2
+    });
+
+    // Crossed campfire logs
+    [0.55, -0.55, 0].forEach((rotY, idx) => {
+      const log = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.12, 1.32, 8), woodMat);
+      log.rotation.z = Math.PI / 2;
+      log.rotation.y = rotY;
+      log.position.set(0, -0.78 + (idx === 2 ? -0.05 : 0), idx === 2 ? 0.12 : 0);
+      campGroup.add(log);
+    });
+
+    // Warm stone fire-pit ring
+    const stoneMat = new THREE.MeshStandardMaterial({ color: 0x78716c, roughness: 0.9 });
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2;
+      const st = new THREE.Mesh(new THREE.DodecahedronGeometry(0.16, 0), stoneMat);
+      st.position.set(Math.cos(a) * 0.72, -0.84, Math.sin(a) * 0.58);
+      campGroup.add(st);
+    }
+
+    // Breathing cozy campfire flames (3 soft tongues)
+    const flameOuter = new THREE.Mesh(new THREE.ConeGeometry(0.42, 0.96, 8), outerFlameMat);
+    flameOuter.position.set(0, -0.28, 0);
+    const flameInner = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.64, 8), innerFlameMat);
+    flameInner.position.set(0, -0.4, 0.05);
+    const flameSide = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.55, 7), outerFlameMat);
+    flameSide.position.set(0.22, -0.48, 0.08);
+    flameSide.rotation.z = -0.25;
+    campGroup.add(flameOuter, flameInner, flameSide);
+
+    // Floating 3D Golden Crescent Moon hovering peacefully above the campfire
+    const moonGroup = new THREE.Group();
+    moonGroup.position.set(0, 0.85, -0.15);
+    const crescent = new THREE.Mesh(new THREE.TorusGeometry(0.46, 0.11, 10, 32, Math.PI * 1.38), moonMat);
+    crescent.rotation.z = Math.PI * 0.68;
+    moonGroup.add(crescent);
+    campGroup.add(moonGroup);
+
+    // Soft glowing warm rest aura ring on the ground
+    const groundRing = new THREE.Mesh(
+      new THREE.TorusGeometry(1.18, 0.032, 8, 44),
+      new THREE.MeshBasicMaterial({ color: 0xfbbf24, transparent: true, opacity: 0.65 })
+    );
+    groundRing.rotation.x = Math.PI / 2;
+    groundRing.position.set(0, -0.82, 0);
+    campGroup.add(groundRing);
+
+    dieGroup.add(campGroup);
+
+    // 10 peaceful floating fireflies & warm healing heart/star embers rising slowly
+    const fireflySyms = ['✦', '♥', '·', '✦', '✧', '♥', '·', '✦', '✧', '·'];
+    const fireflies = fireflySyms.map((sym, idx) => {
+      const col = sym === '♥' ? '#fda4af' : (idx % 2 === 0 ? '#fef08a' : '#86efac');
+      const glow = sym === '♥' ? '#fb7185' : '#fbbf24';
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({
+        map: makeNoteSpriteTexture(sym, col, glow),
+        transparent: true, depthTest: false, opacity: 0
+      }));
+      sp.userData = {
+        phase: idx / fireflySyms.length,
+        angle: (idx / fireflySyms.length) * Math.PI * 2,
+        radius: 0.45 + (idx % 4) * 0.28
+      };
+      dieGroup.add(sp);
+      return sp;
+    });
+
+    threeScene.add(dieGroup);
+
+    const stage = document.getElementById('crit-alert-stage');
+    stage.className = 'active mode-school-abjuration';
+    document.getElementById('crit-title').textContent = `SONG OF REST · +1d${dieSides} HP`;
+    document.getElementById('crit-subtitle').textContent = `${charName} · บทเพลงพักผ่อนริมกองไฟ`;
+    document.getElementById('crit-formula').textContent = `เพื่อนที่จ่าย Hit Dice ระหว่าง Short Rest ได้รับ HP ฟื้นฟูเพิ่ม +1d${dieSides}!`;
+
+    const start = performance.now();
+    function tick(now) {
+      const elapsed = (now - start) / 1000;
+      // Gentle cozy campfire flicker + slow moonlit sway
+      campGroup.rotation.y = Math.sin(elapsed * 0.75) * 0.35;
+      flameOuter.scale.set(1 + Math.sin(elapsed * 7) * 0.08, 1 + Math.sin(elapsed * 9.5) * 0.14, 1 + Math.cos(elapsed * 6) * 0.08);
+      flameInner.scale.set(1 + Math.cos(elapsed * 11) * 0.09, 1 + Math.sin(elapsed * 12) * 0.16, 1);
+      flameSide.scale.y = 1 + Math.sin(elapsed * 8.5 + 1) * 0.15;
+      moonGroup.position.y = 0.85 + Math.sin(elapsed * 1.6) * 0.09;
+      moonGroup.rotation.y = Math.sin(elapsed * 1.1) * 0.25;
+      groundRing.scale.setScalar(0.95 + Math.sin(elapsed * 2.1) * 0.08);
+
+      // Slow peaceful fireflies floating upward
+      fireflies.forEach(sp => {
+        const p = (sp.userData.phase + elapsed * 0.26) % 1;
+        const a = sp.userData.angle + elapsed * 0.55;
+        const r = sp.userData.radius * (0.8 + Math.sin(p * Math.PI) * 0.35);
+        sp.position.set(Math.cos(a) * r, -0.65 + p * 2.1, Math.sin(a) * r * 0.65);
+        sp.material.opacity = Math.sin(p * Math.PI);
+        sp.scale.setScalar(0.28 + Math.sin(p * Math.PI) * 0.18);
+      });
+
+      const pop = elapsed < 0.48
+        ? 0.25 + 0.78 * Math.sin((elapsed / 0.48) * (Math.PI / 2))
+        : 1.0;
+      dieGroup.scale.setScalar(pop);
+      threeRenderer.render(threeScene, threeCam);
+      critAnimId = requestAnimationFrame(tick);
+    }
+    critAnimId = requestAnimationFrame(tick);
+
+    critHideTimer = setTimeout(() => {
+      stage.classList.remove('active');
+      setTimeout(() => { if (critAnimId) { cancelAnimationFrame(critAnimId); critAnimId = null; } }, 350);
+    }, 4500);
+  }
+
   // ⚖️ ACE ATTORNEY "OBJECTION!" REALITY-BENDING DICE (Portent & Lucky)
   // ============================================================
   function playObjectionSound(isPortent = true, enabled = true) {
@@ -4065,6 +4242,16 @@
       return;
     }
 
+    // Bard Song of Rest -> 3D Starlit Campfire + Crescent Moon + Cozy Lullaby
+    if (kind === 'song_of_rest') {
+      showSongOfRest3D({
+        charName,
+        dieSides: value || 6,
+        soundEnabled
+      });
+      return;
+    }
+
     // Bardic Inspiration -> Full 3D Sculpted Golden Lyre + Harmonic Harp Music (Web + OBS)
     if (kind === 'inspiration' || kind === 'inspiration_restore') {
       showBardicInspiration3D({
@@ -4161,6 +4348,6 @@
     showRageBurst, showRageCalmRestore, setRageFireBorder, showFighterSkill, triggerUiStompQuake,
     playTurnEconSound, showTurnEconToast, showNamedSpellCast, showFateDiceAlert,
     showBardicInspiration3D, showSorceryPoint3D, showTinkerGauntlet3D,
-    showArcaneRecovery3D, showChannelDivinityHeal3D, showObjectionDice3D, triggerPartyCardsHealWave, setVolume, getVolume
+    showArcaneRecovery3D, showChannelDivinityHeal3D, showObjectionDice3D, showSongOfRest3D, triggerPartyCardsHealWave, setVolume, getVolume
   };
 })();

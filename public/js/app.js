@@ -1629,6 +1629,10 @@ const socket = io();
       if (bardLv >= 1) {
         const dieSides = bardLv >= 15 ? 12 : (bardLv >= 10 ? 10 : (bardLv >= 5 ? 8 : 6));
         out.bardicInspiration = { used: 0, max: 4, remaining: 4, dieSides, shortRest: bardLv >= 5, level: bardLv };
+        if (bardLv >= 2) {
+          const restDie = bardLv >= 17 ? 12 : (bardLv >= 13 ? 10 : (bardLv >= 9 ? 8 : 6));
+          out.songOfRest = { dieSides: restDie, level: bardLv };
+        }
       }
       const clericCls = classes.find(c => /cleric/i.test(c?.name || ''));
       const clericLv = clericCls ? (parseInt(clericCls.level, 10) || 0) : 0;
@@ -1692,6 +1696,21 @@ const socket = io();
       const charName = getCharNameById(charId);
       if (!window.__room) { openRoomModal(); return; }
       socket.emit('roll_dice', { roller: charName, sides: dieSides || 8, count: 1, modifier: 0, label: `Bardic Inspiration (1d${dieSides || 8})` });
+    }
+    function triggerSongOfRest(charId, dieSides) {
+      const charName = getCharNameById(charId);
+      const sides = dieSides || 6;
+      if (window.__room) {
+        socket.emit('fate_dice_update', {
+          charId: String(charId),
+          charName,
+          state: getFateDice(charId),
+          event: { kind: 'song_of_rest', value: sides, remaining: 1, max: 1 }
+        });
+        socket.emit('roll_dice', { roller: charName, sides, count: 1, modifier: 0, label: `Song of Rest (+1d${sides} HP)` });
+      } else if (window.Crit3D && window.Crit3D.showSongOfRest3D) {
+        window.Crit3D.showSongOfRest3D({ charName, dieSides: sides, soundEnabled: isSoundEnabled() });
+      }
     }
     function previewClassResource3D(charId, kind, value, remaining, max) {
       const charName = getCharNameById(charId);
@@ -1782,6 +1801,15 @@ const socket = io();
               <button type="button" onclick="rollBardicInspirationDie('${id}', ${bi.dieSides})" class="btn-ghost text-[9.5px] px-1.5 py-0.5" title="ทอยลูกเต๋า Bardic Inspiration 1d${bi.dieSides}">ทอย d${bi.dieSides}</button>
             </div>
             <div class="flex flex-wrap items-center gap-1.5">${biPips}<span class="text-[9.5px] ml-auto" style="color:var(--ink-dim);">${bi.shortRest ? 'Short Rest' : 'Long Rest'}</span></div>
+          </div>`;
+      }
+
+      if (clsRes && clsRes.songOfRest) {
+        const sr = clsRes.songOfRest;
+        html += `
+          <div class="fate-box mb-3 px-2.5 py-2 flex items-center justify-between gap-2" style="border-color:#d97706;" title="Song of Rest (อิงเลเวล Bard จาก D&D Beyond · เพื่อนที่จ่าย Hit Dice ระหว่าง Short Rest ได้ HP เพิ่ม +1d${sr.dieSides})">
+            <span class="text-[10px] uppercase font-bold tracking-wider inline-flex items-center gap-1" style="color:#b45309;">${dndIco('flame', 12)} SONG OF REST · +1d${sr.dieSides}</span>
+            <button type="button" onclick="triggerSongOfRest('${id}', ${sr.dieSides})" class="btn-ghost text-[10px] px-2 py-0.5" style="color:#b45309;border-color:rgba(217,119,6,0.45);" title="บรรเลง Song of Rest (ทอย 1d${sr.dieSides} + อนิเมชั่นกองไฟ 3D ทั้งเว็บและ OBS)">บรรเลง +1d${sr.dieSides}</button>
           </div>`;
       }
 

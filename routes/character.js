@@ -1071,6 +1071,10 @@ function extractClassResources(rawData, abilityMods = {}) {
       shortRest: bardLv >= 5,
       level: bardLv
     };
+    if (bardLv >= 2) {
+      const restDie = bardLv >= 17 ? 12 : (bardLv >= 13 ? 10 : (bardLv >= 9 ? 8 : 6));
+      out.songOfRest = { dieSides: restDie, level: bardLv };
+    }
   }
 
   if (isLifeDomain) {
