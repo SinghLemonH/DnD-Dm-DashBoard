@@ -197,6 +197,7 @@
     <button class="test-btn" onclick="simPortent()" style="border-color:#ef4444;color:#fecaca;">Portent OBJECTION!</button>
     <button class="test-btn" onclick="simLucky()" style="border-color:#f59e0b;color:#fef3c7;">Lucky OBJECTION!</button>
     <button class="test-btn" onclick="simSongOfRest()" style="border-color:#fbbf24;color:#fef9c3;">Song of Rest (3D)</button>
+    <button class="test-btn" onclick="simOwlbear()" style="border-color:#84cc16;color:#ecfccb;">Owlbear Leap (3D)</button>
   </div>
 
   <div id="banner-stack" class="pos-bottom-right"></div>
@@ -341,6 +342,12 @@
     window.Crit3D.showFateDiceAlert({ ...ev, soundEnabled });
   });
 
+  socket.on('owlbear_state', (data) => {
+    if (data && data.used && data.triggered && window.Crit3D && window.Crit3D.showOwlbearLeap3D) {
+      window.Crit3D.showOwlbearLeap3D({ soundEnabled });
+    }
+  });
+
   window.simFighter = function (skill, action) {
     if (!window.Crit3D || !window.Crit3D.showFighterSkill) return;
     window.Crit3D.showFighterSkill({
@@ -433,6 +440,10 @@
       dieSides: 6,
       soundEnabled
     });
+  };
+  window.simOwlbear = function () {
+    if (!window.Crit3D || !window.Crit3D.showOwlbearLeap3D) return;
+    window.Crit3D.showOwlbearLeap3D({ soundEnabled });
   };
   window.simMana = function () {
     if (!window.Crit3D || !window.Crit3D.showManaRestore) return;

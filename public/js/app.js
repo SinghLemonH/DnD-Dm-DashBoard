@@ -276,6 +276,9 @@ const socket = io();
     socket.on('owlbear_state', (data) => {
       window.__owlbearUsed = !!(data && data.used);
       renderOwlbearStatus();
+      if (data && data.used && data.triggered && window.Crit3D && window.Crit3D.showOwlbearLeap3D) {
+        window.Crit3D.showOwlbearLeap3D({ soundEnabled: isSoundEnabled() });
+      }
     });
 
     // ============================================================

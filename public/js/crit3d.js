@@ -3756,6 +3756,229 @@
 
   // ============================================================
   // ============================================================
+  // ============================================================
+  // 🦉🐻 OWLBEAR SHARED COMMAND: 3D Owlbear Leaping Out to Center Screen!
+  // ============================================================
+  function playOwlbearRoarSound(enabled = true) {
+    const ctx = getAudio(enabled);
+    if (!ctx) return;
+    const dest = audioDest(ctx);
+    const now = ctx.currentTime;
+
+    // 1) Resonant Owl "HOOOOT" sweep (0.0 -> 0.32s)
+    const hoot = ctx.createOscillator();
+    const hg = ctx.createGain();
+    hoot.type = 'triangle';
+    hoot.frequency.setValueAtTime(440, now);
+    hoot.frequency.exponentialRampToValueAtTime(290, now + 0.3);
+    hg.gain.setValueAtTime(0.0001, now);
+    hg.gain.linearRampToValueAtTime(0.24, now + 0.05);
+    hg.gain.exponentialRampToValueAtTime(0.001, now + 0.34);
+    hoot.connect(hg); hg.connect(dest);
+    hoot.start(now); hoot.stop(now + 0.36);
+
+    // 2) Grizzly Bear ROAR growl (0.24 -> 1.15s)
+    const roarT = now + 0.24;
+    const roarOsc = ctx.createOscillator();
+    const roarFilt = ctx.createBiquadFilter();
+    roarFilt.type = 'lowpass';
+    roarFilt.frequency.setValueAtTime(620, roarT);
+    roarFilt.frequency.exponentialRampToValueAtTime(220, roarT + 0.85);
+    const rg = ctx.createGain();
+    roarOsc.type = 'sawtooth';
+    roarOsc.frequency.setValueAtTime(138, roarT);
+    roarOsc.frequency.exponentialRampToValueAtTime(62, roarT + 0.85);
+    rg.gain.setValueAtTime(0.0001, roarT);
+    rg.gain.linearRampToValueAtTime(0.26, roarT + 0.08);
+    rg.gain.exponentialRampToValueAtTime(0.001, roarT + 0.92);
+    roarOsc.connect(roarFilt); roarFilt.connect(rg); rg.connect(dest);
+    roarOsc.start(roarT); roarOsc.stop(roarT + 0.96);
+
+    // 3) Heavy Bear Landing THUD at t = 0.56s!
+    const landT = now + 0.56;
+    const thud = ctx.createOscillator();
+    const tg = ctx.createGain();
+    thud.type = 'sine';
+    thud.frequency.setValueAtTime(135, landT);
+    thud.frequency.exponentialRampToValueAtTime(32, landT + 0.34);
+    tg.gain.setValueAtTime(0.45, landT);
+    tg.gain.exponentialRampToValueAtTime(0.001, landT + 0.4);
+    thud.connect(tg); tg.connect(dest);
+    thud.start(landT); thud.stop(landT + 0.42);
+  }
+
+  function showOwlbearLeap3D({ soundEnabled = true } = {}) {
+    ensureStylesAndDom();
+    ensureThree();
+    if (!threeRenderer) return;
+    if (critAnimId) cancelAnimationFrame(critAnimId);
+    if (critHideTimer) clearTimeout(critHideTimer);
+    if (dieGroup) { threeScene.remove(dieGroup); dieGroup = null; }
+
+    playOwlbearRoarSound(soundEnabled);
+
+    dieGroup = new THREE.Group();
+    const owlGroup = new THREE.Group();
+
+    const furMat = new THREE.MeshStandardMaterial({ color: 0x784421, roughness: 0.78, metalness: 0.08 });
+    const darkFurMat = new THREE.MeshStandardMaterial({ color: 0x45220e, roughness: 0.82, metalness: 0.08 });
+    const featherMat = new THREE.MeshStandardMaterial({ color: 0xd6b88d, roughness: 0.65, metalness: 0.06 });
+    const beakMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, emissive: 0xb45309, emissiveIntensity: 0.25, roughness: 0.28, metalness: 0.45 });
+    const eyeGlowMat = new THREE.MeshBasicMaterial({ color: 0xfde047 });
+    const pupilMat = new THREE.MeshBasicMaterial({ color: 0x111827 });
+    const clawMat = new THREE.MeshStandardMaterial({ color: 0xfef3c7, roughness: 0.22, metalness: 0.35 });
+
+    // Broad muscular bear torso + feathered chest ruff
+    const torso = new THREE.Mesh(new THREE.SphereGeometry(0.86, 20, 16), furMat);
+    torso.scale.set(1.08, 0.96, 0.88);
+    torso.position.set(0, -0.35, 0);
+    owlGroup.add(torso);
+
+    const ruff = new THREE.Mesh(new THREE.SphereGeometry(0.76, 18, 14), featherMat);
+    ruff.scale.set(1.04, 0.56, 0.86);
+    ruff.position.set(0, 0.14, 0.14);
+    owlGroup.add(ruff);
+
+    // Iconic Owl Head + golden facial disc + twin ear tufts
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.62, 20, 16), furMat);
+    head.scale.set(1.05, 0.95, 0.95);
+    head.position.set(0, 0.62, 0.18);
+    owlGroup.add(head);
+
+    [-1, 1].forEach(side => {
+      // Facial feather disc
+      const disc = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.08, 16), featherMat);
+      disc.rotation.x = Math.PI / 2;
+      disc.position.set(side * 0.22, 0.66, 0.68);
+      owlGroup.add(disc);
+
+      // Glowing golden owl eyes + fierce pupils
+      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.14, 12, 12), eyeGlowMat);
+      eye.position.set(side * 0.22, 0.67, 0.72);
+      owlGroup.add(eye);
+      const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.075, 10, 10), pupilMat);
+      pupil.position.set(side * 0.22, 0.67, 0.82);
+      owlGroup.add(pupil);
+
+      // Fierce brow tuft + pointed owl ear tuft
+      const tuft = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.44, 6), darkFurMat);
+      tuft.position.set(side * 0.44, 1.12, 0.16);
+      tuft.rotation.z = -side * 0.45;
+      owlGroup.add(tuft);
+    });
+
+    // Curved golden owl beak
+    const beak = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.42, 6), beakMat);
+    beak.rotation.x = Math.PI / 2 + 0.25;
+    beak.position.set(0, 0.52, 0.86);
+    owlGroup.add(beak);
+
+    // Massive raised bear forepaws with 3 claws each (animated during leap!)
+    const paws = [-1, 1].map(side => {
+      const pawGrp = new THREE.Group();
+      pawGrp.position.set(side * 0.82, 0.05, 0.35);
+      const arm = new THREE.Mesh(new THREE.SphereGeometry(0.34, 14, 12), darkFurMat);
+      arm.scale.set(0.85, 1.15, 0.85);
+      pawGrp.add(arm);
+      [-0.12, 0, 0.12].forEach(cx => {
+        const claw = new THREE.Mesh(new THREE.ConeGeometry(0.045, 0.24, 5), clawMat);
+        claw.rotation.x = Math.PI / 2.2;
+        claw.position.set(cx, 0.12, 0.34);
+        pawGrp.add(claw);
+      });
+      pawGrp.userData = { side };
+      owlGroup.add(pawGrp);
+      return pawGrp;
+    });
+
+    dieGroup.add(owlGroup);
+
+    // Dust/impact shockwave ring on landing
+    const landRing = new THREE.Mesh(
+      new THREE.TorusGeometry(0.85, 0.065, 10, 40),
+      new THREE.MeshBasicMaterial({ color: 0xfbbf24, transparent: true, opacity: 0 })
+    );
+    landRing.rotation.x = Math.PI / 2.2;
+    landRing.position.set(0, -0.85, 0.2);
+    dieGroup.add(landRing);
+
+    // Bursting feathers & forest sparkles on landing
+    const feathers = Array.from({ length: 8 }, (_, idx) => {
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({
+        map: makeNoteSpriteTexture(idx % 2 === 0 ? '✦' : '✧', idx % 2 === 0 ? '#fde68a' : '#86efac', '#d97706'),
+        transparent: true, depthTest: false, opacity: 0
+      }));
+      sp.userData = { angle: (idx / 8) * Math.PI * 2, speed: 1.4 + (idx % 3) * 0.4 };
+      dieGroup.add(sp);
+      return sp;
+    });
+
+    threeScene.add(dieGroup);
+
+    const stage = document.getElementById('crit-alert-stage');
+    stage.className = 'active mode-school-conjuration';
+    document.getElementById('crit-title').textContent = 'OWLBEAR · ออกศึก!';
+    document.getElementById('crit-subtitle').textContent = 'น้อง Owlbear · Shared Command (1 ครั้ง/รอบ)';
+    document.getElementById('crit-formula').textContent = 'พุ่งกระโจนเข้าสู่สนามรบ! (+6 to hit · 2d8+3 / คำรามขู่ / ปกป้อง +3 AC)';
+
+    const start = performance.now();
+    let landFired = false;
+
+    function tick(now) {
+      const elapsed = (now - start) / 1000;
+      if (elapsed < 0.56) {
+        // Big parabolic leap UP from the bottom and FORWARD toward the center of the screen!
+        const t = elapsed / 0.56;
+        const arcY = -2.35 * (1 - t) + Math.sin(t * Math.PI) * 1.45;
+        const arcZ = -2.6 + 3.25 * t;
+        owlGroup.position.set(0, arcY, arcZ);
+        owlGroup.rotation.x = -0.35 + t * 0.55;
+        dieGroup.scale.setScalar(0.55 + 0.55 * t);
+        paws.forEach(p => {
+          p.position.y = 0.05 + Math.sin(t * Math.PI) * 0.42;
+          p.rotation.z = -p.userData.side * 0.35;
+        });
+      } else {
+        const after = elapsed - 0.56;
+        if (!landFired) {
+          landFired = true;
+          triggerUiStompQuake();
+        }
+        // Heavy landing bounce squash-and-stretch + proud paw swipe!
+        const bounce = Math.exp(-after * 5.2) * Math.sin(after * 18) * 0.14;
+        owlGroup.position.set(0, Math.abs(bounce) * 0.65, 0.45);
+        owlGroup.rotation.x = 0.08 + bounce * 0.5;
+        owlGroup.rotation.y = Math.sin(after * 1.9) * 0.28;
+        dieGroup.scale.set(1.04 - bounce * 0.45, 1.0 + bounce * 0.55, 1.04);
+        paws.forEach(p => {
+          p.position.y = 0.08 + Math.sin(after * 5 + p.userData.side) * 0.14;
+          p.rotation.z = -p.userData.side * (0.18 + Math.sin(after * 6) * 0.15);
+        });
+
+        const rt = Math.min(1, after / 0.7);
+        landRing.scale.setScalar(0.7 + rt * 2.5);
+        landRing.material.opacity = Math.max(0, 0.88 * (1 - rt));
+
+        feathers.forEach(sp => {
+          const ft = Math.min(1, after / 1.4);
+          const r = 0.55 + ft * sp.userData.speed;
+          sp.position.set(Math.cos(sp.userData.angle) * r, -0.25 + Math.sin(ft * Math.PI) * 1.15, Math.sin(sp.userData.angle) * r * 0.5);
+          sp.material.opacity = Math.sin(ft * Math.PI);
+          sp.scale.setScalar(0.32 + Math.sin(ft * Math.PI) * 0.18);
+        });
+      }
+
+      threeRenderer.render(threeScene, threeCam);
+      critAnimId = requestAnimationFrame(tick);
+    }
+    critAnimId = requestAnimationFrame(tick);
+
+    critHideTimer = setTimeout(() => {
+      stage.classList.remove('active');
+      setTimeout(() => { if (critAnimId) { cancelAnimationFrame(critAnimId); critAnimId = null; } }, 300);
+    }, 4100);
+  }
+
   // 🌙 BARD SONG OF REST: 3D Starlit Campfire + Crescent Moon + Cozy Lullaby
   // ============================================================
   function playSongOfRestLullaby(enabled = true) {
@@ -4348,6 +4571,6 @@
     showRageBurst, showRageCalmRestore, setRageFireBorder, showFighterSkill, triggerUiStompQuake,
     playTurnEconSound, showTurnEconToast, showNamedSpellCast, showFateDiceAlert,
     showBardicInspiration3D, showSorceryPoint3D, showTinkerGauntlet3D,
-    showArcaneRecovery3D, showChannelDivinityHeal3D, showObjectionDice3D, showSongOfRest3D, triggerPartyCardsHealWave, setVolume, getVolume
+    showArcaneRecovery3D, showChannelDivinityHeal3D, showObjectionDice3D, showSongOfRest3D, showOwlbearLeap3D, triggerPartyCardsHealWave, setVolume, getVolume
   };
 })();

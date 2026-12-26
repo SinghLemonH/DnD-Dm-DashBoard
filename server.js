@@ -979,14 +979,14 @@ io.on('connection', (socket) => {
     }
   });
 
-  // น้อง Owlbear Shared Command (1 ครั้ง/รอบ) — ซิงค์สถานะใช้สิทธิ์ให้ทุกคนในห้อง
+  // น้อง Owlbear Shared Command (1 ครั้ง/รอบ) — ซิงค์สถานะใช้สิทธิ์ให้ทุกคนในห้อง (+ เล่นอนิเมชั่น 3D เมื่อสั่งออกศึก)
   socket.on('owlbear_toggle', (payload) => {
     try {
       const room = socket.data.room;
       if (!room) return;
       const used = !!(payload && payload.used);
       owlbearUsedByRoom.set(room, used);
-      io.to(room).emit('owlbear_state', { used });
+      io.to(room).emit('owlbear_state', { used, triggered: used });
     } catch (e) {
       console.error('Error handling owlbear_toggle:', e.message);
     }
