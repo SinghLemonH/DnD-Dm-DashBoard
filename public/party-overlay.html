@@ -414,11 +414,11 @@
     let xinSkills = { dashUsed: false, ultUsed: false };
 
     const FAMILIAR_META = {
-      owl: { name: 'Owl', hp: 1, img: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/9/9e/American_Barn_Owl_%28Tyto_furcata_guatemalae%29%2C_Orange_Walk.jpg/330px-American_Barn_Owl_%28Tyto_furcata_guatemalae%29%2C_Orange_Walk.jpg' },
-      cat: { name: 'Cat', hp: 2, img: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/2/25/Siam_lilacpoint.jpg/330px-Siam_lilacpoint.jpg' },
+      owl: { name: 'Owl', hp: 1, pos: '50% 8%', img: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/9/9e/American_Barn_Owl_%28Tyto_furcata_guatemalae%29%2C_Orange_Walk.jpg/330px-American_Barn_Owl_%28Tyto_furcata_guatemalae%29%2C_Orange_Walk.jpg' },
+      cat: { name: 'Cat', hp: 2, pos: '50% 12%', img: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/2/25/Siam_lilacpoint.jpg/330px-Siam_lilacpoint.jpg' },
       raven: { name: 'Raven', hp: 1, img: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/9/91/Corvus_corax_clarionensis%2C_Point_Reyes_National_Seashore.jpg/330px-Corvus_corax_clarionensis%2C_Point_Reyes_National_Seashore.jpg' },
-      hawk: { name: 'Hawk', hp: 1, img: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/7/7c/Red-tailed_Hawk_%2845812546121%29.jpg/330px-Red-tailed_Hawk_%2845812546121%29.jpg' },
-      bat: { name: 'Bat', hp: 1, img: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/8/88/Little_Brown_Myotis_%28cropped%29.JPG/330px-Little_Brown_Myotis_%28cropped%29.JPG' },
+      hawk: { name: 'Hawk', hp: 1, pos: '50% 22%', img: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/7/7c/Red-tailed_Hawk_%2845812546121%29.jpg/330px-Red-tailed_Hawk_%2845812546121%29.jpg' },
+      bat: { name: 'Bat', hp: 1, pos: '50% 22%', img: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/8/88/Little_Brown_Myotis_%28cropped%29.JPG/330px-Little_Brown_Myotis_%28cropped%29.JPG' },
       spider: { name: 'Spider', hp: 1, img: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/6/6d/PlatycryptusUndatusFemale.jpg/330px-PlatycryptusUndatusFemale.jpg' },
       rat: { name: 'Rat', hp: 1, img: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/4/44/Brown_Rat_%28Rattus_norvegicus%29.jpg/330px-Brown_Rat_%28Rattus_norvegicus%29.jpg' },
       frog: { name: 'Frog', hp: 1, img: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a7/European_tree_frog_%28Hyla_arborea%29_on_hemp-agrimony_%28Eupatorium_cannabinum%29.jpg/330px-European_tree_frog_%28Hyla_arborea%29_on_hemp-agrimony_%28Eupatorium_cannabinum%29.jpg' },
@@ -427,7 +427,7 @@
       crab: { name: 'Crab', hp: 2, img: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/1/17/Carcinus_maenas.jpg/330px-Carcinus_maenas.jpg' },
       octopus: { name: 'Octopus', hp: 3, img: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/5/57/Octopus2.jpg/330px-Octopus2.jpg' },
       quipper: { name: 'Quipper', hp: 1, img: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c7/Pygocentrus_nattereri_-_Karlsruhe_Zoo_01.jpg/330px-Pygocentrus_nattereri_-_Karlsruhe_Zoo_01.jpg' },
-      seahorse: { name: 'Sea Horse', hp: 1, img: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/2/25/Hippocampus_hippocampus_%28on_Ascophyllum_nodosum%29.jpg/330px-Hippocampus_hippocampus_%28on_Ascophyllum_nodosum%29.jpg' },
+      seahorse: { name: 'Sea Horse', hp: 1, pos: '50% 18%', img: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/2/25/Hippocampus_hippocampus_%28on_Ascophyllum_nodosum%29.jpg/330px-Hippocampus_hippocampus_%28on_Ascophyllum_nodosum%29.jpg' },
       snake: { name: 'Snake', hp: 2, img: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a7/Common_European_viper_%28Vipera_berus%29_female_Pieniny.jpg/330px-Common_European_viper_%28Vipera_berus%29_female_Pieniny.jpg' }
     };
     const prevHpById = {};
@@ -553,7 +553,7 @@
       const meta = FAMILIAR_META[f.familiarId];
       if (!meta) return '';
       const label = f.customName ? `${f.customName} (${meta.name})` : meta.name;
-      return `<div class="mini-fam-pill"><img class="mini-fam-thumb" src="${esc(meta.img)}" alt="" /><span style="overflow:hidden;text-overflow:ellipsis;">${esc(label)} · ${esc(f.spiritType || 'Fey')} · ${meta.hp}HP</span></div>`;
+      return `<div class="mini-fam-pill"><img class="mini-fam-thumb" src="${esc(meta.img)}" style="object-position:${meta.pos || '50% 30%'};" alt="" /><span style="overflow:hidden;text-overflow:ellipsis;">${esc(label)} · ${esc(f.spiritType || 'Fey')} · ${meta.hp}HP</span></div>`;
     }
 
     function renderConditions(conds) {

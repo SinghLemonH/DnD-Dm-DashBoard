@@ -1827,46 +1827,53 @@ const socket = io();
       const cardsHtml = fams.map(f => {
         const isSelected = cur && cur.familiarId === f.id;
         const hl = isEn ? f.highlightEn : f.highlightTh;
+        const pos = f.imgPos || '50% 30%';
         return `
           <div class="fam-pick-card ${isSelected ? 'is-selected' : ''}">
             <div class="fam-pick-img-wrap" onclick="openFamiliarStatModal('${id}', '${f.id}', true)" title="${isEn ? 'Click to view 5e Stat Block' : 'คลิกดูรายละเอียด Stat 5e เต็ม'}">
-              <img src="${esc(f.img)}" alt="${esc(f.name)}" loading="lazy" />
+              <img src="${esc(f.img)}" alt="${esc(f.name)}" style="object-position:${pos};" loading="lazy" />
+              <div class="fam-pick-img-grad"></div>
               <span class="fam-pick-stat-chip">AC ${f.ac} · HP ${f.hp}</span>
+              ${isSelected ? `<span class="fam-pick-active-chip">${isEn ? 'ACTIVE' : 'กำลังใช้'}</span>` : ''}
             </div>
-            <div class="p-2 flex flex-col gap-1 flex-1">
-              <div class="flex items-baseline justify-between gap-1">
-                <span class="font-bold text-xs" style="color:var(--ink);">${esc(f.name)}</span>
-                <span class="text-[10px]" style="color:var(--ink-dim);">${esc(f.nameTh)}</span>
+            <div class="p-3 flex flex-col gap-1.5 flex-1">
+              <div class="flex items-baseline justify-between gap-1.5">
+                <span class="heading font-bold text-sm truncate" style="color:var(--ink);">${esc(f.name)}</span>
+                <span class="text-[11px] shrink-0" style="color:var(--ink-dim);">${esc(f.nameTh)}</span>
               </div>
-              <div class="text-[10px] mono" style="color:var(--arcane);">${esc(f.speed)}</div>
-              <div class="text-[10.5px] leading-snug flex-1" style="color:var(--ink-dim);">${esc(hl)}</div>
-              <div class="flex items-center gap-1 pt-1.5 mt-auto">
-                <button type="button" onclick="selectFamiliarForChar('${id}', '${f.id}')" class="btn ${isSelected ? 'btn-arcane' : 'btn-violet'} flex-1 py-1 text-[10.5px]">${isSelected ? (isEn ? 'Active' : 'ใช้อยู่') : (isEn ? 'Summon' : 'เลือกตัวนี้')}</button>
-                <button type="button" onclick="openFamiliarStatModal('${id}', '${f.id}', true)" class="btn-ghost px-2 py-1 text-[10px]" title="ดู Stat 5e เต็ม">Stat</button>
+              <div class="text-[10.5px] mono font-semibold" style="color:var(--arcane);">${esc(f.speed)}</div>
+              <div class="text-[11px] leading-snug flex-1 fam-pick-hl" style="color:var(--ink-dim);">${esc(hl)}</div>
+              <div class="flex items-center gap-1.5 pt-2 mt-auto">
+                <button type="button" onclick="selectFamiliarForChar('${id}', '${f.id}')" class="btn ${isSelected ? 'btn-arcane' : 'btn-violet'} flex-1 py-1.5 text-xs">${isSelected ? (isEn ? 'Active' : 'ใช้อยู่') : (isEn ? 'Summon' : 'เลือกตัวนี้')}</button>
+                <button type="button" onclick="openFamiliarStatModal('${id}', '${f.id}', true)" class="btn-ghost px-2.5 py-1.5 text-[11px]" title="ดู Stat 5e เต็ม">Stat</button>
               </div>
             </div>
           </div>`;
       }).join('');
 
+      const backdrop = document.getElementById('stat-modal-backdrop');
+      const modalBox = backdrop ? backdrop.querySelector('.modal-box') : null;
+      if (modalBox) modalBox.style.maxWidth = '880px';
+
       document.getElementById('stat-modal-title').innerHTML = `${dndIco('sparkle', 16)} Find Familiar · ${esc(char ? char.name : 'Caster')}`;
       document.getElementById('stat-modal-body').innerHTML = `
-        <div class="space-y-3">
-          <div class="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-lg" style="background:var(--bg-inset); border:1px solid var(--border);">
-            <div class="flex items-center gap-1.5 flex-wrap">
-              <span class="text-[11px] font-bold uppercase" style="color:var(--ink-dim);">${isEn ? 'Spirit Type:' : 'ประเภทวิญญาณ:'}</span>
+        <div class="p-4 sm:p-5 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-3 p-3 rounded-lg" style="background:var(--bg-inset); border:1px solid var(--border);">
+            <div class="flex items-center gap-2 flex-wrap">
+              <span class="text-xs font-bold uppercase tracking-wide" style="color:var(--ink-dim);">${isEn ? 'Spirit Type:' : 'ประเภทวิญญาณ:'}</span>
               ${spiritBtns}
             </div>
-            <input id="fam-custom-name-input" type="text" maxlength="40" value="${esc(cur?.customName || '')}" placeholder="${isEn ? 'Custom name (optional)...' : 'ตั้งชื่อสัตว์เลี้ยง (ไม่บังคับ)...'}" class="px-2.5 py-1 text-xs rounded" style="min-width:170px; background:var(--surface); border:1px solid var(--border); color:var(--ink);" />
+            <input id="fam-custom-name-input" type="text" maxlength="40" value="${esc(cur?.customName || '')}" placeholder="${isEn ? 'Custom name (optional)...' : 'ตั้งชื่อสัตว์เลี้ยง (ไม่บังคับ)...'}" class="px-3 py-1.5 text-xs rounded-md flex-1" style="min-width:190px; max-width:280px; background:var(--surface); border:1px solid var(--border); color:var(--ink);" />
           </div>
 
           <div class="fam-picker-grid">${cardsHtml}</div>
 
-          <div class="p-3 rounded-lg text-xs space-y-1" style="background:var(--bg-inset); border:1px solid var(--border);">
+          <div class="p-3.5 rounded-lg text-xs space-y-1.5" style="background:var(--bg-inset); border:1px solid var(--border);">
             <div class="font-bold uppercase tracking-wider text-[11px] mb-1" style="color:var(--arcane);">${isEn ? 'Find Familiar Core Rules (D&D 5e)' : 'กติกาหลักของเวท Find Familiar (D&D 5e Core Rules)'}</div>
             ${ruleList.map(r => `<div class="leading-relaxed" style="color:var(--ink-dim);">• ${esc(r)}</div>`).join('')}
           </div>
         </div>`;
-      document.getElementById('stat-modal-backdrop').classList.remove('hidden');
+      backdrop.classList.remove('hidden');
     }
 
     function openFamiliarStatModal(charId, famId, fromPicker = false) {
@@ -1915,11 +1922,15 @@ const socket = io();
              <button type="button" onclick="openFamiliarPickerModal('${id}')" class="btn-ghost px-3 py-1.5 text-xs">${isEn ? 'Change Form' : 'เปลี่ยนร่างสัตว์'}</button>
            </div>`;
 
+      const backdrop = document.getElementById('stat-modal-backdrop');
+      const modalBox = backdrop ? backdrop.querySelector('.modal-box') : null;
+      if (modalBox) modalBox.style.maxWidth = '660px';
+
       document.getElementById('stat-modal-title').innerHTML = `${esc(fam.name)} · ${esc(fam.nameTh)}`;
       document.getElementById('stat-modal-body').innerHTML = `
-        <div class="space-y-3">
-          <div class="flex flex-col sm:flex-row gap-3 items-start p-3 rounded-lg" style="background:var(--bg-inset); border:1px solid var(--border);">
-            <img src="${esc(fam.img)}" alt="${esc(fam.name)}" class="w-24 h-24 rounded-lg object-cover shrink-0" style="border:2px solid var(--gold);" />
+        <div class="p-4 sm:p-5 space-y-3.5">
+          <div class="flex flex-col sm:flex-row gap-3.5 items-start p-3.5 rounded-lg" style="background:var(--bg-inset); border:1px solid var(--border);">
+            <img src="${esc(fam.img)}" alt="${esc(fam.name)}" class="w-28 h-28 rounded-lg object-cover shrink-0" style="border:2px solid var(--gold); object-position:${fam.imgPos || '50% 30%'};" />
             <div class="flex-1 min-w-0 space-y-1.5">
               <div class="flex flex-wrap items-center gap-1.5">
                 <span class="text-sm font-bold" style="color:var(--ink);">${esc(fam.name)} (${esc(fam.nameTh)})</span>
@@ -1979,7 +1990,7 @@ const socket = io();
         <div class="familiar-box is-active mb-3 p-2.5">
           <div class="flex items-center gap-2.5">
             <button type="button" onclick="openFamiliarStatModal('${id}', '${fam.id}', false)" class="fam-avatar-btn shrink-0" title="คลิกเพื่อดู Stat 5e เต็ม">
-              <img src="${esc(fam.img)}" alt="${esc(fam.name)}" />
+              <img src="${esc(fam.img)}" alt="${esc(fam.name)}" style="object-position:${fam.imgPos || '50% 30%'};" />
             </button>
             <div class="min-w-0 flex-1">
               <div class="flex items-center gap-1 flex-wrap">
