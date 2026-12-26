@@ -890,9 +890,13 @@ const socket = io();
     };
     const __clientSpellThCache = {};
 
+    let __statModalBackAction = null;
     function openSpellDetailModal(charId, spellName, returnMode = null) {
       __prepModalCharId = null;
       const id = String(charId);
+      __statModalBackAction = returnMode === 'prep'
+        ? () => openSpellPrepModal(id)
+        : (returnMode === 'known' ? () => openKnownSpellsModal(id) : null);
       const char = (window.__lastCharacters || []).find(c => String(c.id) === id);
       const spells = (char && Array.isArray(char.spells)) ? char.spells : [];
       const sp = spells.find(s => String(s.name || '').toLowerCase() === String(spellName || '').toLowerCase());
@@ -934,12 +938,6 @@ const socket = io();
       if (sp.duration) metaRows.push(`<div class="stat-row"><span class="text-xs" style="color:var(--ink-dim);">ระยะเวลา</span><strong class="text-xs">${esc(sp.concentration ? 'สมาธิสูงสุด ' + trDur(sp.duration) : trDur(sp.duration))}</strong></div>`);
       if (sp.components) metaRows.push(`<div class="stat-row"><span class="text-xs" style="color:var(--ink-dim);">ส่วนประกอบ</span><strong class="text-xs text-right">${esc(sp.components)}</strong></div>`);
 
-      const backBtn = returnMode === 'prep'
-        ? `<button type="button" onclick="openSpellPrepModal('${id}')" class="btn px-2.5 py-1 text-[11px]">← กลับหน้าจัดเวท</button>`
-        : (returnMode === 'known'
-          ? `<button type="button" onclick="openKnownSpellsModal('${id}')" class="btn px-2.5 py-1 text-[11px]">← กลับหน้ารายการเวท</button>`
-          : '');
-
       const rawDesc = sp.description || '';
       const builtInTh = (window.CharacterAbilities && window.CharacterAbilities.SPELL_TH_DB)
         ? window.CharacterAbilities.SPELL_TH_DB[String(sp.name || '').trim().toLowerCase()]
@@ -948,10 +946,7 @@ const socket = io();
       const initialDesc = cachedTh || (rawDesc ? 'กำลังแปลความสามารถเวทเป็นภาษาไทย…' : 'ไม่มีคำอธิบายเวทเพิ่มเติมจาก D&D Beyond');
 
       bodyEl.innerHTML = `
-        <div class="px-4 pt-3 pb-2 flex flex-wrap items-center justify-between gap-2">
-          <div class="flex flex-wrap gap-1.5">${badges.join('')}</div>
-          ${backBtn}
-        </div>
+        <div class="px-4 pt-3 pb-2 flex flex-wrap gap-1.5">${badges.join('')}</div>
         ${metaRows.length ? `<div class="border-y" style="border-color:var(--border);">${metaRows.join('')}</div>` : ''}
         <div class="p-4">
           <div class="flex items-center justify-between gap-2 mb-1.5">
@@ -3520,6 +3515,12 @@ const socket = io();
       backdrop.classList.remove('hidden');
     }
     function closeStatModal() {
+      if (typeof __statModalBackAction === 'function') {
+        const goBack = __statModalBackAction;
+        __statModalBackAction = null;
+        goBack();
+        return;
+      }
       __prepModalCharId = null;
       const backdrop = document.getElementById('stat-modal-backdrop');
       if (backdrop) {
