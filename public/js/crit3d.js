@@ -3754,75 +3754,314 @@
     }, 4600);
   }
 
-  // 🔮 FATE DICE ALERTS: Divination Portent (3D), Bardic Inspiration (3D), Sorcery Points (3D) & Lucky/Gauntlet (Toast)
+  // ============================================================
+  // ⚖️ ACE ATTORNEY "OBJECTION!" REALITY-BENDING DICE (Portent & Lucky)
+  // ============================================================
+  function playObjectionSound(isPortent = true, enabled = true) {
+    const ctx = getAudio(enabled);
+    if (!ctx) return;
+    const dest = audioDest(ctx);
+    const now = ctx.currentTime;
+
+    // 1) Heavy Courtroom Desk SLAM (thump + crisp slap)
+    const slam = ctx.createOscillator();
+    const sg = ctx.createGain();
+    slam.type = 'sine';
+    slam.frequency.setValueAtTime(150, now);
+    slam.frequency.exponentialRampToValueAtTime(34, now + 0.24);
+    sg.gain.setValueAtTime(0.46, now);
+    sg.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+    slam.connect(sg); sg.connect(dest);
+    slam.start(now); slam.stop(now + 0.3);
+
+    // Crisp slap noise burst
+    const slapLen = Math.floor(ctx.sampleRate * 0.08);
+    const slapBuf = ctx.createBuffer(1, slapLen, ctx.sampleRate);
+    const sd = slapBuf.getChannelData(0);
+    for (let i = 0; i < slapLen; i++) sd[i] = (Math.random() * 2 - 1) * Math.exp(-i / (slapLen * 0.25));
+    const slapSrc = ctx.createBufferSource();
+    slapSrc.buffer = slapBuf;
+    const slapGain = ctx.createGain();
+    slapGain.gain.setValueAtTime(0.28, now);
+    slapSrc.connect(slapGain); slapGain.connect(dest);
+    slapSrc.start(now); slapSrc.stop(now + 0.085);
+
+    // 2) Dramatic "OBJECTION!" Brass/Orchestra Hit + Reality-Warp Shimmer at t = 0.09s
+    const hitT = now + 0.09;
+    const chord = isPortent
+      ? [220.0, 329.63, 440.0, 554.37, 659.25] // Heroic A Major brass fanfare
+      : [261.63, 392.0, 523.25, 659.25, 783.99]; // Bright C Major brass hit
+    const filt = ctx.createBiquadFilter();
+    filt.type = 'lowpass';
+    filt.frequency.setValueAtTime(3600, hitT);
+    filt.frequency.exponentialRampToValueAtTime(1100, hitT + 1.15);
+    filt.connect(dest);
+
+    chord.forEach((f, idx) => {
+      const o = ctx.createOscillator();
+      const g = ctx.createGain();
+      o.type = idx < 2 ? 'sawtooth' : 'triangle';
+      o.frequency.setValueAtTime(f * 0.96, hitT);
+      o.frequency.exponentialRampToValueAtTime(f, hitT + 0.04);
+      g.gain.setValueAtTime(0.0001, hitT);
+      g.gain.linearRampToValueAtTime(idx < 2 ? 0.13 : 0.1, hitT + 0.025);
+      g.gain.exponentialRampToValueAtTime(0.0001, hitT + 1.25);
+      o.connect(g); g.connect(filt);
+      o.start(hitT); o.stop(hitT + 1.3);
+    });
+
+    // Reality-bending crystalline sparkle sweep
+    [880, 1174.66, 1567.98].forEach((f, i) => {
+      const t = hitT + 0.08 + i * 0.055;
+      const o = ctx.createOscillator();
+      const g = ctx.createGain();
+      o.type = 'sine';
+      o.frequency.setValueAtTime(f, t);
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.linearRampToValueAtTime(0.09, t + 0.015);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.75);
+      o.connect(g); g.connect(dest);
+      o.start(t); o.stop(t + 0.8);
+    });
+  }
+
+  function ensureObjectionCss() {
+    if (document.getElementById('objection-cutin-style')) return;
+    const st = document.createElement('style');
+    st.id = 'objection-cutin-style';
+    st.textContent = `
+      @keyframes objSlamIn {
+        0%   { opacity: 0; transform: scale(2.4) rotate(-14deg); }
+        38%  { opacity: 1; transform: scale(0.92) rotate(-5deg); }
+        56%  { transform: scale(1.06) rotate(-7deg); }
+        72%  { transform: scale(0.98) rotate(-6deg); }
+        100% { opacity: 1; transform: scale(1) rotate(-6deg); }
+      }
+      @keyframes objShake {
+        0%, 100% { transform: translate(0, 0); }
+        15% { transform: translate(-10px, 6px); }
+        30% { transform: translate(9px, -7px); }
+        45% { transform: translate(-7px, -4px); }
+        60% { transform: translate(6px, 5px); }
+        75% { transform: translate(-4px, 2px); }
+      }
+      @keyframes objSpeedlinesSpin {
+        0%   { opacity: 0.92; transform: translate(-50%, -50%) scale(0.9) rotate(0deg); }
+        100% { opacity: 0.72; transform: translate(-50%, -50%) scale(1.12) rotate(12deg); }
+      }
+      @keyframes objFlashFade {
+        0%   { opacity: 0.85; }
+        100% { opacity: 0; }
+      }
+      #objection-cutin-layer {
+        position: fixed;
+        inset: 0;
+        z-index: 9996;
+        pointer-events: none;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        overflow: hidden;
+        opacity: 0;
+        transition: opacity 0.25s ease;
+      }
+      #objection-cutin-layer.show { opacity: 1; }
+      #objection-cutin-layer.shaking { animation: objShake 0.42s ease-out; }
+      .obj-white-flash {
+        position: absolute;
+        inset: 0;
+        background: #fff;
+        animation: objFlashFade 0.26s ease-out forwards;
+      }
+      .obj-speedlines {
+        position: absolute;
+        left: 50%;
+        top: 50%;
+        width: 170vmax;
+        height: 170vmax;
+        background: repeating-conic-gradient(
+          from 0deg,
+          rgba(255, 255, 255, 0.24) 0deg 2.2deg,
+          transparent 2.2deg 7.5deg
+        );
+        -webkit-mask-image: radial-gradient(circle, transparent 14%, black 46%);
+        mask-image: radial-gradient(circle, transparent 14%, black 46%);
+        animation: objSpeedlinesSpin 3.6s linear infinite;
+      }
+      .obj-burst-wrap {
+        position: relative;
+        width: min(560px, 90vw);
+        margin-top: -150px;
+        animation: objSlamIn 0.34s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        filter: drop-shadow(0 12px 26px rgba(0, 0, 0, 0.65));
+      }
+      .obj-burst-svg {
+        width: 100%;
+        height: auto;
+        display: block;
+      }
+    `;
+    document.head.appendChild(st);
+  }
+
+  let objectionHideTimer = null;
+  function showObjectionDice3D({ kind = 'portent', charName = 'Calder', value = null, remaining = 2, max = 3, soundEnabled = true }) {
+    ensureStylesAndDom();
+    ensureObjectionCss();
+    ensureThree();
+    if (!threeRenderer) return;
+    if (critAnimId) cancelAnimationFrame(critAnimId);
+    if (critHideTimer) clearTimeout(critHideTimer);
+    if (objectionHideTimer) clearTimeout(objectionHideTimer);
+    if (dieGroup) { threeScene.remove(dieGroup); dieGroup = null; }
+
+    const isPortent = kind === 'portent';
+    playObjectionSound(isPortent, soundEnabled);
+
+    // 1) Ace Attorney Jagged Manga Speech-Burst Cut-In ("OBJECTION!" style)
+    let cutLayer = document.getElementById('objection-cutin-layer');
+    if (cutLayer) cutLayer.remove();
+    cutLayer = document.createElement('div');
+    cutLayer.id = 'objection-cutin-layer';
+
+    const mainWord = isPortent ? 'OBJECTION!' : 'LUCKY!';
+    const wordFill = isPortent ? '#ef1919' : '#f59e0b';
+    const wordShade = isPortent ? '#7f0909' : '#92400e';
+    const burstStroke = isPortent ? '#111827' : '#291505';
+
+    cutLayer.innerHTML = `
+      <div class="obj-speedlines"></div>
+      <div class="obj-white-flash"></div>
+      <div class="obj-burst-wrap">
+        <svg class="obj-burst-svg" viewBox="0 0 640 270" xmlns="http://www.w3.org/2000/svg">
+          <!-- Jagged Ace Attorney Comic Burst -->
+          <polygon
+            points="58,64 128,82 142,20 218,64 272,10 330,62 414,16 446,72 544,28 532,96 626,112 546,162 608,224 494,206 472,262 396,214 334,264 280,210 198,258 176,198 72,232 108,162 18,130 98,104"
+            fill="#ffffff" stroke="${burstStroke}" stroke-width="7" stroke-linejoin="miter"/>
+          <!-- Bold 3D Extruded Comic Text Shadow -->
+          <text x="326" y="168" text-anchor="middle"
+            font-family="'Impact', 'Arial Black', 'Cinzel', sans-serif"
+            font-weight="900" font-style="italic" font-size="94" letter-spacing="2"
+            fill="${wordShade}" stroke="${burstStroke}" stroke-width="14" stroke-linejoin="round"
+            transform="skewX(-10)">${mainWord}</text>
+          <!-- Bold Red/Gold Comic Text Foreground -->
+          <text x="319" y="160" text-anchor="middle"
+            font-family="'Impact', 'Arial Black', 'Cinzel', sans-serif"
+            font-weight="900" font-style="italic" font-size="94" letter-spacing="2"
+            fill="${wordFill}" stroke="${burstStroke}" stroke-width="5" stroke-linejoin="round"
+            transform="skewX(-10)">${mainWord}</text>
+        </svg>
+      </div>
+    `;
+    document.body.appendChild(cutLayer);
+    requestAnimationFrame(() => {
+      cutLayer.classList.add('show', 'shaking');
+    });
+
+    // 2) 3D Reality-Bending d20 Die slamming in from the side to OVERWRITE REALITY!
+    dieGroup = new THREE.Group();
+    const coreGeo = new THREE.IcosahedronGeometry(1.12, 0);
+    const coreMat = new THREE.MeshStandardMaterial({
+      color: isPortent ? 0x3730a3 : 0xd97706,
+      emissive: isPortent ? 0x4f46e5 : 0xf59e0b,
+      emissiveIntensity: 0.65,
+      roughness: 0.16,
+      metalness: 0.78,
+      flatShading: true
+    });
+    const coreHolder = new THREE.Group();
+    coreHolder.add(
+      new THREE.Mesh(coreGeo, coreMat),
+      new THREE.LineSegments(new THREE.EdgesGeometry(coreGeo), new THREE.LineBasicMaterial({ color: 0xfef08a }))
+    );
+    dieGroup.add(coreHolder);
+
+    // Reality-shatter warp ring
+    const warpRing = new THREE.Mesh(
+      new THREE.TorusGeometry(1.38, 0.052, 10, 44),
+      new THREE.MeshBasicMaterial({ color: isPortent ? 0xef4444 : 0xfef08a, transparent: true, opacity: 0.92 })
+    );
+    warpRing.rotation.x = Math.PI / 2.4;
+    dieGroup.add(warpRing);
+
+    const shockRing = new THREE.Mesh(
+      new THREE.TorusGeometry(0.95, 0.08, 10, 44),
+      new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.95 })
+    );
+    dieGroup.add(shockRing);
+
+    const faceLabel = isPortent && value != null ? String(value) : '★';
+    faceSprite = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: makeNumberTexture(faceLabel, '#ffffff'),
+      transparent: true, depthTest: false
+    }));
+    faceSprite.scale.set(1.36, 1.36, 1);
+    faceSprite.position.set(0, 0, 1.44);
+    dieGroup.add(faceSprite);
+    threeScene.add(dieGroup);
+
+    const stage = document.getElementById('crit-alert-stage');
+    stage.className = `active ${isPortent ? 'mode-school-divination' : 'mode-surge'}`;
+    document.getElementById('crit-title').textContent = isPortent
+      ? `PORTENT · เปลี่ยนความจริงเป็น ${value}!`
+      : `LUCKY · เปลี่ยนโชคชะตา! (${remaining}/${max})`;
+    document.getElementById('crit-subtitle').textContent = `${charName} · ${isPortent ? 'School of Divination' : 'Lucky Feat'}`;
+    document.getElementById('crit-formula').textContent = isPortent
+      ? `ขอค้าน! แทนที่ผลทอย d20 ด้วยเลขทำนาย (${value}) ทันที!`
+      : `ขอค้าน! จ่าย 1 Luck Point ทอย d20 ใหม่เปลี่ยนความเป็นจริง!`;
+
+    const start = performance.now();
+    function tick(now) {
+      const elapsed = (now - start) / 1000;
+      if (elapsed < 0.24) {
+        // Rocket in diagonally like Phoenix Wright's pointing hand!
+        const t = elapsed / 0.24;
+        const easeOut = 1 - Math.pow(1 - t, 3);
+        dieGroup.position.set(-3.2 * (1 - easeOut), -0.35 + 0.1 * easeOut, -1.2 + 1.5 * easeOut);
+        dieGroup.scale.setScalar(0.55 + 0.62 * easeOut);
+        coreHolder.rotation.y += 0.25;
+        coreHolder.rotation.x += 0.14;
+      } else {
+        const after = elapsed - 0.24;
+        const slamVib = Math.exp(-after * 6) * 0.12;
+        dieGroup.position.set(Math.sin(after * 65) * slamVib, -0.25 + Math.sin(after * 3.2) * 0.06, 0.3);
+        dieGroup.scale.setScalar(1.06 + Math.exp(-after * 5) * 0.12 + Math.sin(after * 4.5) * 0.025);
+        coreHolder.rotation.y += 0.032;
+        coreHolder.rotation.x += 0.014;
+      }
+
+      warpRing.rotation.z += 0.055;
+      const shockP = Math.min(1, elapsed / 0.55);
+      shockRing.scale.setScalar(0.8 + shockP * 2.6);
+      shockRing.material.opacity = Math.max(0, 0.92 * (1 - shockP));
+      faceSprite.material.opacity = elapsed > 0.14 ? Math.min(1, (elapsed - 0.14) * 5) : 0;
+
+      threeRenderer.render(threeScene, threeCam);
+      critAnimId = requestAnimationFrame(tick);
+    }
+    critAnimId = requestAnimationFrame(tick);
+
+    critHideTimer = setTimeout(() => {
+      stage.classList.remove('active');
+      if (cutLayer) {
+        cutLayer.classList.remove('show');
+        objectionHideTimer = setTimeout(() => { if (cutLayer) cutLayer.remove(); }, 300);
+      }
+      setTimeout(() => { if (critAnimId) { cancelAnimationFrame(critAnimId); critAnimId = null; } }, 320);
+    }, 3900);
+  }
+
+  // 🔮 FATE DICE ALERTS: Divination Portent (OBJECTION 3D), Lucky Feat (OBJECTION 3D), Bardic Inspiration (3D), Sorcery Points (3D), Gauntlet (3D), Arcane Recovery (3D), Channel Divinity (3D)
   // ============================================================
   function showFateDiceAlert({ kind = 'lucky', charName = 'Adventurer', value = null, remaining = 2, max = 3, soundEnabled = true }) {
     ensureStylesAndDom();
     if (kind === 'portent' && value != null) {
-      ensureThree();
-      if (!threeRenderer) return;
-      if (critAnimId) cancelAnimationFrame(critAnimId);
-      if (critHideTimer) clearTimeout(critHideTimer);
-      if (dieGroup) { threeScene.remove(dieGroup); dieGroup = null; }
+      showObjectionDice3D({ kind: 'portent', charName, value, remaining, max, soundEnabled });
+      return;
+    }
 
-      playSchoolSpellSound('divination', 4, soundEnabled);
-
-      dieGroup = new THREE.Group();
-      const coreGeo = new THREE.IcosahedronGeometry(1.08, 0);
-      const coreMat = new THREE.MeshStandardMaterial({
-        color: 0x4338ca, emissive: 0x6366f1, emissiveIntensity: 0.55,
-        roughness: 0.2, metalness: 0.72, flatShading: true
-      });
-      const coreHolder = new THREE.Group();
-      coreHolder.add(
-        new THREE.Mesh(coreGeo, coreMat),
-        new THREE.LineSegments(new THREE.EdgesGeometry(coreGeo), new THREE.LineBasicMaterial({ color: 0xfef08a }))
-      );
-      dieGroup.add(coreHolder);
-
-      const ring = new THREE.Mesh(
-        new THREE.TorusGeometry(1.42, 0.036, 8, 36),
-        new THREE.MeshBasicMaterial({ color: 0xfbbf24 })
-      );
-      ring.rotation.x = Math.PI / 2.2;
-      dieGroup.add(ring);
-
-      const spriteMat = new THREE.SpriteMaterial({
-        map: makeNumberTexture(String(value), '#fef9c3'),
-        transparent: true, depthTest: false
-      });
-      faceSprite = new THREE.Sprite(spriteMat);
-      faceSprite.scale.set(1.25, 1.25, 1);
-      faceSprite.position.set(0, 0, 1.38);
-      dieGroup.add(faceSprite);
-      threeScene.add(dieGroup);
-
-      const stage = document.getElementById('crit-alert-stage');
-      stage.className = 'active mode-school-divination';
-      document.getElementById('crit-title').textContent = `PORTENT · ${value}!`;
-      document.getElementById('crit-subtitle').textContent = `${charName} · School of Divination`;
-      document.getElementById('crit-formula').textContent = `แทนที่ผลทอย d20 ด้วยเต๋าทำนายที่เก็บไว้ (${value})`;
-
-      const start = performance.now();
-      function tick(now) {
-        const elapsed = (now - start) / 1000;
-        coreHolder.rotation.y += 0.035;
-        coreHolder.rotation.x += 0.02;
-        ring.rotation.z += 0.045;
-        const pop = elapsed < 0.34
-          ? 0.25 + 0.85 * Math.sin((elapsed / 0.34) * (Math.PI / 2))
-          : 1.0 + Math.sin(elapsed * 4) * 0.035;
-        dieGroup.scale.setScalar(pop);
-        faceSprite.material.opacity = elapsed > 0.2 ? Math.min(1, (elapsed - 0.2) * 3.5) : 0;
-        threeRenderer.render(threeScene, threeCam);
-        critAnimId = requestAnimationFrame(tick);
-      }
-      critAnimId = requestAnimationFrame(tick);
-
-      critHideTimer = setTimeout(() => {
-        stage.classList.remove('active');
-        setTimeout(() => { if (critAnimId) { cancelAnimationFrame(critAnimId); critAnimId = null; } }, 300);
-      }, 3900);
+    if (kind === 'lucky') {
+      showObjectionDice3D({ kind: 'lucky', charName, value: null, remaining, max, soundEnabled });
       return;
     }
 
@@ -3922,6 +4161,6 @@
     showRageBurst, showRageCalmRestore, setRageFireBorder, showFighterSkill, triggerUiStompQuake,
     playTurnEconSound, showTurnEconToast, showNamedSpellCast, showFateDiceAlert,
     showBardicInspiration3D, showSorceryPoint3D, showTinkerGauntlet3D,
-    showArcaneRecovery3D, showChannelDivinityHeal3D, triggerPartyCardsHealWave, setVolume, getVolume
+    showArcaneRecovery3D, showChannelDivinityHeal3D, showObjectionDice3D, triggerPartyCardsHealWave, setVolume, getVolume
   };
 })();

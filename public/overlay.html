@@ -194,6 +194,8 @@
     <button class="test-btn" onclick="simGauntlet()" style="border-color:#38bdf8;color:#bae6fd;">Gauntlet Vi (3D)</button>
     <button class="test-btn" onclick="simArcaneRecovery()" style="border-color:#60a5fa;color:#dbeafe;">Arcane Recovery (3D)</button>
     <button class="test-btn" onclick="simChannelDivinity()" style="border-color:#34d399;color:#d1fae5;">Channel Divinity (3D)</button>
+    <button class="test-btn" onclick="simPortent()" style="border-color:#ef4444;color:#fecaca;">Portent OBJECTION!</button>
+    <button class="test-btn" onclick="simLucky()" style="border-color:#f59e0b;color:#fef3c7;">Lucky OBJECTION!</button>
   </div>
 
   <div id="banner-stack" class="pos-bottom-right"></div>
@@ -399,6 +401,27 @@
       remaining: 0,
       max: 1,
       isRestore: false,
+      soundEnabled
+    });
+  };
+  window.simPortent = function () {
+    if (!window.Crit3D || !window.Crit3D.showObjectionDice3D) return;
+    window.Crit3D.showObjectionDice3D({
+      kind: 'portent',
+      charName: 'Calder',
+      value: 20,
+      remaining: 1,
+      max: 2,
+      soundEnabled
+    });
+  };
+  window.simLucky = function () {
+    if (!window.Crit3D || !window.Crit3D.showObjectionDice3D) return;
+    window.Crit3D.showObjectionDice3D({
+      kind: 'lucky',
+      charName: 'Calder',
+      remaining: 2,
+      max: 3,
       soundEnabled
     });
   };
