@@ -1721,14 +1721,11 @@ const socket = io();
         const usedAr = Math.max(0, Number(ar.used) || 0);
         const isReady = usedAr === 0;
         html += `
-          <div class="fate-box mb-3 p-2.5" style="border-color:#0284c7;">
-            <div class="flex items-center justify-between gap-1 mb-1.5">
-              <span class="text-[10px] uppercase font-bold tracking-wider inline-flex items-center gap-1" style="color:#0369a1;">${dndIco('sparkle', 12)} ARCANE RECOVERY (${isReady ? '1/1' : '0/1'})</span>
-              <span class="text-[9px] font-bold uppercase px-1.5 py-0.5 rounded" style="background:rgba(2,132,199,0.12);color:#0369a1;">LIVE DDB</span>
-            </div>
-            <div class="arcane-rec-btn ${isReady ? '' : 'is-used'}" style="cursor:default;text-align:center;">
-              ${isReady ? `พร้อมใช้งาน (ฟื้นช่องเวทรวมสูงสุด ${ar.maxSlotLevels} Lv. · Short Rest)` : 'ใช้ไปแล้ว (รอรีเซ็ตหลัง Long Rest ใน D&D Beyond)'}
-            </div>
+          <div class="fate-box mb-3 px-2.5 py-2 flex items-center justify-between gap-2" style="border-color:${isReady ? '#0284c7' : 'var(--border)'};" title="Arcane Recovery (Live D&D Beyond · ฟื้นช่องเวทรวมสูงสุด ${ar.maxSlotLevels} Lv. ระหว่าง Short Rest)">
+            <span class="text-[10px] uppercase font-bold tracking-wider inline-flex items-center gap-1" style="color:${isReady ? '#0369a1' : 'var(--ink-dim)'};">${dndIco('sparkle', 12)} ARCANE RECOVERY</span>
+            <span class="text-[10px] font-bold px-2 py-0.5 rounded-full inline-flex items-center gap-1" style="${isReady ? 'background:rgba(2,132,199,0.16);color:#0369a1;border:1px solid #0284c7;' : 'background:var(--bg-inset);color:var(--ink-dim);border:1px solid var(--border);opacity:0.75;'}">
+              <span style="width:6px;height:6px;border-radius:50%;background:${isReady ? '#0ea5e9' : '#9ca3af'};"></span>${isReady ? 'พร้อมใช้' : 'ใช้แล้ว'}
+            </span>
           </div>`;
       }
 
