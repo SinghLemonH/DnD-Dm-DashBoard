@@ -1957,6 +1957,8 @@
     const coreHolder = new THREE.Group();
     let ring;
     let surgeShockRing = null;
+    let windRibbons = null;
+    let windPluses = [];
 
     if (isSurge) {
       // Sculpted 3D Champion War Greatsword plunging down and stabbing straight into the screen!
@@ -2028,34 +2030,63 @@
       dieGroup.add(surgeShockRing);
       faceSprite = null;
     } else {
-      const coreGeo = new THREE.DodecahedronGeometry(0.95, 0);
-      const coreColor = 0x059669;
-      const edgeColor = 0x6ee7b7;
-      const coreMat = new THREE.MeshStandardMaterial({
-        color: coreColor, emissive: coreColor, emissiveIntensity: 0.55,
-        roughness: 0.22, metalness: 0.72, flatShading: true
+      // Sculpted 3D Warrior's Vital Heart + 3 Spiraling Emerald Wind Ribbons + Rising Vitality "+"
+      const heartMat = new THREE.MeshStandardMaterial({
+        color: 0x10b981, emissive: 0x059669, emissiveIntensity: 0.72,
+        roughness: 0.18, metalness: 0.45
       });
-      coreHolder.add(
-        new THREE.Mesh(coreGeo, coreMat),
-        new THREE.LineSegments(new THREE.EdgesGeometry(coreGeo), new THREE.LineBasicMaterial({ color: edgeColor }))
-      );
+      const goldTrimMat = new THREE.MeshStandardMaterial({
+        color: 0xfbbf24, emissive: 0xd97706, emissiveIntensity: 0.35,
+        roughness: 0.2, metalness: 0.85
+      });
+      const windMat = new THREE.MeshBasicMaterial({ color: 0x6ee7b7, transparent: true, opacity: 0.85 });
+
+      // True 3D sculpted heart (2 upper lobes + lower pointed crystal cone)
+      const leftLobe = new THREE.Mesh(new THREE.SphereGeometry(0.42, 18, 16), heartMat);
+      leftLobe.position.set(-0.28, 0.24, 0);
+      const rightLobe = new THREE.Mesh(new THREE.SphereGeometry(0.42, 18, 16), heartMat);
+      rightLobe.position.set(0.28, 0.24, 0);
+      const lowerTip = new THREE.Mesh(new THREE.ConeGeometry(0.64, 0.96, 16), heartMat);
+      lowerTip.rotation.x = Math.PI;
+      lowerTip.position.set(0, -0.34, 0);
+      const heartRing = new THREE.Mesh(new THREE.TorusGeometry(0.84, 0.042, 10, 36), goldTrimMat);
+      coreHolder.add(leftLobe, rightLobe, lowerTip, heartRing);
       dieGroup.add(coreHolder);
 
+      // 3 spiraling 3D emerald wind ribbons sweeping upward around the beating heart
+      windRibbons = new THREE.Group();
+      for (let i = 0; i < 3; i++) {
+        const baseA = (i / 3) * Math.PI * 2;
+        const pts = [];
+        for (let s = 0; s <= 16; s++) {
+          const t = s / 16;
+          const a = baseA + t * Math.PI * 1.9;
+          const rad = 1.28 - t * 0.22 + Math.sin(t * Math.PI) * 0.18;
+          pts.push(new THREE.Vector3(Math.cos(a) * rad, -1.05 + t * 2.15, Math.sin(a) * rad * 0.72));
+        }
+        const curve = new THREE.CatmullRomCurve3(pts);
+        windRibbons.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 24, 0.036, 8, false), windMat));
+      }
+      dieGroup.add(windRibbons);
+
+      // Floating emerald-white "+" vitality sparkles riding the wind
+      windPluses = Array.from({ length: 6 }, (_, idx) => {
+        const sp = new THREE.Sprite(new THREE.SpriteMaterial({
+          map: makeNoteSpriteTexture('+', '#a7f3d0', '#10b981'),
+          transparent: true, depthTest: false, opacity: 0
+        }));
+        sp.userData = { phase: idx / 6, angle: (idx / 6) * Math.PI * 2, radius: 1.05 + (idx % 2) * 0.25 };
+        dieGroup.add(sp);
+        return sp;
+      });
+
       ring = new THREE.Mesh(
-        new THREE.TorusGeometry(1.36, 0.04, 8, 36),
-        new THREE.MeshBasicMaterial({ color: edgeColor })
+        new THREE.TorusGeometry(1.36, 0.03, 8, 36),
+        new THREE.MeshBasicMaterial({ color: 0x34d399, transparent: true, opacity: 0.65 })
       );
       ring.rotation.x = Math.PI / 2.2;
       dieGroup.add(ring);
-
-      const spriteMat = new THREE.SpriteMaterial({
-        map: makeNumberTexture('WIND', '#d1fae5'),
-        transparent: true, depthTest: false
-      });
-      faceSprite = new THREE.Sprite(spriteMat);
-      faceSprite.scale.set(1.22, 1.22, 1);
-      faceSprite.position.set(0, 0, 1.38);
-      dieGroup.add(faceSprite);
+      faceSprite = null;
     }
     threeScene.add(dieGroup);
 
@@ -2109,14 +2140,30 @@
           }
         }
       } else {
-        coreHolder.rotation.y += 0.035;
-        coreHolder.rotation.x += 0.02;
-        ring.rotation.z -= 0.04;
-        const pop = elapsed < 0.26
-          ? 0.25 + 0.92 * Math.sin((elapsed / 0.26) * (Math.PI / 2))
-          : 1.02 + Math.sin(elapsed * 4) * 0.04;
+        // Warrior's "lub-dub" strong heartbeat + swirling emerald wind gust
+        const beatCycle = (elapsed * 1.45) % 1;
+        const lub = Math.exp(-Math.pow((beatCycle - 0.14) / 0.06, 2)) * 0.16;
+        const dub = Math.exp(-Math.pow((beatCycle - 0.30) / 0.07, 2)) * 0.11;
+        coreHolder.scale.setScalar(1.0 + lub + dub);
+        coreHolder.rotation.y = Math.sin(elapsed * 1.6) * 0.38;
+        if (windRibbons) {
+          windRibbons.rotation.y += 0.065;
+          windRibbons.position.y = Math.sin(elapsed * 2.5) * 0.1;
+        }
+        ring.rotation.z -= 0.035;
+        ring.scale.setScalar(0.92 + Math.sin(elapsed * 3.2) * 0.1);
+        windPluses.forEach(sp => {
+          const p = (sp.userData.phase + elapsed * 0.45) % 1;
+          const a = sp.userData.angle + elapsed * 2.4;
+          const r = sp.userData.radius * (0.85 + p * 0.3);
+          sp.position.set(Math.cos(a) * r, -0.8 + p * 1.9, Math.sin(a) * r * 0.65);
+          sp.material.opacity = Math.sin(p * Math.PI);
+          sp.scale.setScalar(0.32 + Math.sin(p * Math.PI) * 0.2);
+        });
+        const pop = elapsed < 0.34
+          ? 0.25 + 0.78 * Math.sin((elapsed / 0.34) * (Math.PI / 2))
+          : 1.0;
         dieGroup.scale.setScalar(pop);
-        faceSprite.material.opacity = elapsed > 0.2 ? Math.min(1, (elapsed - 0.2) * 3.8) : 0;
       }
 
       threeRenderer.render(threeScene, threeCam);
