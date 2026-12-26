@@ -111,8 +111,7 @@
         { name: 'Hellish Rebuke (Tiefling)', tag: '1 ครั้ง / Long Rest', desc: 'เมื่อโดนตี สวนไฟเผาศัตรูใน 60 ฟุตทันที (DEX Save, 3d10 Fire)' }
       ],
       specials: [
-        { name: 'Draconic Resilience', tag: 'Passive', desc: 'AC พื้นฐาน 13 + DEX (ไม่ต้องใส่เกราะ) และได้ Max HP +1 ต่อเลเวล' },
-        { name: 'สายเลือดมังกรร้อนขึ้น', tag: 'Story Hook', desc: 'ยิ่งเข้าใกล้ Greenest และลัทธิมังกร เลือดในตัวยิ่งตอบสนองแรงขึ้น' }
+        { name: 'Draconic Resilience', tag: 'Passive', desc: 'AC พื้นฐาน 13 + DEX (ไม่ต้องใส่เกราะ) และได้ Max HP +1 ต่อเลเวล' }
       ]
     },
     {
