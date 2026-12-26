@@ -995,6 +995,79 @@ function extractFighterSlots(rawData) {
   };
 }
 
+// ดึง Sorcery Points (Sorcerer), Arcane Recovery (Wizard) และ Bardic Inspiration (Bard) จาก D&D Beyond + กติกา 5e
+function extractClassResources(rawData, abilityMods = {}) {
+  const classes = Array.isArray(rawData.classes) ? rawData.classes : [];
+  const getClassLv = (re) => {
+    const found = classes.find(c => re.test(c?.definition?.name || ''));
+    return found ? (parseInt(found.level, 10) || 0) : 0;
+  };
+  const sorcLv = getClassLv(/sorcerer/i);
+  const wizLv = getClassLv(/wizard/i);
+  const bardLv = getClassLv(/bard/i);
+
+  let sorcAct = null;
+  let arcaneRecAct = null;
+  let bardInspAct = null;
+
+  if (rawData.actions && typeof rawData.actions === 'object') {
+    for (const list of Object.values(rawData.actions)) {
+      if (!Array.isArray(list)) continue;
+      for (const a of list) {
+        if (!a || !a.limitedUse) continue;
+        const nm = String(a.name || '').trim().toLowerCase();
+        if (!sorcAct && (nm === 'sorcery points' || nm === 'font of magic: sorcery points' || /sorcery point/i.test(nm))) {
+          sorcAct = a;
+        }
+        if (!arcaneRecAct && /arcane recovery/i.test(nm)) {
+          arcaneRecAct = a;
+        }
+        if (!bardInspAct && nm === 'bardic inspiration') {
+          bardInspAct = a;
+        }
+      }
+    }
+  }
+
+  const out = {};
+
+  if (sorcLv >= 2 || sorcAct) {
+    const max = (sorcAct && sorcAct.limitedUse && parseInt(sorcAct.limitedUse.maxUses, 10)) || sorcLv;
+    const used = Math.min(max, Math.max(0, (sorcAct && sorcAct.limitedUse && parseInt(sorcAct.limitedUse.numberUsed, 10)) || 0));
+    out.sorceryPoints = { used, max, remaining: Math.max(0, max - used), level: sorcLv };
+  }
+
+  if (wizLv >= 1 || arcaneRecAct) {
+    const max = (arcaneRecAct && arcaneRecAct.limitedUse && parseInt(arcaneRecAct.limitedUse.maxUses, 10)) || 1;
+    const used = Math.min(max, Math.max(0, (arcaneRecAct && arcaneRecAct.limitedUse && parseInt(arcaneRecAct.limitedUse.numberUsed, 10)) || 0));
+    out.arcaneRecovery = {
+      used,
+      max,
+      remaining: Math.max(0, max - used),
+      maxSlotLevels: Math.max(1, Math.ceil((wizLv || 1) / 2)),
+      level: wizLv
+    };
+  }
+
+  if (bardLv >= 1 || bardInspAct) {
+    const chaMod = Number.isFinite(abilityMods.charisma) ? abilityMods.charisma : 3;
+    const fallbackMax = Math.max(1, chaMod);
+    const max = (bardInspAct && bardInspAct.limitedUse && parseInt(bardInspAct.limitedUse.maxUses, 10)) || fallbackMax;
+    const used = Math.min(max, Math.max(0, (bardInspAct && bardInspAct.limitedUse && parseInt(bardInspAct.limitedUse.numberUsed, 10)) || 0));
+    const dieSides = bardLv >= 15 ? 12 : (bardLv >= 10 ? 10 : (bardLv >= 5 ? 8 : 6));
+    out.bardicInspiration = {
+      used,
+      max,
+      remaining: Math.max(0, max - used),
+      dieSides,
+      shortRest: bardLv >= 5,
+      level: bardLv
+    };
+  }
+
+  return Object.keys(out).length > 0 ? out : null;
+}
+
 function transformCharacterData(rawData) {
   if (!rawData) return null;
 
@@ -1056,6 +1129,7 @@ function transformCharacterData(rawData) {
   const ddbSpellSlots = extractSpellSlots(rawData);
   const ddbRage = extractRageSlots(rawData);
   const ddbFighter = extractFighterSlots(rawData);
+  const ddbClassResources = extractClassResources(rawData, abilityMods);
   const knownSpells = extractKnownSpells(rawData);
   const canPrepareSpells = (Array.isArray(rawData.classes) ? rawData.classes : [])
     .some(c => /(wizard|cleric|druid|paladin|artificer)/i.test(c?.definition?.name || ''));
@@ -1150,6 +1224,7 @@ function transformCharacterData(rawData) {
     ddbSpellSlots: ddbSpellSlots,
     ddbRage: ddbRage,
     ddbFighter: ddbFighter,
+    ddbClassResources: ddbClassResources,
     spells: knownSpells,
     canPrepareSpells: canPrepareSpells,
     feats: feats,

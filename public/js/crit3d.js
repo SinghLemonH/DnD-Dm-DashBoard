@@ -2572,6 +2572,63 @@
       return;
     }
 
+    // Sorcery Points / Arcane Recovery / Bardic Inspiration Toast + sound (Web + OBS)
+    if (['sorcery', 'sorcery_restore', 'arcane_recovery', 'arcane_recovery_restore', 'inspiration', 'inspiration_restore'].includes(kind)) {
+      const isRestore = kind.endsWith('_restore');
+      let schoolSfx = 'evocation';
+      let svgIcon = '';
+      let tagText = '';
+      let subText = '';
+      let toastCls = isRestore ? 'is-zen' : 'is-maxroll';
+
+      if (kind.startsWith('sorcery')) {
+        schoolSfx = isRestore ? 'abjuration' : 'evocation';
+        svgIcon = '<svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2c1.5 3.5 5 5.8 5 10a5 5 0 0 1-10 0c0-2.1 1-4 2.2-5.4.3 1.5 1.2 2.4 2.2 2.4-.5-2.5-.2-4.8.6-7Z"/><circle cx="12" cy="14" r="1.5" fill="currentColor"/></svg>';
+        tagText = isRestore ? 'SORCERY RESTORED' : 'SORCERY POINT';
+        subText = isRestore ? 'ฟื้นฟูแต้ม Sorcery Points (Long Rest / แปลงช่องเวท)' : 'จ่าย Sorcery Point (Metamagic / Font of Magic)';
+        toastCls = isRestore ? 'is-zen' : 'is-crit';
+      } else if (kind.startsWith('arcane_recovery')) {
+        schoolSfx = isRestore ? 'abjuration' : 'transmutation';
+        svgIcon = '<svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 19 8.5 12 22 5 8.5 12 2"/><line x1="5" y1="8.5" x2="19" y2="8.5"/><line x1="12" y1="2" x2="12" y2="22"/></svg>';
+        tagText = isRestore ? 'ARCANE RECOVERY READY' : 'ARCANE RECOVERY';
+        const maxLv = value || 2;
+        subText = isRestore ? 'รีเซ็ตสิทธิ์ Arcane Recovery พร้อมใช้งาน' : `ฟื้นฟู Spell Slots ระหว่าง Short Rest (รวมสูงสุด ${maxLv} Lv.)`;
+        toastCls = isRestore ? 'is-zen' : 'is-maxroll';
+      } else {
+        schoolSfx = isRestore ? 'abjuration' : 'enchantment';
+        svgIcon = '<svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>';
+        const dieStr = value ? `1d${value}` : '1d8';
+        tagText = isRestore ? 'INSPIRATION RESTORED' : 'BARDIC INSPIRATION';
+        subText = isRestore ? `ฟื้นฟู Bardic Inspiration (${dieStr}) พร้อมใช้งาน` : `มอบกำลังใจ Bardic Inspiration (+${dieStr}) ให้เพื่อนร่วมทีม!`;
+        toastCls = isRestore ? 'is-zen' : 'is-crit';
+      }
+
+      playSchoolSpellSound(schoolSfx, isRestore ? 1 : 2, soundEnabled);
+      let stack = document.getElementById('web-dice-toast-stack');
+      if (!stack) {
+        stack = document.createElement('div');
+        stack.id = 'web-dice-toast-stack';
+        document.body.appendChild(stack);
+      }
+      const card = document.createElement('div');
+      card.className = `web-roll-toast ${toastCls}`;
+      card.innerHTML = `
+        <div class="web-toast-die">${svgIcon}</div>
+        <div class="web-toast-meta">
+          <div class="web-toast-head">
+            <span class="web-toast-name">${escapeHtml(charName)}</span>
+            <span class="web-toast-tag">${tagText}</span>
+          </div>
+          <div class="web-toast-sub">${subText}</div>
+        </div>
+        <div class="web-toast-total" style="font-size:18px;">${remaining}/${max}</div>
+      `;
+      stack.appendChild(card);
+      while (stack.children.length > 3) stack.firstElementChild.remove();
+      setTimeout(() => { card.classList.add('leaving'); setTimeout(() => card.remove(), 420); }, 3800);
+      return;
+    }
+
     // Magic Iron Gauntlet (Tinker's Arm) spend / restore Toast + sound (Web + OBS)
     if (kind === 'gauntlet' || kind === 'gauntlet_restore') {
       const isRestore = kind === 'gauntlet_restore';

@@ -1499,13 +1499,23 @@ const socket = io();
         return {
           luckyUsed: Number(st.luckyUsed) || 0,
           tinkerUsed: Number(st.tinkerUsed) || 0,
+          sorceryUsed: (st.sorceryUsed !== null && st.sorceryUsed !== undefined) ? Number(st.sorceryUsed) : null,
+          arcaneRecoveryUsed: (st.arcaneRecoveryUsed !== null && st.arcaneRecoveryUsed !== undefined) ? Number(st.arcaneRecoveryUsed) : null,
+          inspirationUsed: (st.inspirationUsed !== null && st.inspirationUsed !== undefined) ? Number(st.inspirationUsed) : null,
           portent: [
             { value: st.portent[0]?.value ?? null, used: !!st.portent[0]?.used },
             { value: st.portent[1]?.value ?? null, used: !!st.portent[1]?.used }
           ]
         };
       }
-      return { luckyUsed: 0, tinkerUsed: 0, portent: [{ value: null, used: false }, { value: null, used: false }] };
+      return {
+        luckyUsed: 0,
+        tinkerUsed: 0,
+        sorceryUsed: null,
+        arcaneRecoveryUsed: null,
+        inspirationUsed: null,
+        portent: [{ value: null, used: false }, { value: null, used: false }]
+      };
     }
     function emitFateDice(charId, state, event = null) {
       const id = String(charId);
@@ -1603,16 +1613,145 @@ const socket = io();
       if (!window.__room) { openRoomModal(); return; }
       socket.emit('roll_dice', { roller: charName, sides: 6, count: 1, modifier: 0, label: 'ถุงมือเหล็กเวทมนตร์ (1d6)' });
     }
+    function getClassResourcesForChar(char) {
+      if (char && char.ddbClassResources) return char.ddbClassResources;
+      const classes = Array.isArray(char?.classes) ? char.classes : [];
+      const getLv = (re) => {
+        const f = classes.find(c => re.test(c?.name || ''));
+        return f ? (parseInt(f.level, 10) || 0) : 0;
+      };
+      const out = {};
+      const sorcLv = getLv(/sorcerer/i);
+      const wizLv = getLv(/wizard/i);
+      const bardLv = getLv(/bard/i);
+      if (sorcLv >= 2) out.sorceryPoints = { used: 0, max: sorcLv, remaining: sorcLv, level: sorcLv };
+      if (wizLv >= 1) out.arcaneRecovery = { used: 0, max: 1, remaining: 1, maxSlotLevels: Math.max(1, Math.ceil(wizLv / 2)), level: wizLv };
+      if (bardLv >= 1) {
+        const dieSides = bardLv >= 15 ? 12 : (bardLv >= 10 ? 10 : (bardLv >= 5 ? 8 : 6));
+        out.bardicInspiration = { used: 0, max: 4, remaining: 4, dieSides, shortRest: bardLv >= 5, level: bardLv };
+      }
+      return Object.keys(out).length > 0 ? out : null;
+    }
+    function toggleSorceryPip(charId, maxPts, ddbUsed, pipIndex) {
+      const st = getFateDice(charId);
+      const curUsed = st.sorceryUsed !== null ? st.sorceryUsed : (ddbUsed || 0);
+      const remBefore = Math.max(0, maxPts - curUsed);
+      const isSpending = pipIndex < remBefore;
+      const nextUsed = isSpending ? Math.min(maxPts, curUsed + 1) : Math.max(0, curUsed - 1);
+      st.sorceryUsed = nextUsed;
+      emitFateDice(charId, st, {
+        kind: isSpending ? 'sorcery' : 'sorcery_restore',
+        remaining: Math.max(0, maxPts - nextUsed),
+        max: maxPts
+      });
+    }
+    function resetSorceryPoints(charId, maxPts) {
+      const st = getFateDice(charId);
+      st.sorceryUsed = 0;
+      emitFateDice(charId, st, { kind: 'sorcery_restore', remaining: maxPts, max: maxPts });
+    }
+    function toggleArcaneRecovery(charId, maxSlotLevels, ddbUsed) {
+      const st = getFateDice(charId);
+      const curUsed = st.arcaneRecoveryUsed !== null ? st.arcaneRecoveryUsed : (ddbUsed || 0);
+      const isSpending = curUsed === 0;
+      st.arcaneRecoveryUsed = isSpending ? 1 : 0;
+      emitFateDice(charId, st, {
+        kind: isSpending ? 'arcane_recovery' : 'arcane_recovery_restore',
+        value: maxSlotLevels,
+        remaining: isSpending ? 0 : 1,
+        max: 1
+      });
+    }
+    function toggleInspirationPip(charId, maxPts, dieSides, ddbUsed, pipIndex) {
+      const st = getFateDice(charId);
+      const curUsed = st.inspirationUsed !== null ? st.inspirationUsed : (ddbUsed || 0);
+      const remBefore = Math.max(0, maxPts - curUsed);
+      const isSpending = pipIndex < remBefore;
+      const nextUsed = isSpending ? Math.min(maxPts, curUsed + 1) : Math.max(0, curUsed - 1);
+      st.inspirationUsed = nextUsed;
+      emitFateDice(charId, st, {
+        kind: isSpending ? 'inspiration' : 'inspiration_restore',
+        value: dieSides,
+        remaining: Math.max(0, maxPts - nextUsed),
+        max: maxPts
+      });
+    }
+    function resetBardicInspiration(charId, maxPts, dieSides) {
+      const st = getFateDice(charId);
+      st.inspirationUsed = 0;
+      emitFateDice(charId, st, { kind: 'inspiration_restore', value: dieSides, remaining: maxPts, max: maxPts });
+    }
+    function rollBardicInspirationDie(charId, dieSides) {
+      const charName = getCharNameById(charId);
+      if (!window.__room) { openRoomModal(); return; }
+      socket.emit('roll_dice', { roller: charName, sides: dieSides || 8, count: 1, modifier: 0, label: `Bardic Inspiration (1d${dieSides || 8})` });
+    }
     function renderFateDiceSection(char) {
       const subText = `${char.subclass || ''} ${char.classSummary || ''}`;
       const isDivination = /divination/i.test(subText);
       const isCalder = /calder/i.test(char.name || '') || String(char.id) === '158702475';
       const hasLucky = Array.isArray(char.feats) && char.feats.some(f => /lucky/i.test(f?.name || ''));
-      if (!isDivination && !hasLucky && !isCalder) return '';
+      const clsRes = getClassResourcesForChar(char);
+      if (!isDivination && !hasLucky && !isCalder && !clsRes) return '';
 
       const id = String(char.id);
       const st = getFateDice(id);
       let html = '';
+
+      if (clsRes && clsRes.sorceryPoints) {
+        const sp = clsRes.sorceryPoints;
+        const usedSp = st.sorceryUsed !== null ? st.sorceryUsed : (sp.used || 0);
+        const remSp = Math.max(0, sp.max - usedSp);
+        const spPips = Array.from({ length: sp.max }, (_, i) => {
+          const isUsed = i >= remSp;
+          return `<button type="button" onclick="toggleSorceryPip('${id}', ${sp.max}, ${sp.used || 0}, ${i})" class="cls-res-pip sorc-pip ${isUsed ? 'is-used' : ''}" title="${isUsed ? 'คลิกเพื่อคืน 1 Sorcery Point' : 'คลิกเพื่อจ่าย 1 Sorcery Point (Metamagic / Font of Magic)'}">${dndIco('flame', 13)}</button>`;
+        }).join('');
+        html += `
+          <div class="fate-box mb-3 p-2.5" style="border-color:#ea580c;">
+            <div class="flex items-center justify-between gap-1 mb-1.5">
+              <span class="text-[10px] uppercase font-bold tracking-wider inline-flex items-center gap-1" style="color:#c2410c;">${dndIco('flame', 12)} SORCERY POINTS (${remSp}/${sp.max})</span>
+              ${usedSp > 0 ? `<button type="button" onclick="resetSorceryPoints('${id}', ${sp.max})" class="btn-ghost text-[9.5px] px-1.5 py-0.5" title="ฟื้น Sorcery Points เต็ม (Long Rest)">ฟื้นเต็ม</button>` : `<span class="text-[9.5px]" style="color:var(--ink-dim);">Long Rest</span>`}
+            </div>
+            <div class="flex flex-wrap items-center gap-1.5">${spPips}</div>
+          </div>`;
+      }
+
+      if (clsRes && clsRes.arcaneRecovery) {
+        const ar = clsRes.arcaneRecovery;
+        const usedAr = st.arcaneRecoveryUsed !== null ? st.arcaneRecoveryUsed : (ar.used || 0);
+        const isReady = usedAr === 0;
+        html += `
+          <div class="fate-box mb-3 p-2.5" style="border-color:#0284c7;">
+            <div class="flex items-center justify-between gap-1 mb-1.5">
+              <span class="text-[10px] uppercase font-bold tracking-wider inline-flex items-center gap-1" style="color:#0369a1;">${dndIco('sparkle', 12)} ARCANE RECOVERY (${isReady ? '1/1' : '0/1'})</span>
+              <span class="text-[9.5px] font-semibold" style="color:var(--ink-dim);">สูงสุด ${ar.maxSlotLevels} Lv. · Short Rest</span>
+            </div>
+            <button type="button" onclick="toggleArcaneRecovery('${id}', ${ar.maxSlotLevels}, ${ar.used || 0})" class="arcane-rec-btn ${isReady ? '' : 'is-used'}">
+              ${isReady ? `ใช้ Arcane Recovery (ฟื้นช่องเวทรวม ${ar.maxSlotLevels} Lv.)` : 'ใช้ไปแล้ว (คลิกคืนหลัง Long Rest)'}
+            </button>
+          </div>`;
+      }
+
+      if (clsRes && clsRes.bardicInspiration) {
+        const bi = clsRes.bardicInspiration;
+        const usedBi = st.inspirationUsed !== null ? st.inspirationUsed : (bi.used || 0);
+        const remBi = Math.max(0, bi.max - usedBi);
+        const biPips = Array.from({ length: bi.max }, (_, i) => {
+          const isUsed = i >= remBi;
+          return `<button type="button" onclick="toggleInspirationPip('${id}', ${bi.max}, ${bi.dieSides}, ${bi.used || 0}, ${i})" class="cls-res-pip bard-pip ${isUsed ? 'is-used' : ''}" title="${isUsed ? 'คลิกเพื่อคืน 1 Bardic Inspiration' : `คลิกเพื่อมอบ 1 Bardic Inspiration (1d${bi.dieSides})`}">♪</button>`;
+        }).join('');
+        html += `
+          <div class="fate-box mb-3 p-2.5" style="border-color:#9333ea;">
+            <div class="flex items-center justify-between gap-1 mb-1.5">
+              <span class="text-[10px] uppercase font-bold tracking-wider inline-flex items-center gap-1" style="color:#7e22ce;">${dndIco('sparkle', 12)} BARDIC INSPIRATION · d${bi.dieSides} (${remBi}/${bi.max})</span>
+              <div class="flex items-center gap-1">
+                <button type="button" onclick="rollBardicInspirationDie('${id}', ${bi.dieSides})" class="btn-ghost text-[9.5px] px-1.5 py-0.5" title="ทอยลูกเต๋า Bardic Inspiration 1d${bi.dieSides}">ทอย d${bi.dieSides}</button>
+                ${usedBi > 0 ? `<button type="button" onclick="resetBardicInspiration('${id}', ${bi.max}, ${bi.dieSides})" class="btn-ghost text-[9.5px] px-1.5 py-0.5" title="ฟื้น Bardic Inspiration เต็ม (${bi.shortRest ? 'Short Rest' : 'Long Rest'})">ฟื้น</button>` : ''}
+              </div>
+            </div>
+            <div class="flex flex-wrap items-center gap-1.5">${biPips}<span class="text-[9.5px] ml-auto" style="color:var(--ink-dim);">${bi.shortRest ? 'Short Rest' : 'Long Rest'}</span></div>
+          </div>`;
+      }
 
       if (isCalder) {
         const maxG = 3;

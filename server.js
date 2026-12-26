@@ -909,9 +909,17 @@ io.on('connection', (socket) => {
             used: !!st.portent[i]?.used
           }))
         : prev.portent;
+      const clampOptInt = (v, maxV) => {
+        if (v === null || v === undefined || v === '') return null;
+        const n = parseInt(v, 10);
+        return Number.isFinite(n) ? Math.max(0, Math.min(maxV, n)) : null;
+      };
       const cleanState = {
         luckyUsed: Math.max(0, Math.min(6, parseInt(st.luckyUsed, 10) || 0)),
         tinkerUsed: Math.max(0, Math.min(3, parseInt(st.tinkerUsed, 10) || 0)),
+        sorceryUsed: clampOptInt(st.sorceryUsed, 20),
+        arcaneRecoveryUsed: clampOptInt(st.arcaneRecoveryUsed, 1),
+        inspirationUsed: clampOptInt(st.inspirationUsed, 10),
         portent: cleanPortent
       };
       map[charId] = cleanState;
