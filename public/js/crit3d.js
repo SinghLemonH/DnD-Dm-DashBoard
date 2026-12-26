@@ -1545,46 +1545,79 @@
     }
 
     dieGroup = new THREE.Group();
-    const coreGeo = new THREE.IcosahedronGeometry(1.05, 0);
-    const coreMat = new THREE.MeshStandardMaterial({
-      color: 0xb91c1c,
-      emissive: 0xff4500,
-      emissiveIntensity: 0.72,
-      roughness: 0.25,
-      metalness: 0.55,
-      flatShading: true
-    });
-    const coreMesh = new THREE.Mesh(coreGeo, coreMat);
-    const coreEdges = new THREE.LineSegments(
-      new THREE.EdgesGeometry(coreGeo),
-      new THREE.LineBasicMaterial({ color: 0xffcc33 })
-    );
-    const coreHolder = new THREE.Group();
-    coreHolder.add(coreMesh, coreEdges);
-    dieGroup.add(coreHolder);
+    const faceGroup = new THREE.Group();
 
-    // วงแหวนเปลวไฟ 2 ชั้น + สะเก็ดไฟโคจร
+    const skinMat = new THREE.MeshStandardMaterial({
+      color: 0x991b1b, emissive: 0x7f1d1d, emissiveIntensity: 0.48,
+      roughness: 0.35, metalness: 0.25
+    });
+    const hornMat = new THREE.MeshStandardMaterial({
+      color: 0x1c1917, emissive: 0x450a0a, emissiveIntensity: 0.35,
+      roughness: 0.3, metalness: 0.55
+    });
+    const eyeGlowMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
+    const mouthInnerMat = new THREE.MeshBasicMaterial({ color: 0x2a0404 });
+    const fangMat = new THREE.MeshStandardMaterial({ color: 0xfef9c3, roughness: 0.2, metalness: 0.1 });
+
+    // Sculpted furious head
+    const skull = new THREE.Mesh(new THREE.SphereGeometry(0.92, 22, 18), skinMat);
+    skull.scale.set(0.95, 1.06, 0.88);
+    faceGroup.add(skull);
+
+    // Twin curved Berserker / Tiefling horns
+    [-1, 1].forEach(side => {
+      const hornCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(side * 0.45, 0.68, 0.18),
+        new THREE.Vector3(side * 0.88, 1.08, 0.05),
+        new THREE.Vector3(side * 1.12, 1.48, -0.22)
+      ]);
+      const horn = new THREE.Mesh(new THREE.TubeGeometry(hornCurve, 18, 0.12, 8, false), hornMat);
+      faceGroup.add(horn);
+
+      // Sharp V-angled angry eyebrows
+      const brow = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.11, 0.18), hornMat);
+      brow.position.set(side * 0.32, 0.34, 0.78);
+      brow.rotation.z = -side * 0.38;
+      faceGroup.add(brow);
+
+      // Blazing furious glowing eyes
+      const eye = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.13, 0.12), eyeGlowMat);
+      eye.position.set(side * 0.32, 0.18, 0.8);
+      eye.rotation.z = -side * 0.28;
+      faceGroup.add(eye);
+    });
+
+    // Roaring fanged mouth (animated jaw opens wide on roar/impact!)
+    const jawGroup = new THREE.Group();
+    jawGroup.position.set(0, -0.34, 0.74);
+    const mouthHole = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.44, 0.18), mouthInnerMat);
+    jawGroup.add(mouthHole);
+    // Upper & lower fangs
+    [-0.26, -0.1, 0.1, 0.26].forEach((fx, idx) => {
+      const topFang = new THREE.Mesh(new THREE.ConeGeometry(idx === 0 || idx === 3 ? 0.075 : 0.055, idx === 0 || idx === 3 ? 0.2 : 0.13, 6), fangMat);
+      topFang.rotation.x = Math.PI;
+      topFang.position.set(fx, 0.14, 0.08);
+      jawGroup.add(topFang);
+
+      const botFang = new THREE.Mesh(new THREE.ConeGeometry(idx === 0 || idx === 3 ? 0.07 : 0.05, idx === 0 || idx === 3 ? 0.18 : 0.11, 6), fangMat);
+      botFang.position.set(fx, -0.14, 0.08);
+      jawGroup.add(botFang);
+    });
+    faceGroup.add(jawGroup);
+    dieGroup.add(faceGroup);
+
+    // วงแหวนเปลวไฟ 2 ชั้นรอบหน้าโกรธ
     const r1 = new THREE.Mesh(
-      new THREE.TorusGeometry(1.32, 0.045, 8, 36),
+      new THREE.TorusGeometry(1.42, 0.048, 8, 36),
       new THREE.MeshBasicMaterial({ color: 0xff6a00 })
     );
     const r2 = new THREE.Mesh(
-      new THREE.TorusGeometry(1.56, 0.032, 8, 36),
+      new THREE.TorusGeometry(1.66, 0.032, 8, 36),
       new THREE.MeshBasicMaterial({ color: 0xffd000 })
     );
-    r1.rotation.x = Math.PI / 2.2;
-    r2.rotation.y = Math.PI / 3;
+    r1.rotation.x = Math.PI / 2.6;
+    r2.rotation.y = Math.PI / 4;
     dieGroup.add(r1, r2);
-
-    const spriteMat = new THREE.SpriteMaterial({
-      map: makeNumberTexture('RAGE', '#fff3c4'),
-      transparent: true,
-      depthTest: false
-    });
-    faceSprite = new THREE.Sprite(spriteMat);
-    faceSprite.scale.set(1.25, 1.25, 1);
-    faceSprite.position.set(0, 0, 1.38);
-    dieGroup.add(faceSprite);
     threeScene.add(dieGroup);
 
     const stage = document.getElementById('crit-alert-stage');
@@ -1601,26 +1634,25 @@
 
     function tick(now) {
       const elapsed = (now - start) / 1000;
-      coreHolder.rotation.x += 0.045;
-      coreHolder.rotation.y += 0.065;
       r1.rotation.z += 0.055;
-      r2.rotation.z -= 0.04;
+      r2.rotation.z -= 0.042;
       r2.rotation.x += 0.02;
 
-      // จังหวะช้าๆ สมูทๆ เห็นชัดทุกเฟรม:
-      // 1) 0 -> 0.42s: ง้างถอยหลังชาร์จพลัง (ให้จอ fade-in + GPU พร้อมก่อน)
-      // 2) 0.42 -> 0.84s: พุ่งเข้ากระแทกจอหนักๆ แบบ smooth ease-in
-      // 3) 0.84s+: กระแทก -> รอยช้ำทุบพื้น + เสียงทุบ + เด้งถอยกลับเนียนๆ
+      // หน้าโกรธคำรามสั่นระริก + ปากอ้ากว้างตอนพุ่งชนจอ
       if (elapsed < 0.42) {
         const t = elapsed / 0.42;
         const easeOut = 1 - Math.pow(1 - t, 2);
-        dieGroup.position.z = -1.6 - 1.6 * easeOut;
-        dieGroup.scale.setScalar(0.45 + 0.32 * easeOut);
+        dieGroup.position.z = -1.6 - 1.5 * easeOut;
+        dieGroup.scale.setScalar(0.5 + 0.3 * easeOut);
+        faceGroup.rotation.y = Math.sin(elapsed * 22) * 0.08;
+        jawGroup.scale.y = 0.65 + 0.35 * t;
       } else if (elapsed < 0.84) {
         const t = (elapsed - 0.42) / 0.42;
         const easeIn = t * t;
-        dieGroup.position.z = -3.2 + 4.25 * easeIn;
-        dieGroup.scale.setScalar(0.77 + 0.31 * easeIn);
+        dieGroup.position.z = -3.1 + 4.15 * easeIn;
+        dieGroup.scale.setScalar(0.8 + 0.3 * easeIn);
+        faceGroup.rotation.y = Math.sin(elapsed * 45) * 0.1;
+        jawGroup.scale.y = 1.0 + 0.45 * easeIn;
       } else {
         if (!impactFired) {
           impactFired = true;
@@ -1631,10 +1663,14 @@
         const recoil = Math.min(1, after / 0.62);
         const easeOut = 1 - Math.pow(1 - recoil, 3);
         dieGroup.position.z = 1.05 * (1 - easeOut);
-        dieGroup.scale.setScalar(1.08 - 0.16 * easeOut + Math.sin(after * 8) * 0.025);
+        dieGroup.scale.setScalar(1.1 - 0.14 * easeOut + Math.sin(after * 9) * 0.025);
+        // Roaring head shake & jaw roar pulse
+        const roarShake = Math.exp(-after * 1.4) * 0.14;
+        faceGroup.rotation.y = Math.sin(after * 34) * roarShake + Math.sin(after * 2.2) * 0.18;
+        faceGroup.rotation.z = Math.cos(after * 28) * roarShake * 0.5;
+        jawGroup.scale.y = 1.15 + Math.sin(after * 22) * 0.18 * Math.exp(-after * 0.9);
       }
 
-      faceSprite.material.opacity = elapsed > 0.92 ? Math.min(1, (elapsed - 0.92) * 3) : 0;
       threeRenderer.render(threeScene, threeCam);
       critAnimId = requestAnimationFrame(tick);
     }
@@ -1918,35 +1954,109 @@
     }
 
     dieGroup = new THREE.Group();
-    const coreGeo = isSurge ? new THREE.OctahedronGeometry(1.05, 0) : new THREE.DodecahedronGeometry(0.95, 0);
-    const coreColor = isSurge ? 0xca8a04 : 0x059669;
-    const edgeColor = isSurge ? 0xfef08a : 0x6ee7b7;
-    const coreMat = new THREE.MeshStandardMaterial({
-      color: coreColor, emissive: coreColor, emissiveIntensity: 0.55,
-      roughness: 0.22, metalness: 0.72, flatShading: true
-    });
     const coreHolder = new THREE.Group();
-    coreHolder.add(
-      new THREE.Mesh(coreGeo, coreMat),
-      new THREE.LineSegments(new THREE.EdgesGeometry(coreGeo), new THREE.LineBasicMaterial({ color: edgeColor }))
-    );
-    dieGroup.add(coreHolder);
+    let ring;
+    let surgeShockRing = null;
 
-    const ring = new THREE.Mesh(
-      new THREE.TorusGeometry(1.36, 0.04, 8, 36),
-      new THREE.MeshBasicMaterial({ color: edgeColor })
-    );
-    ring.rotation.x = Math.PI / 2.2;
-    dieGroup.add(ring);
+    if (isSurge) {
+      // Sculpted 3D Champion War Greatsword plunging down and stabbing straight into the screen!
+      const steelMat = new THREE.MeshStandardMaterial({
+        color: 0xe2e8f0, emissive: 0x94a3b8, emissiveIntensity: 0.25,
+        metalness: 0.92, roughness: 0.16
+      });
+      const goldMat = new THREE.MeshStandardMaterial({
+        color: 0xfbbf24, emissive: 0xd97706, emissiveIntensity: 0.45,
+        metalness: 0.88, roughness: 0.18
+      });
+      const gripMat = new THREE.MeshStandardMaterial({
+        color: 0x451a03, roughness: 0.8, metalness: 0.1
+      });
+      const edgeGlowMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
 
-    const spriteMat = new THREE.SpriteMaterial({
-      map: makeNumberTexture(isSurge ? 'SURGE' : 'WIND', isSurge ? '#fef9c3' : '#d1fae5'),
-      transparent: true, depthTest: false
-    });
-    faceSprite = new THREE.Sprite(spriteMat);
-    faceSprite.scale.set(1.22, 1.22, 1);
-    faceSprite.position.set(0, 0, 1.38);
-    dieGroup.add(faceSprite);
+      // Broad gleaming greatsword blade (pointing DOWN to stab into the screen)
+      const blade = new THREE.Mesh(new THREE.BoxGeometry(0.32, 1.95, 0.075), steelMat);
+      blade.position.set(0, -0.35, 0);
+      coreHolder.add(blade);
+
+      // Glowing golden central fuller ridge
+      const fuller = new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.75, 0.095), edgeGlowMat);
+      fuller.position.set(0, -0.3, 0);
+      coreHolder.add(fuller);
+
+      // Sharp greatsword tip pointing downward
+      const tip = new THREE.Mesh(new THREE.ConeGeometry(0.225, 0.56, 4), steelMat);
+      tip.rotation.x = Math.PI;
+      tip.rotation.y = Math.PI / 4;
+      tip.position.set(0, -1.6, 0);
+      coreHolder.add(tip);
+
+      // Ornate golden winged crossguard
+      const guard = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.18, 0.18), goldMat);
+      guard.position.set(0, 0.62, 0);
+      coreHolder.add(guard);
+      const guardGem = new THREE.Mesh(new THREE.OctahedronGeometry(0.16, 0), edgeGlowMat);
+      guardGem.position.set(0, 0.62, 0.11);
+      coreHolder.add(guardGem);
+
+      // Leather-wrapped two-handed grip + faceted golden pommel
+      const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.095, 0.72, 10), gripMat);
+      grip.position.set(0, 1.06, 0);
+      coreHolder.add(grip);
+
+      const pommel = new THREE.Mesh(new THREE.OctahedronGeometry(0.18, 0), goldMat);
+      pommel.position.set(0, 1.48, 0);
+      coreHolder.add(pommel);
+
+      // Tilt blade dramatically so it stabs diagonally into the center of the screen!
+      coreHolder.rotation.z = -0.28;
+      coreHolder.rotation.x = 0.22;
+      dieGroup.add(coreHolder);
+
+      ring = new THREE.Mesh(
+        new THREE.TorusGeometry(1.1, 0.042, 8, 40),
+        new THREE.MeshBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0 })
+      );
+      ring.rotation.x = Math.PI / 2.2;
+      ring.position.set(-0.35, -0.95, 0.25);
+      dieGroup.add(ring);
+
+      surgeShockRing = new THREE.Mesh(
+        new THREE.TorusGeometry(0.65, 0.075, 10, 44),
+        new THREE.MeshBasicMaterial({ color: 0xfbbf24, transparent: true, opacity: 0 })
+      );
+      surgeShockRing.position.set(-0.35, -0.95, 0.35);
+      dieGroup.add(surgeShockRing);
+      faceSprite = null;
+    } else {
+      const coreGeo = new THREE.DodecahedronGeometry(0.95, 0);
+      const coreColor = 0x059669;
+      const edgeColor = 0x6ee7b7;
+      const coreMat = new THREE.MeshStandardMaterial({
+        color: coreColor, emissive: coreColor, emissiveIntensity: 0.55,
+        roughness: 0.22, metalness: 0.72, flatShading: true
+      });
+      coreHolder.add(
+        new THREE.Mesh(coreGeo, coreMat),
+        new THREE.LineSegments(new THREE.EdgesGeometry(coreGeo), new THREE.LineBasicMaterial({ color: edgeColor }))
+      );
+      dieGroup.add(coreHolder);
+
+      ring = new THREE.Mesh(
+        new THREE.TorusGeometry(1.36, 0.04, 8, 36),
+        new THREE.MeshBasicMaterial({ color: edgeColor })
+      );
+      ring.rotation.x = Math.PI / 2.2;
+      dieGroup.add(ring);
+
+      const spriteMat = new THREE.SpriteMaterial({
+        map: makeNumberTexture('WIND', '#d1fae5'),
+        transparent: true, depthTest: false
+      });
+      faceSprite = new THREE.Sprite(spriteMat);
+      faceSprite.scale.set(1.22, 1.22, 1);
+      faceSprite.position.set(0, 0, 1.38);
+      dieGroup.add(faceSprite);
+    }
     threeScene.add(dieGroup);
 
     const stage = document.getElementById('crit-alert-stage');
@@ -1957,26 +2067,24 @@
 
     const start = performance.now();
     let impactFired = false;
-    if (isSurge) dieGroup.position.z = -1.8;
 
     function tick(now) {
       const elapsed = (now - start) / 1000;
-      coreHolder.rotation.y += isSurge ? 0.075 : 0.035;
-      coreHolder.rotation.x += isSurge ? 0.045 : 0.02;
-      ring.rotation.z += isSurge ? 0.065 : -0.04;
 
       if (isSurge) {
-        // จังหวะช้าๆ สมูทๆ เห็นชัดทุกเฟรม: ง้างชาร์จ (0 -> 0.40s) -> พุ่งกระแทกจอ (0.40 -> 0.80s) -> จอแตก + เสียงทุบ & War Horn -> เด้งถอยกลับเนียนๆ
-        if (elapsed < 0.40) {
-          const t = elapsed / 0.40;
+        // 1) 0 -> 0.36s: ชูดาบใหญ่ขึ้นสูงเหนือจอพร้อมง้างแทง
+        // 2) 0.36 -> 0.68s: พุ่งปักลงมากลางจอเต็มแรง!
+        // 3) 0.68s+: ปักจึก! จอแตก + เสียงทุบ & War Horn + ดาบสั่นสะเทือนค้างปักจอ!
+        if (elapsed < 0.36) {
+          const t = elapsed / 0.36;
           const easeOut = 1 - Math.pow(1 - t, 2);
-          dieGroup.position.z = -1.6 - 1.6 * easeOut;
-          dieGroup.scale.setScalar(0.45 + 0.32 * easeOut);
-        } else if (elapsed < 0.80) {
-          const t = (elapsed - 0.40) / 0.40;
-          const easeIn = t * t;
-          dieGroup.position.z = -3.2 + 4.25 * easeIn;
-          dieGroup.scale.setScalar(0.77 + 0.31 * easeIn);
+          coreHolder.position.set(0.65, 2.4 - 0.35 * easeOut, -0.8);
+          dieGroup.scale.setScalar(0.85 + 0.15 * easeOut);
+        } else if (elapsed < 0.68) {
+          const t = (elapsed - 0.36) / 0.32;
+          const easeIn = t * t * t;
+          coreHolder.position.set(0.65 * (1 - easeIn) + 0.08 * easeIn, 2.05 * (1 - easeIn) + 0.18 * easeIn, -0.8 + 1.25 * easeIn);
+          dieGroup.scale.setScalar(1.0 + 0.08 * easeIn);
         } else {
           if (!impactFired) {
             impactFired = true;
@@ -1984,14 +2092,26 @@
             triggerUiStompQuake();
             playActionSurgeSound(soundEnabled);
           }
-          const after = elapsed - 0.80;
-          const recoil = Math.min(1, after / 0.60);
-          const easeOut = 1 - Math.pow(1 - recoil, 3);
-          dieGroup.position.z = 1.05 * (1 - easeOut);
-          dieGroup.scale.setScalar(1.08 - 0.16 * easeOut + Math.sin(after * 7) * 0.025);
+          const after = elapsed - 0.68;
+          // Heavy metallic impact vibration while blade remains stabbed into screen!
+          const vibDecay = Math.exp(-after * 4.2);
+          const vib = Math.sin(after * 55) * 0.065 * vibDecay;
+          coreHolder.position.set(0.08 + vib, 0.18, 0.45);
+          coreHolder.rotation.z = -0.28 + Math.sin(after * 48) * 0.055 * vibDecay;
+          coreHolder.rotation.y = Math.sin(after * 1.4) * 0.14;
+
+          ring.rotation.z += 0.04;
+          ring.material.opacity = Math.min(0.85, after * 2.5);
+          if (surgeShockRing) {
+            const st = Math.min(1, after / 0.65);
+            surgeShockRing.scale.setScalar(0.6 + st * 2.9);
+            surgeShockRing.material.opacity = Math.max(0, 0.95 * (1 - st));
+          }
         }
-        faceSprite.material.opacity = elapsed > 0.88 ? Math.min(1, (elapsed - 0.88) * 3) : 0;
       } else {
+        coreHolder.rotation.y += 0.035;
+        coreHolder.rotation.x += 0.02;
+        ring.rotation.z -= 0.04;
         const pop = elapsed < 0.26
           ? 0.25 + 0.92 * Math.sin((elapsed / 0.26) * (Math.PI / 2))
           : 1.02 + Math.sin(elapsed * 4) * 0.04;
