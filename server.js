@@ -256,7 +256,9 @@ app.use('/api/campaign', campaignRoutes.router);
 //       ห้องไหนไม่รู้รหัส ก็จะไม่เห็นรอยทอยของห้องอื่นเลย (Socket.IO room ทำหน้าที่กันรั่วให้)
 const ddbLog = [];
 const dashboardLogsByRoom = new Map(); // roomCode -> array of entries
+const diceLogClearedAtByRoom = new Map(); // roomCode -> timestamp ms (ซ่อนรอยทอยเก่าก่อนเวลากดเคลียร์)
 const MAX_DICE_LOG = 50;
+const DDB_ROLL_MAX_AGE_MS = 8 * 60 * 60 * 1000; // ซ่อนรอยทอยเก่าจากวันก่อน (เกิน 8 ชม.) อัตโนมัติ
 const seenDdbRollIds = new Set();
 let ddbGameLogInitialized = false;
 
@@ -265,9 +267,15 @@ function getRoomDashboardLog(room) {
   return dashboardLogsByRoom.get(room);
 }
 
-// รวม log ของห้อง (ที่กดทอยเอง) + log กลางจาก D&D Beyond (แคมเปญเดียวกันทุกห้อง) เรียงตามเวลา
+// รวม log ของห้อง (ที่กดทอยเอง) + log กลางจาก D&D Beyond (เฉพาะวันนี้/หลังเวลากดเคลียร์) เรียงตามเวลา
 function combinedLogForRoom(room) {
-  const merged = [...ddbLog, ...getRoomDashboardLog(room)];
+  const clearedAt = diceLogClearedAtByRoom.get(room) || 0;
+  const minTime = Math.max(clearedAt, Date.now() - DDB_ROLL_MAX_AGE_MS);
+  const recentDdb = ddbLog.filter(e => {
+    const t = new Date(e.time).getTime();
+    return Number.isFinite(t) && t >= minTime;
+  });
+  const merged = [...recentDdb, ...getRoomDashboardLog(room)];
   merged.sort((a, b) => new Date(a.time) - new Date(b.time));
   return merged.slice(-MAX_DICE_LOG);
 }
@@ -488,13 +496,13 @@ io.on('connection', (socket) => {
     }
   });
 
-  // DM กด "เคลียร์" หน้าประวัติทอยเต๋า — ลบเฉพาะรอยที่ DM กดทอยเองในห้องนี้เท่านั้น
-  // ไม่กระทบห้องอื่น และไม่ลบรอยที่ sync จาก D&D Beyond (ddbLog แยกเก็บต่างหาก ห้ามลบ)
+  // DM กด "เคลียร์" หน้าประวัติทอยเต๋า — เคลียร์ทั้งรอยทอยในเว็บและซ่อนรอยเก่าจาก D&D Beyond ก่อนเวลานี้ในห้องนี้
   socket.on('clear_dice_log', () => {
     try {
       const room = socket.data.room;
       if (!room) return;
       dashboardLogsByRoom.set(room, []);
+      diceLogClearedAtByRoom.set(room, Date.now());
       io.to(room).emit('dice_log_init', combinedLogForRoom(room));
     } catch (e) {
       console.error('Error handling clear_dice_log:', e.message);
