@@ -1402,6 +1402,9 @@ const socket = io();
         window.Crit3D.showNamedSpellCast({ ...payload, soundEnabled: isSoundEnabled() });
       }
       if (window.__lastCharacters) renderCharacters(window.__lastCharacters);
+      if (/find\s+familiar/i.test(payload.spellName)) {
+        setTimeout(() => openFamiliarPickerModal(id), 550);
+      }
     }
     function clearActiveSpell(charId) {
       const id = String(charId);
@@ -1697,6 +1700,306 @@ const socket = io();
     }
     socket.on('shield_buff_init', (map) => {
       shieldBuffMap = (map && typeof map === 'object') ? { ...map } : {};
+      if (window.__lastCharacters) renderCharacters(window.__lastCharacters);
+    });
+
+    // ============================================================
+    // 🦉 Find Familiar (D&D 5e Core Rules — 15 PHB Familiars)
+    // ============================================================
+    let familiarMap = {}; // { [charId]: { familiarId, spiritType, customName } }
+    window.__famPickerSpirit = 'Fey';
+
+    function getFamiliarList() {
+      return (window.CharacterAbilities && Array.isArray(window.CharacterAbilities.FAMILIAR_DB))
+        ? window.CharacterAbilities.FAMILIAR_DB : [];
+    }
+    function getFamiliarById(famId) {
+      return getFamiliarList().find(f => f.id === String(famId || '').toLowerCase()) || null;
+    }
+    function hasFindFamiliarSpell(char) {
+      if (!char) return false;
+      const id = String(char.id);
+      if (familiarMap[id]) return true;
+      return Array.isArray(char.spells) && char.spells.some(s => /find\s+familiar/i.test(s?.name || ''));
+    }
+    function formatStatMod(score) {
+      const m = Math.floor(((Number(score) || 10) - 10) / 2);
+      return m >= 0 ? `+${m}` : `${m}`;
+    }
+    function spiritBadgeStyle(spiritType) {
+      if (spiritType === 'Celestial') return 'border-color:#d97706;background:rgba(245,158,11,0.16);color:#b45309;';
+      if (spiritType === 'Fiend') return 'border-color:#dc2626;background:rgba(220,38,38,0.14);color:#b91c1c;';
+      return 'border-color:#7c3aed;background:rgba(124,58,237,0.14);color:#6d28d9;';
+    }
+
+    function selectFamiliarForChar(charId, famId) {
+      const id = String(charId);
+      const nameInput = document.getElementById('fam-custom-name-input');
+      const customName = nameInput ? nameInput.value.trim().slice(0, 40) : (familiarMap[id]?.customName || '');
+      const spiritType = window.__famPickerSpirit || familiarMap[id]?.spiritType || 'Fey';
+      familiarMap[id] = { familiarId: famId, spiritType, customName };
+      if (window.__room) {
+        socket.emit('familiar_update', { charId: id, familiarId: famId, spiritType, customName });
+      }
+      window.__statModalBackAction = null;
+      closeStatModal();
+      if (window.__lastCharacters) renderCharacters(window.__lastCharacters);
+    }
+
+    function dismissFamiliar(charId) {
+      const id = String(charId);
+      delete familiarMap[id];
+      if (window.__room) {
+        socket.emit('familiar_update', { charId: id, dismiss: true });
+      }
+      if (window.__lastCharacters) renderCharacters(window.__lastCharacters);
+    }
+
+    function setFamiliarPickerSpirit(spirit) {
+      window.__famPickerSpirit = spirit;
+      document.querySelectorAll('.fam-spirit-btn').forEach(btn => {
+        btn.classList.toggle('is-active', btn.getAttribute('data-spirit') === spirit);
+      });
+    }
+
+    function addFamiliarToTracker(charId) {
+      const id = String(charId);
+      const st = familiarMap[id];
+      if (!st) return;
+      const fam = getFamiliarById(st.familiarId);
+      if (!fam) return;
+      const char = (window.__lastCharacters || []).find(c => String(c.id) === id);
+      const ownerShort = char ? String(char.name || '').split(' ')[0] : 'Caster';
+      const famLabel = st.customName
+        ? `${st.customName} (${fam.name})`
+        : `${ownerShort}'s ${fam.name}`;
+      const dexMod = Math.floor(((fam.stats.dex || 10) - 10) / 2);
+      const initRoll = Math.floor(Math.random() * 20) + 1 + dexMod;
+      const existingIdx = combatants.findIndex(c => c.refId === `fam-${id}`);
+      if (existingIdx >= 0) {
+        combatants[existingIdx].name = famLabel;
+        combatants[existingIdx].avatarUrl = fam.img;
+        combatants[existingIdx].maxHp = fam.hp;
+        combatants[existingIdx].hp = fam.hp;
+        combatants[existingIdx].isDown = false;
+        combatants[existingIdx].isDead = false;
+      } else {
+        combatants.push({
+          id: 'fam-' + id + '-' + Date.now(),
+          refId: 'fam-' + id,
+          type: 'player',
+          name: famLabel,
+          avatarUrl: fam.img,
+          initiative: initRoll,
+          maxHp: fam.hp,
+          hp: fam.hp,
+          conditions: [],
+          deathSaves: { success: 0, fail: 0 },
+          deathSaveSource: 'none',
+          isDead: false,
+          isDown: false,
+          advState: null
+        });
+      }
+      persistTracker();
+      renderInitiative();
+      const trackerEl = document.getElementById('initiative-list');
+      if (trackerEl) trackerEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+
+    function openFamiliarPickerModal(charId) {
+      const id = String(charId);
+      const char = (window.__lastCharacters || []).find(c => String(c.id) === id);
+      const cur = familiarMap[id];
+      const isEn = window.__descLang === 'en';
+      window.__famPickerSpirit = (cur && cur.spiritType) || 'Fey';
+      window.__statModalBackAction = null;
+
+      const esc = (s) => String(s || '').replace(/[&<>"']/g, ch => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[ch]));
+      const fams = getFamiliarList();
+      const rules = (window.CharacterAbilities && window.CharacterAbilities.FIND_FAMILIAR_RULES) || { th: [], en: [] };
+      const ruleList = isEn ? rules.en : rules.th;
+
+      const spiritBtns = ['Fey', 'Celestial', 'Fiend'].map(sp => `
+        <button type="button" data-spirit="${sp}" onclick="setFamiliarPickerSpirit('${sp}')" class="fam-spirit-btn ${window.__famPickerSpirit === sp ? 'is-active' : ''}">${sp}</button>
+      `).join('');
+
+      const cardsHtml = fams.map(f => {
+        const isSelected = cur && cur.familiarId === f.id;
+        const hl = isEn ? f.highlightEn : f.highlightTh;
+        return `
+          <div class="fam-pick-card ${isSelected ? 'is-selected' : ''}">
+            <div class="fam-pick-img-wrap" onclick="openFamiliarStatModal('${id}', '${f.id}', true)" title="${isEn ? 'Click to view 5e Stat Block' : 'คลิกดูรายละเอียด Stat 5e เต็ม'}">
+              <img src="${esc(f.img)}" alt="${esc(f.name)}" loading="lazy" />
+              <span class="fam-pick-stat-chip">AC ${f.ac} · HP ${f.hp}</span>
+            </div>
+            <div class="p-2 flex flex-col gap-1 flex-1">
+              <div class="flex items-baseline justify-between gap-1">
+                <span class="font-bold text-xs" style="color:var(--ink);">${esc(f.name)}</span>
+                <span class="text-[10px]" style="color:var(--ink-dim);">${esc(f.nameTh)}</span>
+              </div>
+              <div class="text-[10px] mono" style="color:var(--arcane);">${esc(f.speed)}</div>
+              <div class="text-[10.5px] leading-snug flex-1" style="color:var(--ink-dim);">${esc(hl)}</div>
+              <div class="flex items-center gap-1 pt-1.5 mt-auto">
+                <button type="button" onclick="selectFamiliarForChar('${id}', '${f.id}')" class="btn ${isSelected ? 'btn-arcane' : 'btn-violet'} flex-1 py-1 text-[10.5px]">${isSelected ? (isEn ? 'Active' : 'ใช้อยู่') : (isEn ? 'Summon' : 'เลือกตัวนี้')}</button>
+                <button type="button" onclick="openFamiliarStatModal('${id}', '${f.id}', true)" class="btn-ghost px-2 py-1 text-[10px]" title="ดู Stat 5e เต็ม">Stat</button>
+              </div>
+            </div>
+          </div>`;
+      }).join('');
+
+      document.getElementById('stat-modal-title').innerHTML = `${dndIco('sparkle', 16)} Find Familiar · ${esc(char ? char.name : 'Caster')}`;
+      document.getElementById('stat-modal-body').innerHTML = `
+        <div class="space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-lg" style="background:var(--bg-inset); border:1px solid var(--border);">
+            <div class="flex items-center gap-1.5 flex-wrap">
+              <span class="text-[11px] font-bold uppercase" style="color:var(--ink-dim);">${isEn ? 'Spirit Type:' : 'ประเภทวิญญาณ:'}</span>
+              ${spiritBtns}
+            </div>
+            <input id="fam-custom-name-input" type="text" maxlength="40" value="${esc(cur?.customName || '')}" placeholder="${isEn ? 'Custom name (optional)...' : 'ตั้งชื่อสัตว์เลี้ยง (ไม่บังคับ)...'}" class="px-2.5 py-1 text-xs rounded" style="min-width:170px; background:var(--surface); border:1px solid var(--border); color:var(--ink);" />
+          </div>
+
+          <div class="fam-picker-grid">${cardsHtml}</div>
+
+          <div class="p-3 rounded-lg text-xs space-y-1" style="background:var(--bg-inset); border:1px solid var(--border);">
+            <div class="font-bold uppercase tracking-wider text-[11px] mb-1" style="color:var(--arcane);">${isEn ? 'Find Familiar Core Rules (D&D 5e)' : 'กติกาหลักของเวท Find Familiar (D&D 5e Core Rules)'}</div>
+            ${ruleList.map(r => `<div class="leading-relaxed" style="color:var(--ink-dim);">• ${esc(r)}</div>`).join('')}
+          </div>
+        </div>`;
+      document.getElementById('stat-modal-backdrop').classList.remove('hidden');
+    }
+
+    function openFamiliarStatModal(charId, famId, fromPicker = false) {
+      const id = String(charId);
+      const fam = getFamiliarById(famId);
+      if (!fam) return;
+      const cur = familiarMap[id];
+      const spiritType = (fromPicker ? window.__famPickerSpirit : (cur && cur.spiritType)) || 'Fey';
+      const isEn = window.__descLang === 'en';
+      const esc = (s) => String(s || '').replace(/[&<>"']/g, ch => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[ch]));
+      const rules = (window.CharacterAbilities && window.CharacterAbilities.FIND_FAMILIAR_RULES) || { th: [], en: [] };
+      const ruleList = isEn ? rules.en : rules.th;
+
+      window.__statModalBackAction = fromPicker ? () => openFamiliarPickerModal(id) : null;
+
+      const statKeys = [
+        ['STR', fam.stats.str], ['DEX', fam.stats.dex], ['CON', fam.stats.con],
+        ['INT', fam.stats.int], ['WIS', fam.stats.wis], ['CHA', fam.stats.cha]
+      ];
+      const statsGridHtml = statKeys.map(([k, v]) => `
+        <div class="p-1.5 rounded text-center" style="background:var(--surface); border:1px solid var(--border);">
+          <div class="text-[9.5px] font-bold uppercase" style="color:var(--ink-dim);">${k}</div>
+          <div class="mono font-bold text-xs" style="color:var(--ink);">${v} <span class="text-[10px]" style="color:var(--arcane);">(${formatStatMod(v)})</span></div>
+        </div>`).join('');
+
+      const traitsHtml = fam.traits.length > 0
+        ? fam.traits.map(t => `
+            <div class="p-2 rounded" style="background:var(--surface); border:1px solid var(--border);">
+              <div class="font-bold text-xs mb-0.5" style="color:var(--ink);">${esc(t.name)}</div>
+              <div class="text-xs leading-relaxed" style="color:var(--ink-dim);">${esc(isEn ? t.descEn : t.descTh)}</div>
+            </div>`).join('')
+        : `<div class="text-xs italic" style="color:var(--ink-dim);">${isEn ? 'No special racial traits.' : 'ไม่มีสกิลติดตัวพิเศษ'}</div>`;
+
+      const actionsHtml = fam.actions.length > 0
+        ? fam.actions.map(a => `
+            <div class="p-2 rounded" style="background:var(--surface); border:1px solid var(--border);">
+              <div class="font-bold text-xs mb-0.5" style="color:var(--ink);">${esc(a.name)}</div>
+              <div class="text-xs leading-relaxed" style="color:var(--ink-dim);">${esc(isEn ? a.descEn : a.descTh)}</div>
+            </div>`).join('')
+        : `<div class="text-xs italic" style="color:var(--ink-dim);">${isEn ? 'No attack actions. Can use Help, Dash, Disengage, Dodge, Hide, or Deliver Touch Spells.' : 'ไม่มีท่าโจมตี (ใช้ Help, Dash, Disengage, Dodge, Hide หรือส่งเวทระยะ Touch ได้)'}</div>`;
+
+      const footerBtns = fromPicker
+        ? `<button type="button" onclick="selectFamiliarForChar('${id}', '${fam.id}')" class="btn btn-violet px-4 py-1.5 text-xs">${isEn ? 'Summon This Familiar' : 'เลือกอัญเชิญตัวนี้'}</button>`
+        : `<div class="flex flex-wrap gap-2">
+             <button type="button" onclick="addFamiliarToTracker('${id}'); closeStatModal();" class="btn btn-arcane px-3 py-1.5 text-xs">+ ${isEn ? 'Add to Initiative' : 'เพิ่มลง Initiative Tracker'}</button>
+             <button type="button" onclick="openFamiliarPickerModal('${id}')" class="btn-ghost px-3 py-1.5 text-xs">${isEn ? 'Change Form' : 'เปลี่ยนร่างสัตว์'}</button>
+           </div>`;
+
+      document.getElementById('stat-modal-title').innerHTML = `${esc(fam.name)} · ${esc(fam.nameTh)}`;
+      document.getElementById('stat-modal-body').innerHTML = `
+        <div class="space-y-3">
+          <div class="flex flex-col sm:flex-row gap-3 items-start p-3 rounded-lg" style="background:var(--bg-inset); border:1px solid var(--border);">
+            <img src="${esc(fam.img)}" alt="${esc(fam.name)}" class="w-24 h-24 rounded-lg object-cover shrink-0" style="border:2px solid var(--gold);" />
+            <div class="flex-1 min-w-0 space-y-1.5">
+              <div class="flex flex-wrap items-center gap-1.5">
+                <span class="text-sm font-bold" style="color:var(--ink);">${esc(fam.name)} (${esc(fam.nameTh)})</span>
+                <span class="text-[10px] font-bold px-2 py-0.5 rounded border" style="${spiritBadgeStyle(spiritType)}">${esc(fam.size)} ${esc(spiritType)}</span>
+              </div>
+              <div class="flex flex-wrap gap-x-4 gap-y-1 text-xs">
+                <span><strong style="color:var(--ink-dim);">AC:</strong> <span class="mono font-bold">${fam.ac}</span></span>
+                <span><strong style="color:var(--ink-dim);">HP:</strong> <span class="mono font-bold">${fam.hp}</span> <span class="text-[11px]" style="color:var(--ink-dim);">(${esc(fam.hitDice)})</span></span>
+                <span><strong style="color:var(--ink-dim);">Speed:</strong> <span class="mono font-bold">${esc(fam.speed)}</span></span>
+              </div>
+              <div class="text-xs"><strong style="color:var(--ink-dim);">Skills:</strong> ${esc(fam.skills)}</div>
+              <div class="text-xs"><strong style="color:var(--ink-dim);">Senses:</strong> ${esc(fam.senses)}</div>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-3 sm:grid-cols-6 gap-1.5">${statsGridHtml}</div>
+
+          <div class="space-y-1.5">
+            <div class="text-[11px] font-bold uppercase tracking-wider" style="color:var(--arcane);">${isEn ? 'Traits' : 'ความสามารถติดตัว (Traits)'}</div>
+            ${traitsHtml}
+          </div>
+
+          <div class="space-y-1.5">
+            <div class="text-[11px] font-bold uppercase tracking-wider" style="color:var(--rose);">${isEn ? 'Actions (5e Stat Block)' : 'แอคชัน (Actions)'}</div>
+            ${actionsHtml}
+          </div>
+
+          <div class="p-2.5 rounded-lg text-xs space-y-1" style="background:var(--bg-inset); border:1px solid var(--border);">
+            <div class="font-bold uppercase tracking-wider text-[10.5px]" style="color:var(--violet);">${isEn ? 'Find Familiar Rules Reminder' : 'กติกา Find Familiar (5e Core Rules)'}</div>
+            ${ruleList.map(r => `<div class="leading-snug" style="color:var(--ink-dim);">• ${esc(r)}</div>`).join('')}
+          </div>
+
+          <div class="flex items-center justify-end pt-1">${footerBtns}</div>
+        </div>`;
+      document.getElementById('stat-modal-backdrop').classList.remove('hidden');
+    }
+
+    function renderFamiliarSection(char) {
+      if (!hasFindFamiliarSpell(char)) return '';
+      const id = String(char.id);
+      const cur = familiarMap[id];
+      const fam = cur ? getFamiliarById(cur.familiarId) : null;
+      const esc = (s) => String(s || '').replace(/[&<>"']/g, ch => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[ch]));
+
+      if (!fam) {
+        return `
+          <div class="familiar-box mb-3 p-2.5">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-[10px] uppercase font-bold tracking-wider inline-flex items-center gap-1" style="color:#0f766e;">${dndIco('sparkle', 12)} FIND FAMILIAR</span>
+              <button type="button" onclick="openFamiliarPickerModal('${id}')" class="btn btn-arcane px-2 py-0.5 text-[10.5px]">เลือกสัตว์อัญเชิญ (15 ตัว)</button>
+            </div>
+          </div>`;
+      }
+
+      const displayName = cur.customName ? `${cur.customName} (${fam.name})` : `${fam.name} · ${fam.nameTh}`;
+      return `
+        <div class="familiar-box is-active mb-3 p-2.5">
+          <div class="flex items-center gap-2.5">
+            <button type="button" onclick="openFamiliarStatModal('${id}', '${fam.id}', false)" class="fam-avatar-btn shrink-0" title="คลิกเพื่อดู Stat 5e เต็ม">
+              <img src="${esc(fam.img)}" alt="${esc(fam.name)}" />
+            </button>
+            <div class="min-w-0 flex-1">
+              <div class="flex items-center gap-1 flex-wrap">
+                <button type="button" onclick="openFamiliarStatModal('${id}', '${fam.id}', false)" class="text-xs font-bold truncate hover:underline text-left" style="color:var(--ink);">${esc(displayName)}</button>
+                <span class="text-[9px] font-bold px-1.5 py-0 rounded border shrink-0" style="${spiritBadgeStyle(cur.spiritType)}">${esc(cur.spiritType)}</span>
+              </div>
+              <div class="text-[10px] mono mt-0.5 truncate" style="color:var(--ink-dim);">AC ${fam.ac} · HP ${fam.hp} · ${esc(fam.speed)}</div>
+            </div>
+          </div>
+          <div class="flex items-center gap-1 mt-2 pt-1.5 border-t" style="border-color:rgba(15,118,110,0.22);">
+            <button type="button" onclick="openFamiliarStatModal('${id}', '${fam.id}', false)" class="btn-ghost flex-1 py-0.5 text-[10px]" title="ดู Stat Block 5e เต็ม">ดู Stat</button>
+            <button type="button" onclick="openFamiliarPickerModal('${id}')" class="btn-ghost flex-1 py-0.5 text-[10px]" title="เปลี่ยนร่างสัตว์ Familiar">เปลี่ยน</button>
+            <button type="button" onclick="addFamiliarToTracker('${id}')" class="btn-ghost flex-1 py-0.5 text-[10px]" style="color:var(--arcane);" title="เพิ่ม Familiar ลงตาราง Initiative Tracker">+ Init</button>
+            <button type="button" onclick="dismissFamiliar('${id}')" class="icon-btn shrink-0" style="width:22px;height:22px;font-size:10px;color:var(--rose);" title="เก็บเข้ามิติลับ (Dismiss)">✕</button>
+          </div>
+        </div>`;
+    }
+
+    socket.on('familiar_init', (map) => {
+      familiarMap = (map && typeof map === 'object') ? { ...map } : {};
       if (window.__lastCharacters) renderCharacters(window.__lastCharacters);
     });
     function renderTurnEconomyBar(char) {
@@ -3568,6 +3871,7 @@ const socket = io();
 
         const spellSectionHtml = renderSpellSlotSection(char);
         const spellCastHtml = renderSpellCastSection(char);
+        const familiarHtml = renderFamiliarSection(char);
         const fateDiceHtml = renderFateDiceSection(char);
         const heldHandsHtml = renderHeldHandsSection(char);
         const turnEconHtml = renderTurnEconomyBar(char);
@@ -3641,6 +3945,7 @@ const socket = io();
             <div>${turnEconHtml}</div>
             <div>${heldHandsHtml}</div>
             <div>${fateDiceHtml}</div>
+            <div>${familiarHtml}</div>
             <div>${spellCastHtml}</div>
             <div>${spellSectionHtml}</div>
 

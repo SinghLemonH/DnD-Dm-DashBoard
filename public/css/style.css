@@ -1576,3 +1576,108 @@ html[data-theme="midnight"] .arcane-shield-pill {
 }
 .arcane-shield-pill:hover { filter: brightness(1.08); transform: translateY(-1px); }
 .arcane-shield-pill:active { transform: scale(0.98); }
+
+/* ============================================================
+   Find Familiar Card, 15-Animal Picker & 5e Stat Block Styles
+   ============================================================ */
+.familiar-box {
+  background: var(--bg-inset);
+  border: 1.5px dashed rgba(15, 118, 110, 0.55);
+  border-radius: 10px;
+}
+.familiar-box.is-active {
+  border-style: solid;
+  border-color: rgba(15, 118, 110, 0.72);
+  background: linear-gradient(135deg, rgba(15, 118, 110, 0.08), rgba(212, 160, 44, 0.06));
+}
+.fam-avatar-btn {
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  overflow: hidden;
+  border: 2px solid var(--gold);
+  background: #1c120a;
+  padding: 0;
+  cursor: pointer;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+.fam-avatar-btn:hover {
+  transform: scale(1.06);
+  box-shadow: 0 0 10px rgba(15, 118, 110, 0.45);
+}
+.fam-avatar-btn img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.fam-spirit-btn {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 3px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--ink-dim);
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+.fam-spirit-btn.is-active {
+  background: var(--violet);
+  border-color: var(--violet);
+  color: #fff;
+}
+.fam-picker-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(158px, 1fr));
+  gap: 10px;
+}
+.fam-pick-card {
+  display: flex;
+  flex-direction: column;
+  background: var(--surface);
+  border: 1.5px solid var(--border);
+  border-radius: 10px;
+  overflow: hidden;
+  transition: transform 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.fam-pick-card:hover {
+  transform: translateY(-2px);
+  border-color: var(--gold);
+  box-shadow: 0 4px 12px rgba(45, 28, 10, 0.16);
+}
+.fam-pick-card.is-selected {
+  border-color: #0f766e;
+  box-shadow: 0 0 0 2px rgba(15, 118, 110, 0.25);
+}
+.fam-pick-img-wrap {
+  position: relative;
+  width: 100%;
+  height: 98px;
+  background: #1b120b;
+  overflow: hidden;
+  cursor: pointer;
+}
+.fam-pick-img-wrap img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  transition: transform 0.25s ease;
+}
+.fam-pick-card:hover .fam-pick-img-wrap img {
+  transform: scale(1.06);
+}
+.fam-pick-stat-chip {
+  position: absolute;
+  bottom: 5px;
+  right: 5px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 9.5px;
+  font-weight: 800;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: rgba(18, 12, 8, 0.84);
+  color: #fde68a;
+  border: 1px solid rgba(212, 160, 44, 0.55);
+}

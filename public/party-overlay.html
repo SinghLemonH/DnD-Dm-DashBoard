@@ -317,6 +317,29 @@
       overflow: hidden;
       text-overflow: ellipsis;
     }
+    .mini-fam-pill {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      padding: 2px 5px;
+      border-radius: 4px;
+      background: rgba(15, 118, 110, 0.24);
+      border: 1px solid rgba(45, 212, 191, 0.65);
+      font-size: 9px;
+      font-weight: 700;
+      color: var(--hud-ink);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .mini-fam-thumb {
+      width: 15px;
+      height: 15px;
+      border-radius: 50%;
+      object-fit: cover;
+      border: 1px solid #2dd4bf;
+      flex-shrink: 0;
+    }
     .mini-cast-dot {
       width: 6px;
       height: 6px;
@@ -387,7 +410,26 @@
     let activeSpells = {};
     let fateDice = {};
     let shieldBuffs = {};
+    let familiars = {};
     let xinSkills = { dashUsed: false, ultUsed: false };
+
+    const FAMILIAR_META = {
+      owl: { name: 'Owl', hp: 1, img: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/9/9e/American_Barn_Owl_%28Tyto_furcata_guatemalae%29%2C_Orange_Walk.jpg/330px-American_Barn_Owl_%28Tyto_furcata_guatemalae%29%2C_Orange_Walk.jpg' },
+      cat: { name: 'Cat', hp: 2, img: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/2/25/Siam_lilacpoint.jpg/330px-Siam_lilacpoint.jpg' },
+      raven: { name: 'Raven', hp: 1, img: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/9/91/Corvus_corax_clarionensis%2C_Point_Reyes_National_Seashore.jpg/330px-Corvus_corax_clarionensis%2C_Point_Reyes_National_Seashore.jpg' },
+      hawk: { name: 'Hawk', hp: 1, img: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/7/7c/Red-tailed_Hawk_%2845812546121%29.jpg/330px-Red-tailed_Hawk_%2845812546121%29.jpg' },
+      bat: { name: 'Bat', hp: 1, img: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/8/88/Little_Brown_Myotis_%28cropped%29.JPG/330px-Little_Brown_Myotis_%28cropped%29.JPG' },
+      spider: { name: 'Spider', hp: 1, img: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/6/6d/PlatycryptusUndatusFemale.jpg/330px-PlatycryptusUndatusFemale.jpg' },
+      rat: { name: 'Rat', hp: 1, img: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/4/44/Brown_Rat_%28Rattus_norvegicus%29.jpg/330px-Brown_Rat_%28Rattus_norvegicus%29.jpg' },
+      frog: { name: 'Frog', hp: 1, img: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a7/European_tree_frog_%28Hyla_arborea%29_on_hemp-agrimony_%28Eupatorium_cannabinum%29.jpg/330px-European_tree_frog_%28Hyla_arborea%29_on_hemp-agrimony_%28Eupatorium_cannabinum%29.jpg' },
+      weasel: { name: 'Weasel', hp: 1, img: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e3/Mustela_nivalis_-British_Wildlife_Centre-4.jpg/330px-Mustela_nivalis_-British_Wildlife_Centre-4.jpg' },
+      lizard: { name: 'Lizard', hp: 2, img: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4a/Anole_Lizard_Hilo_Hawaii_edit.jpg/330px-Anole_Lizard_Hilo_Hawaii_edit.jpg' },
+      crab: { name: 'Crab', hp: 2, img: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/1/17/Carcinus_maenas.jpg/330px-Carcinus_maenas.jpg' },
+      octopus: { name: 'Octopus', hp: 3, img: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/5/57/Octopus2.jpg/330px-Octopus2.jpg' },
+      quipper: { name: 'Quipper', hp: 1, img: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c7/Pygocentrus_nattereri_-_Karlsruhe_Zoo_01.jpg/330px-Pygocentrus_nattereri_-_Karlsruhe_Zoo_01.jpg' },
+      seahorse: { name: 'Sea Horse', hp: 1, img: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/2/25/Hippocampus_hippocampus_%28on_Ascophyllum_nodosum%29.jpg/330px-Hippocampus_hippocampus_%28on_Ascophyllum_nodosum%29.jpg' },
+      snake: { name: 'Snake', hp: 2, img: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a7/Common_European_viper_%28Vipera_berus%29_female_Pieniny.jpg/330px-Common_European_viper_%28Vipera_berus%29_female_Pieniny.jpg' }
+    };
     const prevHpById = {};
 
     function esc(s) {
@@ -505,6 +547,15 @@
       return `<div class="mini-cast-pill" style="--cast-color:${col};"><span class="mini-cast-dot"></span><span style="overflow:hidden;text-overflow:ellipsis;">${esc(sp.spellName)}${conc}</span></div>`;
     }
 
+    function renderFamiliarBadge(charId) {
+      const f = familiars[String(charId)];
+      if (!f || !f.familiarId) return '';
+      const meta = FAMILIAR_META[f.familiarId];
+      if (!meta) return '';
+      const label = f.customName ? `${f.customName} (${meta.name})` : meta.name;
+      return `<div class="mini-fam-pill"><img class="mini-fam-thumb" src="${esc(meta.img)}" alt="" /><span style="overflow:hidden;text-overflow:ellipsis;">${esc(label)} · ${esc(f.spiritType || 'Fey')} · ${meta.hp}HP</span></div>`;
+    }
+
     function renderConditions(conds) {
       if (!Array.isArray(conds) || conds.length === 0) return '';
       const pills = conds.slice(0, 4).map(c => {
@@ -563,6 +614,7 @@
               <div class="mini-hp-text" style="color:${pct <= 25 ? '#fca5a5' : 'inherit'};">${hp}/${maxHp}</div>
             </div>
             ${renderResources(char)}
+            ${renderFamiliarBadge(id)}
             ${renderActiveSpell(id)}
             ${renderConditions(char.conditions)}
           </div>
@@ -623,6 +675,11 @@
 
     socket.on('shield_buff_init', (map) => {
       shieldBuffs = (map && typeof map === 'object') ? { ...map } : {};
+      renderHud();
+    });
+
+    socket.on('familiar_init', (map) => {
+      familiars = (map && typeof map === 'object') ? { ...map } : {};
       renderHud();
     });
 

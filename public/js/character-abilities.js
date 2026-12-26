@@ -433,12 +433,324 @@
     'otherworldly presence': 'รู้ Cantrip Thaumaturgy ติดตัว (ใช้ INT, WIS หรือ CHA เป็นค่าหลักในการร่าย)'
   };
 
+  // ============================================================
+  // 🦉 Find Familiar (D&D 5e Core Rules — 15 PHB Familiars)
+  // รูปสัตว์จริงจาก Wikimedia Commons + สแตทและกติกา Core Rules 5e ครบทั้งไทย/อังกฤษ
+  // ============================================================
+  const FIND_FAMILIAR_RULES = {
+    th: [
+      'สื่อสารทางจิต (Telepathy): คุยกับ Familiar ทางจิตได้ไกล 100 ฟุต',
+      'ยืมตาและหู (Action): ใช้ 1 Action มองผ่านตาและฟังผ่านหูของ Familiar จนถึงต้นเทิร์นถัดไป (ตัวเราเองจะตาบอด/หูหนวกชั่วคราว)',
+      'ส่งเวทระยะประชิด (Reaction): เมื่อร่ายเวทระยะ Touch (เช่น Cure Wounds, Shocking Grasp) สามารถให้ Familiar ในระยะ 100 ฟุตใช้ Reaction แตะเป้าหมายแทนได้!',
+      'ห้ามใช้ Attack Action: Familiar ทอย Initiative แยกและเดินเองได้ แต่ห้ามกด Attack (ใช้ Help, Dash, Disengage, Dodge, Hide ได้เต็มที่!)',
+      'เก็บเข้ามิติลับ (Action): ใช้ 1 Action เก็บ Familiar เข้า Pocket Dimension หรือเรียกกลับมาโผล่ในระยะ 30 ฟุตได้ตลอดเวลา (หากเหลือ 0 HP จะหายไปไม่ทิ้งศพ)'
+    ],
+    en: [
+      'Telepathy: Communicate telepathically with your familiar while within 100 feet.',
+      'Share Senses (Action): Use your action to see through your familiar\'s eyes and hear what it hears until the start of your next turn (you are deaf and blind to your own senses).',
+      'Deliver Touch Spells (Reaction): When you cast a spell with a range of touch, your familiar (within 100 ft.) can use its reaction to deliver the spell as if it had cast it.',
+      'Combat Restrictions: Acts independently with its own initiative, can\'t attack, but can take other actions normally (Help, Dash, Disengage, Dodge, Hide).',
+      'Pocket Dimension (Action): Dismiss your familiar into a pocket dimension or cause it to reappear in any unoccupied space within 30 feet (disappears at 0 HP).'
+    ]
+  };
+
+  const FAMILIAR_DB = [
+    {
+      id: 'owl',
+      name: 'Owl',
+      nameTh: 'นกฮูก',
+      img: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/9/9e/American_Barn_Owl_%28Tyto_furcata_guatemalae%29%2C_Orange_Walk.jpg/330px-American_Barn_Owl_%28Tyto_furcata_guatemalae%29%2C_Orange_Walk.jpg',
+      size: 'Tiny', ac: 11, hp: 1, hitDice: '1d4 - 1',
+      speed: '5 ft., fly 60 ft.',
+      stats: { str: 3, dex: 13, con: 8, int: 2, wis: 12, cha: 7 },
+      skills: 'Perception +3, Stealth +3',
+      senses: 'Darkvision 120 ft., Passive Perception 13',
+      highlightTh: 'Flyby บินหนีไม่โดนตบสวน + บินไว 60 ft + Darkvision 120 ft',
+      highlightEn: 'Flyby (no opportunity attacks) + Fly 60 ft. + Darkvision 120 ft.',
+      traits: [
+        { name: 'Flyby', descTh: 'บินออกจากระยะประชิดของศัตรูโดยไม่โดน Opportunity Attack! (เหมาะมากสำหรับบินไป Help แล้วบินหนี)', descEn: 'The owl doesn\'t provoke opportunity attacks when it flies out of an enemy\'s reach.' },
+        { name: 'Keen Hearing and Sight', descTh: 'ได้ Advantage ตอนทอย Wisdom (Perception) ที่อาศัยการฟังหรือการมองเห็น', descEn: 'The owl has advantage on Wisdom (Perception) checks that rely on hearing or sight.' }
+      ],
+      actions: [
+        { name: 'Talons (Reference)', descTh: 'โจมตีประชิด: +3 to hit, ระยะ 5 ฟุต, ดาเมจ 1 Slashing (ตามกฎ Find Familiar ห้ามใช้ Attack Action)', descEn: 'Melee Weapon Attack: +3 to hit, reach 5 ft., 1 slashing damage. (Familiars cannot take the Attack action.)' }
+      ]
+    },
+    {
+      id: 'cat',
+      name: 'Cat',
+      nameTh: 'แมว',
+      img: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/2/25/Siam_lilacpoint.jpg/330px-Siam_lilacpoint.jpg',
+      size: 'Tiny', ac: 12, hp: 2, hitDice: '1d4',
+      speed: '40 ft., climb 30 ft.',
+      stats: { str: 3, dex: 15, con: 10, int: 3, wis: 12, cha: 7 },
+      skills: 'Perception +3, Stealth +4',
+      senses: 'Passive Perception 13',
+      highlightTh: 'วิ่งไว 40 ft · ปีนได้ 30 ft · ซ่อนตัวเนียนในเมือง (Stealth +4)',
+      highlightEn: '40 ft. speed, 30 ft. climb, Stealth +4, Keen Smell',
+      traits: [
+        { name: 'Keen Smell', descTh: 'ได้ Advantage ตอนทอย Wisdom (Perception) ที่อาศัยการดมกลิ่น', descEn: 'The cat has advantage on Wisdom (Perception) checks that rely on smell.' }
+      ],
+      actions: [
+        { name: 'Claws (Reference)', descTh: 'โจมตีประชิด: +0 to hit, ระยะ 5 ฟุต, ดาเมจ 1 Slashing (Familiar ห้ามใช้ Attack Action)', descEn: 'Melee Weapon Attack: +0 to hit, reach 5 ft., 1 slashing damage.' }
+      ]
+    },
+    {
+      id: 'raven',
+      name: 'Raven',
+      nameTh: 'อีกา',
+      img: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/9/91/Corvus_corax_clarionensis%2C_Point_Reyes_National_Seashore.jpg/330px-Corvus_corax_clarionensis%2C_Point_Reyes_National_Seashore.jpg',
+      size: 'Tiny', ac: 12, hp: 1, hitDice: '1d4 - 1',
+      speed: '10 ft., fly 50 ft.',
+      stats: { str: 2, dex: 14, con: 8, int: 2, wis: 12, cha: 6 },
+      skills: 'Perception +3',
+      senses: 'Passive Perception 13',
+      highlightTh: 'เลียนเสียงคน/สัตว์ได้ (Mimicry) + บินไว 50 ft',
+      highlightEn: 'Mimicry (imitate sounds, Insight DC 10) + Fly 50 ft.',
+      traits: [
+        { name: 'Mimicry', descTh: 'เลียนเสียงง่ายๆ ที่เคยได้ยิน เช่น เสียงคนกระซิบ เสียงเด็กร้อง หรือเสียงสัตว์ ผู้ฟังต้องทอย Wisdom (Insight) DC 10 ถึงจะรู้ว่าปลอม', descEn: 'The raven can mimic simple sounds it has heard, such as a person whispering, a baby crying, or an animal chittering. A creature that hears the sounds can tell they are imitations with a successful DC 10 Wisdom (Insight) check.' }
+      ],
+      actions: [
+        { name: 'Beak (Reference)', descTh: 'โจมตีประชิด: +4 to hit, ระยะ 5 ฟุต, ดาเมจ 1 Piercing (Familiar ห้ามใช้ Attack Action)', descEn: 'Melee Weapon Attack: +4 to hit, reach 5 ft., 1 piercing damage.' }
+      ]
+    },
+    {
+      id: 'hawk',
+      name: 'Hawk',
+      nameTh: 'เหยี่ยว',
+      img: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/7/7c/Red-tailed_Hawk_%2845812546121%29.jpg/330px-Red-tailed_Hawk_%2845812546121%29.jpg',
+      size: 'Tiny', ac: 13, hp: 1, hitDice: '1d4 - 1',
+      speed: '10 ft., fly 60 ft.',
+      stats: { str: 5, dex: 16, con: 8, int: 2, wis: 14, cha: 6 },
+      skills: 'Perception +4',
+      senses: 'Passive Perception 14',
+      highlightTh: 'ตาเหยี่ยว Perception +4 (Passive 14) + บินไว 60 ft + AC 13',
+      highlightEn: 'Keen Sight, Perception +4 (Passive 14), Fly 60 ft., AC 13',
+      traits: [
+        { name: 'Keen Sight', descTh: 'ได้ Advantage ตอนทอย Wisdom (Perception) ที่อาศัยการมองเห็น (สอดแนมกลางวันดีเยี่ยม)', descEn: 'The hawk has advantage on Wisdom (Perception) checks that rely on sight.' }
+      ],
+      actions: [
+        { name: 'Talons (Reference)', descTh: 'โจมตีประชิด: +5 to hit, ระยะ 5 ฟุต, ดาเมจ 1 Slashing (Familiar ห้ามใช้ Attack Action)', descEn: 'Melee Weapon Attack: +5 to hit, reach 5 ft., 1 slashing damage.' }
+      ]
+    },
+    {
+      id: 'bat',
+      name: 'Bat',
+      nameTh: 'ค้างคาว',
+      img: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/8/88/Little_Brown_Myotis_%28cropped%29.JPG/330px-Little_Brown_Myotis_%28cropped%29.JPG',
+      size: 'Tiny', ac: 12, hp: 1, hitDice: '1d4 - 1',
+      speed: '5 ft., fly 30 ft.',
+      stats: { str: 2, dex: 15, con: 8, int: 2, wis: 12, cha: 4 },
+      skills: 'None',
+      senses: 'Blindsight 60 ft., Passive Perception 11',
+      highlightTh: 'Blindsight 60 ft ตรวจจับศัตรูล่องหน/ในหมอกมืดได้!',
+      highlightEn: 'Blindsight 60 ft. (spots invisible foes) + Echolocation',
+      traits: [
+        { name: 'Echolocation', descTh: 'ใช้ Blindsight ไม่ได้หากติดสถานะหูหนวก (Deafened)', descEn: 'The bat can\'t use its blindsight while deafened.' },
+        { name: 'Keen Hearing', descTh: 'ได้ Advantage ตอนทอย Wisdom (Perception) ที่อาศัยการฟัง', descEn: 'The bat has advantage on Wisdom (Perception) checks that rely on hearing.' }
+      ],
+      actions: [
+        { name: 'Bite (Reference)', descTh: 'โจมตีประชิด: +0 to hit, ระยะ 5 ฟุต, ดาเมจ 1 Piercing (Familiar ห้ามใช้ Attack Action)', descEn: 'Melee Weapon Attack: +0 to hit, reach 5 ft., 1 piercing damage.' }
+      ]
+    },
+    {
+      id: 'spider',
+      name: 'Spider',
+      nameTh: 'แมงมุม',
+      img: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/6/6d/PlatycryptusUndatusFemale.jpg/330px-PlatycryptusUndatusFemale.jpg',
+      size: 'Tiny', ac: 12, hp: 1, hitDice: '1d4 - 1',
+      speed: '20 ft., climb 20 ft.',
+      stats: { str: 2, dex: 14, con: 8, int: 1, wis: 10, cha: 2 },
+      skills: 'Stealth +4',
+      senses: 'Darkvision 30 ft., Passive Perception 10',
+      highlightTh: 'ตัวจิ๋วสุดขีด ไต่เพดาน/ลอดช่องประตูได้ (Spider Climb + Stealth +4)',
+      highlightEn: 'Spider Climb (walk on ceilings), Stealth +4, Darkvision 30 ft.',
+      traits: [
+        { name: 'Spider Climb', descTh: 'ไต่พื้นผิวลำบากและเดินกลับหัวบนเพดานได้โดยไม่ต้องทอย Ability Check', descEn: 'The spider can climb difficult surfaces, including upside down on ceilings, without needing to make an ability check.' },
+        { name: 'Web Sense', descTh: 'รู้ตำแหน่งแน่นอนของสิ่งมีชีวิตอื่นที่สัมผัสใยเดียวกัน', descEn: 'While in contact with a web, the spider knows the exact location of any other creature in contact with the same web.' },
+        { name: 'Web Walker', descTh: 'ไม่ติดหนืดหรือลดความเร็วเมื่อเดินบนใยแมงมุม', descEn: 'The spider ignores movement restrictions caused by webbing.' }
+      ],
+      actions: [
+        { name: 'Bite (Reference)', descTh: 'โจมตีประชิด: +4 to hit, 1 Piercing + CON Save DC 9 หรือโดน 1d4 Poison (Familiar ห้ามใช้ Attack Action)', descEn: 'Melee Weapon Attack: +4 to hit, 1 piercing damage + DC 9 CON save or 1d4 poison damage.' }
+      ]
+    },
+    {
+      id: 'rat',
+      name: 'Rat',
+      nameTh: 'หนู',
+      img: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/4/44/Brown_Rat_%28Rattus_norvegicus%29.jpg/330px-Brown_Rat_%28Rattus_norvegicus%29.jpg',
+      size: 'Tiny', ac: 10, hp: 1, hitDice: '1d4 - 1',
+      speed: '20 ft.',
+      stats: { str: 2, dex: 11, con: 9, int: 2, wis: 10, cha: 4 },
+      skills: 'None',
+      senses: 'Darkvision 30 ft., Passive Perception 10',
+      highlightTh: 'สอดแนมในท่อระบายน้ำ/คุกใต้ดินแนบเนียน + Keen Smell',
+      highlightEn: 'Keen Smell + Darkvision 30 ft. (blends into dungeons)',
+      traits: [
+        { name: 'Keen Smell', descTh: 'ได้ Advantage ตอนทอย Wisdom (Perception) ที่อาศัยการดมกลิ่น', descEn: 'The rat has advantage on Wisdom (Perception) checks that rely on smell.' }
+      ],
+      actions: [
+        { name: 'Bite (Reference)', descTh: 'โจมตีประชิด: +0 to hit, ระยะ 5 ฟุต, ดาเมจ 1 Piercing (Familiar ห้ามใช้ Attack Action)', descEn: 'Melee Weapon Attack: +0 to hit, reach 5 ft., 1 piercing damage.' }
+      ]
+    },
+    {
+      id: 'frog',
+      name: 'Frog',
+      nameTh: 'กบ',
+      img: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a7/European_tree_frog_%28Hyla_arborea%29_on_hemp-agrimony_%28Eupatorium_cannabinum%29.jpg/330px-European_tree_frog_%28Hyla_arborea%29_on_hemp-agrimony_%28Eupatorium_cannabinum%29.jpg',
+      size: 'Tiny', ac: 11, hp: 1, hitDice: '1d4 - 1',
+      speed: '20 ft., swim 20 ft.',
+      stats: { str: 1, dex: 13, con: 8, int: 1, wis: 8, cha: 3 },
+      skills: 'Perception +1, Stealth +3',
+      senses: 'Darkvision 30 ft., Passive Perception 11',
+      highlightTh: 'หายใจได้ทั้งบนบกและใต้น้ำ (Amphibious) + กระโดดไกล 10 ft',
+      highlightEn: 'Amphibious (air & water), Standing Leap 10 ft., Stealth +3',
+      traits: [
+        { name: 'Amphibious', descTh: 'หายใจได้ทั้งบนบกและใต้น้ำอย่างอิสระ', descEn: 'The frog can breathe air and water.' },
+        { name: 'Standing Leap', descTh: 'กระโดดไกลได้ถึง 10 ฟุต และกระโดดสูงได้ถึง 5 ฟุต โดยไม่ต้องวิ่งส่งตัว', descEn: 'The frog\'s long jump is up to 10 feet and its high jump is up to 5 feet, with or without a running start.' }
+      ],
+      actions: []
+    },
+    {
+      id: 'weasel',
+      name: 'Weasel',
+      nameTh: 'วีเซิล (พังพอน)',
+      img: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e3/Mustela_nivalis_-British_Wildlife_Centre-4.jpg/330px-Mustela_nivalis_-British_Wildlife_Centre-4.jpg',
+      size: 'Tiny', ac: 13, hp: 1, hitDice: '1d4 - 1',
+      speed: '30 ft.',
+      stats: { str: 3, dex: 16, con: 8, int: 2, wis: 12, cha: 3 },
+      skills: 'Perception +3, Stealth +5',
+      senses: 'Passive Perception 13',
+      highlightTh: 'Stealth +5 สูงสุดในบรรดาสัตว์ Familiar + Keen Hearing & Smell',
+      highlightEn: 'Stealth +5 (highest), AC 13, Keen Hearing and Smell',
+      traits: [
+        { name: 'Keen Hearing and Smell', descTh: 'ได้ Advantage ตอนทอย Wisdom (Perception) ที่อาศัยการฟังหรือการดมกลิ่น', descEn: 'The weasel has advantage on Wisdom (Perception) checks that rely on hearing or smell.' }
+      ],
+      actions: [
+        { name: 'Bite (Reference)', descTh: 'โจมตีประชิด: +5 to hit, ระยะ 5 ฟุต, ดาเมจ 1 Piercing (Familiar ห้ามใช้ Attack Action)', descEn: 'Melee Weapon Attack: +5 to hit, reach 5 ft., 1 piercing damage.' }
+      ]
+    },
+    {
+      id: 'lizard',
+      name: 'Lizard',
+      nameTh: 'กิ้งก่า',
+      img: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4a/Anole_Lizard_Hilo_Hawaii_edit.jpg/330px-Anole_Lizard_Hilo_Hawaii_edit.jpg',
+      size: 'Tiny', ac: 10, hp: 2, hitDice: '1d4',
+      speed: '20 ft., climb 20 ft.',
+      stats: { str: 2, dex: 11, con: 10, int: 1, wis: 8, cha: 3 },
+      skills: 'None',
+      senses: 'Darkvision 30 ft., Passive Perception 9',
+      highlightTh: 'ปีนกำแพง 20 ft + Darkvision 30 ft + HP 2',
+      highlightEn: 'Climb 20 ft., Darkvision 30 ft., HP 2',
+      traits: [],
+      actions: [
+        { name: 'Bite (Reference)', descTh: 'โจมตีประชิด: +0 to hit, ระยะ 5 ฟุต, ดาเมจ 1 Piercing (Familiar ห้ามใช้ Attack Action)', descEn: 'Melee Weapon Attack: +0 to hit, reach 5 ft., 1 piercing damage.' }
+      ]
+    },
+    {
+      id: 'crab',
+      name: 'Crab',
+      nameTh: 'ปู',
+      img: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/1/17/Carcinus_maenas.jpg/330px-Carcinus_maenas.jpg',
+      size: 'Tiny', ac: 11, hp: 2, hitDice: '1d4',
+      speed: '20 ft., swim 20 ft.',
+      stats: { str: 2, dex: 11, con: 10, int: 1, wis: 8, cha: 2 },
+      skills: 'Stealth +2',
+      senses: 'Blindsight 30 ft., Passive Perception 9',
+      highlightTh: 'Blindsight 30 ft + หายใจได้ทั้งบกและน้ำ (Amphibious)',
+      highlightEn: 'Blindsight 30 ft. + Amphibious (air & water)',
+      traits: [
+        { name: 'Amphibious', descTh: 'หายใจได้ทั้งบนบกและใต้น้ำอย่างอิสระ', descEn: 'The crab can breathe air and water.' }
+      ],
+      actions: [
+        { name: 'Claw (Reference)', descTh: 'โจมตีประชิด: +0 to hit, ระยะ 5 ฟุต, ดาเมจ 1 Bludgeoning (Familiar ห้ามใช้ Attack Action)', descEn: 'Melee Weapon Attack: +0 to hit, reach 5 ft., 1 bludgeoning damage.' }
+      ]
+    },
+    {
+      id: 'octopus',
+      name: 'Octopus',
+      nameTh: 'ปลาหมึก',
+      img: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/5/57/Octopus2.jpg/330px-Octopus2.jpg',
+      size: 'Tiny', ac: 12, hp: 3, hitDice: '1d6',
+      speed: '5 ft., swim 30 ft.',
+      stats: { str: 4, dex: 15, con: 11, int: 3, wis: 10, cha: 4 },
+      skills: 'Perception +2, Stealth +4',
+      senses: 'Darkvision 30 ft., Passive Perception 12',
+      highlightTh: 'HP 3 สูงสุด + พ่นหมึกพรางตัวใต้น้ำ (Ink Cloud) + กลั้นหายใจบนบก 30 นาที',
+      highlightEn: 'HP 3 (highest), Ink Cloud underwater, Hold Breath 30 min',
+      traits: [
+        { name: 'Hold Breath', descTh: 'อยู่นอกน้ำได้นานถึง 30 นาทีโดยไม่ขาดอากาศ', descEn: 'While out of water, the octopus can hold its breath for 30 minutes.' },
+        { name: 'Underwater Camouflage', descTh: 'ได้ Advantage ตอนทอย Dexterity (Stealth) เมื่ออยู่ใต้น้ำ', descEn: 'The octopus has advantage on Dexterity (Stealth) checks made while underwater.' },
+        { name: 'Water Breathing', descTh: 'หายใจได้เฉพาะใต้น้ำเท่านั้น', descEn: 'The octopus can breathe only underwater.' }
+      ],
+      actions: [
+        { name: 'Ink Cloud (1 / Short or Long Rest)', descTh: 'พ่นหมึกรัศมี 5 ฟุตใต้น้ำ บดบังการมองเห็น (Heavily Obscured) นาน 1 นาที แล้วใช้ Bonus Action พุ่ง Dash หนีได้ทันที! (ไม่ใช่ Attack Action ใช้ได้!)', descEn: 'A 5-foot-radius cloud of ink extends all around the octopus if it is underwater (heavily obscured for 1 min). After releasing the ink, the octopus can use the Dash action as a bonus action.' },
+        { name: 'Tentacles (Reference)', descTh: 'โจมตีประชิด: +4 to hit, 1 Bludgeoning + Grappled DC 10 (Familiar ห้ามใช้ Attack Action)', descEn: 'Melee Weapon Attack: +4 to hit, 1 bludgeoning damage + grappled (escape DC 10).' }
+      ]
+    },
+    {
+      id: 'quipper',
+      name: 'Quipper',
+      nameTh: 'ปลาปิรันย่า (Quipper)',
+      img: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c7/Pygocentrus_nattereri_-_Karlsruhe_Zoo_01.jpg/330px-Pygocentrus_nattereri_-_Karlsruhe_Zoo_01.jpg',
+      size: 'Tiny', ac: 13, hp: 1, hitDice: '1d4 - 1',
+      speed: '0 ft., swim 40 ft.',
+      stats: { str: 2, dex: 16, con: 9, int: 1, wis: 7, cha: 2 },
+      skills: 'None',
+      senses: 'Darkvision 60 ft., Passive Perception 8',
+      highlightTh: 'ว่ายน้ำเร็วที่สุด 40 ft + Darkvision 60 ft + AC 13',
+      highlightEn: 'Swim 40 ft. (fastest swimmer), Darkvision 60 ft., AC 13',
+      traits: [
+        { name: 'Blood Frenzy', descTh: 'ได้ Advantage ตอนโจมตีประชิดใส่ศัตรูที่ HP ไม่เต็ม (สำหรับมอนสเตอร์ทั่วไป)', descEn: 'The quipper has advantage on melee attack rolls against any creature that doesn\'t have all its hit points.' },
+        { name: 'Water Breathing', descTh: 'หายใจได้เฉพาะใต้น้ำเท่านั้น', descEn: 'The quipper can breathe only underwater.' }
+      ],
+      actions: [
+        { name: 'Bite (Reference)', descTh: 'โจมตีประชิด: +5 to hit, ระยะ 5 ฟุต, ดาเมจ 1 Piercing (Familiar ห้ามใช้ Attack Action)', descEn: 'Melee Weapon Attack: +5 to hit, reach 5 ft., 1 piercing damage.' }
+      ]
+    },
+    {
+      id: 'seahorse',
+      name: 'Sea Horse',
+      nameTh: 'ม้าน้ำ',
+      img: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/2/25/Hippocampus_hippocampus_%28on_Ascophyllum_nodosum%29.jpg/330px-Hippocampus_hippocampus_%28on_Ascophyllum_nodosum%29.jpg',
+      size: 'Tiny', ac: 11, hp: 1, hitDice: '1d4 - 1',
+      speed: '0 ft., swim 20 ft.',
+      stats: { str: 1, dex: 12, con: 8, int: 1, wis: 10, cha: 2 },
+      skills: 'None',
+      senses: 'Passive Perception 10',
+      highlightTh: 'ว่ายน้ำสอดแนมเงียบๆ ใต้น้ำ (Swim 20 ft)',
+      highlightEn: 'Water Breathing, Swim 20 ft.',
+      traits: [
+        { name: 'Water Breathing', descTh: 'หายใจได้เฉพาะใต้น้ำเท่านั้น', descEn: 'The sea horse can breathe only underwater.' }
+      ],
+      actions: []
+    },
+    {
+      id: 'snake',
+      name: 'Poisonous Snake',
+      nameTh: 'งูพิษ',
+      img: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a7/Common_European_viper_%28Vipera_berus%29_female_Pieniny.jpg/330px-Common_European_viper_%28Vipera_berus%29_female_Pieniny.jpg',
+      size: 'Tiny', ac: 13, hp: 2, hitDice: '1d4',
+      speed: '30 ft., swim 30 ft.',
+      stats: { str: 2, dex: 16, con: 11, int: 1, wis: 10, cha: 3 },
+      skills: 'None',
+      senses: 'Blindsight 10 ft., Passive Perception 10',
+      highlightTh: 'เลื้อยและว่ายน้ำไว 30 ft + Blindsight 10 ft + AC 13',
+      highlightEn: '30 ft. walk & swim, Blindsight 10 ft., AC 13',
+      traits: [],
+      actions: [
+        { name: 'Bite (Reference)', descTh: 'โจมตีประชิด: +5 to hit, 1 Piercing + CON Save DC 10 หรือโดน 2d4 Poison (ผ่านครึ่งเดียว · Familiar ห้ามใช้ Attack Action)', descEn: 'Melee Weapon Attack: +5 to hit, 1 piercing damage + DC 10 CON save or 2d4 poison damage (half on success).' }
+      ]
+    }
+  ];
+
   window.CharacterAbilities = {
     CHARACTER_SHEETS,
     SPECIAL_ITEM_DB,
     STANDARD_DND_ACTIONS,
     SPELL_TH_DB,
     TRAIT_TH_DB,
+    FAMILIAR_DB,
+    FIND_FAMILIAR_RULES,
     findSheetForChar
   };
 })();

@@ -359,6 +359,7 @@ const activeSpellByRoom = new Map(); // roomCode -> { [charId]: { name, level, s
 const spellPrepByRoom = new Map(); // roomCode -> { [charId]: { [spellNameLower]: boolean } } (override prepared state)
 const fateDiceByRoom = new Map(); // roomCode -> { [charId]: { luckyUsed: number, portent: [{ value, used }, { value, used }] } }
 const shieldBuffByRoom = new Map(); // roomCode -> { [charId]: boolean } (Arcane Shield +5 AC aura)
+const familiarByRoom = new Map(); // roomCode -> { [charId]: { familiarId, spiritType, customName } }
 const rageStateByRoom = new Map(); // roomCode -> { [charId]: { used, max, active } }
 const xinSkillsByRoom = new Map(); // roomCode -> { dashUsed: boolean, ultUsed: boolean }
 const MAX_TRACKER_COMBATANTS = 60;
@@ -447,6 +448,7 @@ io.on('connection', (socket) => {
       socket.emit('spell_prep_init', spellPrepByRoom.get(room) || {});
       socket.emit('fate_dice_init', fateDiceByRoom.get(room) || {});
       socket.emit('shield_buff_init', shieldBuffByRoom.get(room) || {});
+      socket.emit('familiar_init', familiarByRoom.get(room) || {});
       socket.emit('rage_init', rageStateByRoom.get(room) || {});
       socket.emit('xin_skills_init', xinSkillsByRoom.get(room) || { dashUsed: false, ultUsed: false });
       socket.emit('auth_status', characterRoutes.getAuthStatus());
@@ -928,6 +930,31 @@ io.on('connection', (socket) => {
       socket.to(room).emit('stash_update', state);
     } catch (e) {
       console.error('Error handling stash_update:', e.message);
+    }
+  });
+
+  // ซิงค์สัตว์อัญเชิญ Find Familiar (เลือกสัตว์ 5e + ประเภทวิญญาณ Fey/Celestial/Fiend) ภายในห้องเดียวกัน (Web + OBS)
+  socket.on('familiar_update', (payload) => {
+    try {
+      const room = socket.data.room;
+      if (!room || !payload || !payload.charId) return;
+      const charId = String(payload.charId).slice(0, 40);
+      if (!familiarByRoom.has(room)) familiarByRoom.set(room, {});
+      const map = familiarByRoom.get(room);
+      if (payload.dismiss || !payload.familiarId) {
+        delete map[charId];
+      } else {
+        const spiritRaw = String(payload.spiritType || 'Fey');
+        const spiritType = ['Fey', 'Celestial', 'Fiend'].includes(spiritRaw) ? spiritRaw : 'Fey';
+        map[charId] = {
+          familiarId: String(payload.familiarId).toLowerCase().slice(0, 30),
+          spiritType,
+          customName: String(payload.customName || '').trim().slice(0, 40)
+        };
+      }
+      io.to(room).emit('familiar_init', map);
+    } catch (e) {
+      console.error('Error handling familiar_update:', e.message);
     }
   });
 
