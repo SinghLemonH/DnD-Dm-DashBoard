@@ -941,10 +941,11 @@ const socket = io();
           : '');
 
       const rawDesc = sp.description || '';
-      const cachedTh = rawDesc ? __clientSpellThCache[rawDesc] : '';
-      const initialDesc = rawDesc
-        ? (cachedTh || 'กำลังแปลความสามารถเวทเป็นภาษาไทย…')
-        : 'ไม่มีคำอธิบายเวทเพิ่มเติมจาก D&D Beyond';
+      const builtInTh = (window.CharacterAbilities && window.CharacterAbilities.SPELL_TH_DB)
+        ? window.CharacterAbilities.SPELL_TH_DB[String(sp.name || '').trim().toLowerCase()]
+        : '';
+      const cachedTh = builtInTh || (rawDesc ? __clientSpellThCache[rawDesc] : '');
+      const initialDesc = cachedTh || (rawDesc ? 'กำลังแปลความสามารถเวทเป็นภาษาไทย…' : 'ไม่มีคำอธิบายเวทเพิ่มเติมจาก D&D Beyond');
 
       bodyEl.innerHTML = `
         <div class="px-4 pt-3 pb-2 flex flex-wrap items-center justify-between gap-2">
@@ -965,7 +966,7 @@ const socket = io();
       if (box) box.style.maxWidth = '580px';
       backdrop.classList.remove('hidden');
 
-      if (rawDesc) {
+      if (rawDesc || cachedTh) {
         let showingEn = false;
         const langBtn = document.getElementById('spell-desc-lang-btn');
         const descEl = document.getElementById('spell-desc-text');
@@ -973,7 +974,7 @@ const socket = io();
           if (!langBtn || !descEl) return;
           langBtn.onclick = () => {
             showingEn = !showingEn;
-            descEl.textContent = showingEn ? rawDesc : thText;
+            descEl.textContent = showingEn ? (rawDesc || thText) : thText;
             langBtn.textContent = showingEn ? 'ดูแปลไทย TH' : 'ดูต้นฉบับ EN';
           };
         };
@@ -988,7 +989,7 @@ const socket = io();
             .then(r => r.json())
             .then(d => {
               const th = (d && d.translated) ? d.translated : rawDesc;
-              __clientSpellThCache[rawDesc] = th;
+              if (d && !d.fallback) __clientSpellThCache[rawDesc] = th;
               const curDescEl = document.getElementById('spell-desc-text');
               if (curDescEl && !showingEn) curDescEl.textContent = th;
               bindToggle(th);

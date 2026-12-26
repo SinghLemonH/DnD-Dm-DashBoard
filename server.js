@@ -20,8 +20,36 @@ app.use('/assets', express.static(path.join(__dirname, 'public', 'assets'), { ma
 // Serve static files from public directory
 app.use(express.static(path.join(__dirname, 'public')));
 
-// แปลคำอธิบายเวท/ไอเท็มจากอังกฤษเป็นภาษาไทยแบบแคชในแรม (โหลดไวมากหลังแปลครั้งแรก)
+// แปลคำอธิบายเวท/ไอเท็มจากอังกฤษเป็นภาษาไทยแบบแคชในแรม (รองรับ 2 แหล่ง: Google Translate + MyMemory)
 const thTranslateCache = new Map();
+async function translateChunkToThai(chunk) {
+  const hdrs = { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36' };
+  // 1) Google Translate endpoint
+  try {
+    const resp = await axios.get('https://translate.googleapis.com/translate_a/single', {
+      params: { client: 'gtx', sl: 'en', tl: 'th', dt: 't', q: chunk },
+      headers: hdrs,
+      timeout: 5500
+    });
+    const parts = Array.isArray(resp.data?.[0]) ? resp.data[0] : [];
+    const out = parts.map(c => (Array.isArray(c) ? c[0] : '')).join('').trim();
+    if (out && out.toLowerCase() !== chunk.toLowerCase()) return out;
+  } catch (e) {}
+
+  // 2) MyMemory Free Translation API fallback (ทำงานได้เสถียรบน Cloud IP อย่าง Render)
+  try {
+    const resp = await axios.get('https://api.mymemory.translated.net/get', {
+      params: { q: chunk.slice(0, 480), langpair: 'en|th' },
+      headers: hdrs,
+      timeout: 6500
+    });
+    const out = String(resp.data?.responseData?.translatedText || '').trim();
+    if (out && !/MYMEMORY WARNING/i.test(out) && out.toLowerCase() !== chunk.toLowerCase()) return out;
+  } catch (e) {}
+
+  return null;
+}
+
 app.post('/api/translate-th', async (req, res) => {
   try {
     const text = String(req.body?.text || '').trim().slice(0, 1800);
@@ -29,18 +57,31 @@ app.post('/api/translate-th', async (req, res) => {
     if (thTranslateCache.has(text)) {
       return res.json({ translated: thTranslateCache.get(text), cached: true });
     }
-    const resp = await axios.get('https://translate.googleapis.com/translate_a/single', {
-      params: { client: 'gtx', sl: 'en', tl: 'th', dt: 't', q: text },
-      timeout: 6000
-    });
-    const chunks = Array.isArray(resp.data?.[0]) ? resp.data[0] : [];
-    const translated = chunks.map(c => (Array.isArray(c) ? c[0] : '')).join('').trim() || text;
-    if (thTranslateCache.size > 400) {
-      const firstKey = thTranslateCache.keys().next().value;
-      thTranslateCache.delete(firstKey);
+    // แบ่งประโยคไม่เกิน ~420 ตัวอักษรต่อรอบเพื่อให้แปลครบไม่โดนตัด
+    const sentences = text.match(/[^.!?]+[.!?]*\s*/g) || [text];
+    const chunks = [];
+    let cur = '';
+    for (const s of sentences) {
+      if ((cur + s).length > 420 && cur) { chunks.push(cur.trim()); cur = s; }
+      else cur += s;
     }
-    thTranslateCache.set(text, translated);
-    res.json({ translated, cached: false });
+    if (cur.trim()) chunks.push(cur.trim());
+
+    const results = [];
+    for (const ch of chunks.slice(0, 4)) {
+      const tr = await translateChunkToThai(ch);
+      results.push(tr || ch);
+    }
+    const translated = results.join(' ').trim();
+    const succeeded = translated.toLowerCase() !== text.toLowerCase();
+    if (succeeded) {
+      if (thTranslateCache.size > 400) {
+        const firstKey = thTranslateCache.keys().next().value;
+        thTranslateCache.delete(firstKey);
+      }
+      thTranslateCache.set(text, translated);
+    }
+    res.json({ translated, cached: false, fallback: !succeeded });
   } catch (e) {
     res.json({ translated: String(req.body?.text || ''), fallback: true });
   }
