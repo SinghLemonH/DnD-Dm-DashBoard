@@ -505,26 +505,23 @@
         parts.push(`<span class="xin-mini-pill ${xinSkills.ultUsed ? 'is-used' : ''}">R</span>`);
       }
 
-      // 4b. Divination Portent, Lucky Feat, Tinker's Gauntlet & Class Resources (Sorcery / Arcane Recovery / Bardic Inspiration)
+      // 4b. Divination Portent, Lucky Feat, Tinker's Gauntlet & Live D&D Beyond Class Resources (Sorcery / Arcane Recovery / Bardic Inspiration)
       const fd = fateDice[String(char.id)];
       const clsRes = char.ddbClassResources || null;
       if (clsRes && clsRes.sorceryPoints) {
         const sp = clsRes.sorceryPoints;
-        const usedSp = (fd && fd.sorceryUsed !== null && fd.sorceryUsed !== undefined) ? fd.sorceryUsed : (sp.used || 0);
-        const remSp = Math.max(0, sp.max - usedSp);
-        parts.push(`<span class="xin-mini-pill ${remSp === 0 ? 'is-used' : ''}" style="border-color:#fb923c;background:rgba(234,88,12,0.28);color:#fed7aa;" title="Sorcery Points">SP:${remSp}/${sp.max}</span>`);
+        const remSp = Math.max(0, sp.max - (sp.used || 0));
+        parts.push(`<span class="xin-mini-pill ${remSp === 0 ? 'is-used' : ''}" style="border-color:#fb923c;background:rgba(234,88,12,0.28);color:#fed7aa;" title="Sorcery Points (Live DDB)">SP:${remSp}/${sp.max}</span>`);
       }
       if (clsRes && clsRes.arcaneRecovery) {
         const ar = clsRes.arcaneRecovery;
-        const usedAr = (fd && fd.arcaneRecoveryUsed !== null && fd.arcaneRecoveryUsed !== undefined) ? fd.arcaneRecoveryUsed : (ar.used || 0);
-        const remAr = Math.max(0, ar.max - usedAr);
-        parts.push(`<span class="xin-mini-pill ${remAr === 0 ? 'is-used' : ''}" style="border-color:#38bdf8;background:rgba(2,132,199,0.26);color:#bae6fd;" title="Arcane Recovery">AR:${remAr}/1</span>`);
+        const remAr = Math.max(0, ar.max - (ar.used || 0));
+        parts.push(`<span class="xin-mini-pill ${remAr === 0 ? 'is-used' : ''}" style="border-color:#38bdf8;background:rgba(2,132,199,0.26);color:#bae6fd;" title="Arcane Recovery (Live DDB)">AR:${remAr}/1</span>`);
       }
       if (clsRes && clsRes.bardicInspiration) {
         const bi = clsRes.bardicInspiration;
-        const usedBi = (fd && fd.inspirationUsed !== null && fd.inspirationUsed !== undefined) ? fd.inspirationUsed : (bi.used || 0);
-        const remBi = Math.max(0, bi.max - usedBi);
-        parts.push(`<span class="xin-mini-pill ${remBi === 0 ? 'is-used' : ''}" style="border-color:#c084fc;background:rgba(147,51,234,0.28);color:#f3e8ff;" title="Bardic Inspiration">♪d${bi.dieSides} ${remBi}/${bi.max}</span>`);
+        const remBi = Math.max(0, bi.max - (bi.used || 0));
+        parts.push(`<span class="xin-mini-pill ${remBi === 0 ? 'is-used' : ''}" style="border-color:#c084fc;background:rgba(147,51,234,0.28);color:#f3e8ff;" title="Bardic Inspiration (Live DDB)">♪d${bi.dieSides} ${remBi}/${bi.max}</span>`);
       }
       if (fd && Array.isArray(fd.portent)) {
         const readyP = fd.portent.filter(p => p && p.value != null && !p.used).map(p => p.value);

@@ -202,6 +202,66 @@ function processStateDiff(oldState, newState) {
           }
         }
       }
+
+      // ตรวจจับ Sorcery Points (Sorcerer), Arcane Recovery (Wizard), Bardic Inspiration (Bard) แบบ Live จาก D&D Beyond
+      if (oldChar.ddbClassResources && newChar.ddbClassResources) {
+        const oldR = oldChar.ddbClassResources;
+        const newR = newChar.ddbClassResources;
+
+        if (oldR.sorceryPoints && newR.sorceryPoints && newR.sorceryPoints.used !== oldR.sorceryPoints.used) {
+          const isSpend = newR.sorceryPoints.used > oldR.sorceryPoints.used;
+          addCombatLogEntry(isSpend
+            ? `🔥 ${newChar.name} spent Sorcery Point(s) (${newR.sorceryPoints.remaining}/${newR.sorceryPoints.max} left)`
+            : `✨ ${newChar.name} restored Sorcery Point(s) (${newR.sorceryPoints.remaining}/${newR.sorceryPoints.max})`);
+          if (global.io) {
+            global.io.emit('fate_dice_event', {
+              charId: String(newChar.id),
+              charName: newChar.name,
+              kind: isSpend ? 'sorcery' : 'sorcery_restore',
+              remaining: newR.sorceryPoints.remaining,
+              max: newR.sorceryPoints.max,
+              source: 'ddb'
+            });
+          }
+        }
+
+        if (oldR.arcaneRecovery && newR.arcaneRecovery && newR.arcaneRecovery.used !== oldR.arcaneRecovery.used) {
+          const isSpend = newR.arcaneRecovery.used > oldR.arcaneRecovery.used;
+          addCombatLogEntry(isSpend
+            ? `💎 ${newChar.name} used Arcane Recovery (up to ${newR.arcaneRecovery.maxSlotLevels} spell lv.)`
+            : `✨ ${newChar.name} restored Arcane Recovery (1/1)`);
+          if (global.io) {
+            global.io.emit('fate_dice_event', {
+              charId: String(newChar.id),
+              charName: newChar.name,
+              kind: isSpend ? 'arcane_recovery' : 'arcane_recovery_restore',
+              value: newR.arcaneRecovery.maxSlotLevels,
+              remaining: newR.arcaneRecovery.remaining,
+              max: newR.arcaneRecovery.max,
+              source: 'ddb'
+            });
+          }
+        }
+
+        if (oldR.bardicInspiration && newR.bardicInspiration && newR.bardicInspiration.used !== oldR.bardicInspiration.used) {
+          const isSpend = newR.bardicInspiration.used > oldR.bardicInspiration.used;
+          const dieStr = `1d${newR.bardicInspiration.dieSides || 8}`;
+          addCombatLogEntry(isSpend
+            ? `🎵 ${newChar.name} granted Bardic Inspiration (${dieStr}) (${newR.bardicInspiration.remaining}/${newR.bardicInspiration.max} left)`
+            : `🎵 ${newChar.name} restored Bardic Inspiration (${newR.bardicInspiration.remaining}/${newR.bardicInspiration.max})`);
+          if (global.io) {
+            global.io.emit('fate_dice_event', {
+              charId: String(newChar.id),
+              charName: newChar.name,
+              kind: isSpend ? 'inspiration' : 'inspiration_restore',
+              value: newR.bardicInspiration.dieSides || 8,
+              remaining: newR.bardicInspiration.remaining,
+              max: newR.bardicInspiration.max,
+              source: 'ddb'
+            });
+          }
+        }
+      }
     }
   });
 }

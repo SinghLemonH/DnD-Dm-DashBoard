@@ -1700,53 +1700,53 @@ const socket = io();
 
       if (clsRes && clsRes.sorceryPoints) {
         const sp = clsRes.sorceryPoints;
-        const usedSp = st.sorceryUsed !== null ? st.sorceryUsed : (sp.used || 0);
+        const usedSp = Math.max(0, Number(sp.used) || 0);
         const remSp = Math.max(0, sp.max - usedSp);
         const spPips = Array.from({ length: sp.max }, (_, i) => {
           const isUsed = i >= remSp;
-          return `<button type="button" onclick="toggleSorceryPip('${id}', ${sp.max}, ${sp.used || 0}, ${i})" class="cls-res-pip sorc-pip ${isUsed ? 'is-used' : ''}" title="${isUsed ? 'คลิกเพื่อคืน 1 Sorcery Point' : 'คลิกเพื่อจ่าย 1 Sorcery Point (Metamagic / Font of Magic)'}">${dndIco('flame', 13)}</button>`;
+          return `<span class="cls-res-pip sorc-pip ${isUsed ? 'is-used' : ''}" style="cursor:default;" title="ซิงค์สดจาก D&D Beyond (${remSp}/${sp.max})">${dndIco('flame', 13)}</span>`;
         }).join('');
         html += `
           <div class="fate-box mb-3 p-2.5" style="border-color:#ea580c;">
             <div class="flex items-center justify-between gap-1 mb-1.5">
               <span class="text-[10px] uppercase font-bold tracking-wider inline-flex items-center gap-1" style="color:#c2410c;">${dndIco('flame', 12)} SORCERY POINTS (${remSp}/${sp.max})</span>
-              ${usedSp > 0 ? `<button type="button" onclick="resetSorceryPoints('${id}', ${sp.max})" class="btn-ghost text-[9.5px] px-1.5 py-0.5" title="ฟื้น Sorcery Points เต็ม (Long Rest)">ฟื้นเต็ม</button>` : `<span class="text-[9.5px]" style="color:var(--ink-dim);">Long Rest</span>`}
+              <span class="text-[9px] font-bold uppercase px-1.5 py-0.5 rounded" style="background:rgba(234,88,12,0.12);color:#c2410c;">LIVE DDB</span>
             </div>
-            <div class="flex flex-wrap items-center gap-1.5">${spPips}</div>
+            <div class="flex flex-wrap items-center gap-1.5">${spPips}<span class="text-[9.5px] ml-auto" style="color:var(--ink-dim);">Long Rest</span></div>
           </div>`;
       }
 
       if (clsRes && clsRes.arcaneRecovery) {
         const ar = clsRes.arcaneRecovery;
-        const usedAr = st.arcaneRecoveryUsed !== null ? st.arcaneRecoveryUsed : (ar.used || 0);
+        const usedAr = Math.max(0, Number(ar.used) || 0);
         const isReady = usedAr === 0;
         html += `
           <div class="fate-box mb-3 p-2.5" style="border-color:#0284c7;">
             <div class="flex items-center justify-between gap-1 mb-1.5">
               <span class="text-[10px] uppercase font-bold tracking-wider inline-flex items-center gap-1" style="color:#0369a1;">${dndIco('sparkle', 12)} ARCANE RECOVERY (${isReady ? '1/1' : '0/1'})</span>
-              <span class="text-[9.5px] font-semibold" style="color:var(--ink-dim);">สูงสุด ${ar.maxSlotLevels} Lv. · Short Rest</span>
+              <span class="text-[9px] font-bold uppercase px-1.5 py-0.5 rounded" style="background:rgba(2,132,199,0.12);color:#0369a1;">LIVE DDB</span>
             </div>
-            <button type="button" onclick="toggleArcaneRecovery('${id}', ${ar.maxSlotLevels}, ${ar.used || 0})" class="arcane-rec-btn ${isReady ? '' : 'is-used'}">
-              ${isReady ? `ใช้ Arcane Recovery (ฟื้นช่องเวทรวม ${ar.maxSlotLevels} Lv.)` : 'ใช้ไปแล้ว (คลิกคืนหลัง Long Rest)'}
-            </button>
+            <div class="arcane-rec-btn ${isReady ? '' : 'is-used'}" style="cursor:default;text-align:center;">
+              ${isReady ? `พร้อมใช้งาน (ฟื้นช่องเวทรวมสูงสุด ${ar.maxSlotLevels} Lv. · Short Rest)` : 'ใช้ไปแล้ว (รอรีเซ็ตหลัง Long Rest ใน D&D Beyond)'}
+            </div>
           </div>`;
       }
 
       if (clsRes && clsRes.bardicInspiration) {
         const bi = clsRes.bardicInspiration;
-        const usedBi = st.inspirationUsed !== null ? st.inspirationUsed : (bi.used || 0);
+        const usedBi = Math.max(0, Number(bi.used) || 0);
         const remBi = Math.max(0, bi.max - usedBi);
         const biPips = Array.from({ length: bi.max }, (_, i) => {
           const isUsed = i >= remBi;
-          return `<button type="button" onclick="toggleInspirationPip('${id}', ${bi.max}, ${bi.dieSides}, ${bi.used || 0}, ${i})" class="cls-res-pip bard-pip ${isUsed ? 'is-used' : ''}" title="${isUsed ? 'คลิกเพื่อคืน 1 Bardic Inspiration' : `คลิกเพื่อมอบ 1 Bardic Inspiration (1d${bi.dieSides})`}">♪</button>`;
+          return `<span class="cls-res-pip bard-pip ${isUsed ? 'is-used' : ''}" style="cursor:default;" title="ซิงค์สดจาก D&D Beyond (${remBi}/${bi.max})">♪</span>`;
         }).join('');
         html += `
           <div class="fate-box mb-3 p-2.5" style="border-color:#9333ea;">
             <div class="flex items-center justify-between gap-1 mb-1.5">
               <span class="text-[10px] uppercase font-bold tracking-wider inline-flex items-center gap-1" style="color:#7e22ce;">${dndIco('sparkle', 12)} BARDIC INSPIRATION · d${bi.dieSides} (${remBi}/${bi.max})</span>
               <div class="flex items-center gap-1">
+                <span class="text-[9px] font-bold uppercase px-1.5 py-0.5 rounded" style="background:rgba(147,51,234,0.12);color:#7e22ce;">LIVE DDB</span>
                 <button type="button" onclick="rollBardicInspirationDie('${id}', ${bi.dieSides})" class="btn-ghost text-[9.5px] px-1.5 py-0.5" title="ทอยลูกเต๋า Bardic Inspiration 1d${bi.dieSides}">ทอย d${bi.dieSides}</button>
-                ${usedBi > 0 ? `<button type="button" onclick="resetBardicInspiration('${id}', ${bi.max}, ${bi.dieSides})" class="btn-ghost text-[9.5px] px-1.5 py-0.5" title="ฟื้น Bardic Inspiration เต็ม (${bi.shortRest ? 'Short Rest' : 'Long Rest'})">ฟื้น</button>` : ''}
               </div>
             </div>
             <div class="flex flex-wrap items-center gap-1.5">${biPips}<span class="text-[9.5px] ml-auto" style="color:var(--ink-dim);">${bi.shortRest ? 'Short Rest' : 'Long Rest'}</span></div>
