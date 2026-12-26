@@ -2643,7 +2643,7 @@ const socket = io();
     // DM กดเคลียร์หน้าประวัติทอยเต๋า — ลบเฉพาะรอยที่ทอยเองในแดชบอร์ดนี้ ("dashboard")
     // ส่วนรอยที่ sync มาจาก D&D Beyond ("ddb") จะไม่ถูกลบ (เซิร์ฟเวอร์เป็นคนกรองให้)
     function clearDiceLog() {
-      if (!confirm('เคลียร์ประวัติที่ DM ทอยเอง? (รอยที่ sync จาก D&D Beyond จะไม่ถูกลบ)')) return;
+      if (!confirm('เคลียร์ประวัติการทอยเต๋าทั้งหมดในห้องนี้?')) return;
       socket.emit('clear_dice_log');
     }
     socket.on('dice_rolled', (entry) => {

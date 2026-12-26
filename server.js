@@ -289,10 +289,21 @@ function pushDashboardEntry(room, entry) {
 }
 
 // รอยที่ sync มาจาก D&D Beyond — เป็นแคมเปญเดียวกันจริงๆ เลย broadcast ให้ทุกห้องเห็นเหมือนกันหมด
+// สำคัญ: broadcast เป็น live pop-up ('dice_rolled') เฉพาะรอยที่เพิ่งทอยจริงภายใน 2 นาทีล่าสุดเท่านั้น!
+// กันปัญหารอยเก่าจากวันก่อนเด้งขึ้นมาตอนเซิร์ฟเวอร์รีสตาร์ทหรือตอน Token เพิ่งรีเฟรชเสร็จ
+const DDB_LIVE_BROADCAST_MAX_AGE_MS = 2 * 60 * 1000;
 function pushDdbEntry(entry, broadcast = true) {
-  ddbLog.push(entry);
-  if (ddbLog.length > MAX_DICE_LOG) ddbLog.shift();
-  if (broadcast) io.emit('dice_rolled', entry);
+  const entryTimeMs = new Date(entry.time).getTime();
+  const ageMs = Number.isFinite(entryTimeMs) ? (Date.now() - entryTimeMs) : Infinity;
+  // เก็บลง ddbLog เฉพาะรอยที่ยังไม่หมดอายุ (<= 8 ชม.)
+  if (ageMs <= DDB_ROLL_MAX_AGE_MS) {
+    ddbLog.push(entry);
+    if (ddbLog.length > MAX_DICE_LOG) ddbLog.shift();
+  }
+  // ยิง live event เฉพาะตอนที่ initialized แล้ว และเป็นรอยที่เพิ่งทอยจริงภายใน 2 นาทีเท่านั้น
+  if (broadcast && ageMs <= DDB_LIVE_BROADCAST_MAX_AGE_MS) {
+    io.emit('dice_rolled', entry);
+  }
 }
 
 function rollExpression(count, sides, modifier) {
@@ -328,10 +339,12 @@ async function pollDdbGameLog(force = false) {
     const freshEntries = entries.filter(e => !seenDdbRollIds.has(e.id));
     freshEntries.forEach(e => seenDdbRollIds.add(e.id));
 
-    // รอบแรกที่ดึงมา (ตอน server เพิ่งเปิด) แค่เติมประวัติเงียบๆ ไม่ broadcast/เล่นเสียง
-    // กันไม่ให้ทุกคนได้ยินเสียงรัวๆ จากรอยทอยเก่าที่เพิ่งเจอครั้งแรก
+    // รอบแรกที่ดึงมาสำเร็จ (ตอน server เพิ่งเปิด/token เพิ่งพร้อม) แค่เติมประวัติเงียบๆ ไม่ broadcast/เล่นเสียง
+    // และอย่าเพิ่งตั้ง ddbGameLogInitialized = true ถ้ายังดึงไม่ได้ (entries.length === 0)
     freshEntries.forEach(e => pushDdbEntry(e, ddbGameLogInitialized));
-    ddbGameLogInitialized = true;
+    if (entries.length > 0) {
+      ddbGameLogInitialized = true;
+    }
   } catch (e) {
     console.error('Error polling D&D Beyond game log:', e.message);
   }
