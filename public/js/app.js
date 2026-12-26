@@ -71,6 +71,30 @@ const socket = io();
     }
 
     // ============================================================
+    // 🌐 Global Description Language Toggle (Base = ภาษาไทย 'th', สลับเป็น 'en' ได้ทุกจุด)
+    // ============================================================
+    const LANG_STORAGE_KEY = 'dm-dashboard-lang';
+    window.__descLang = (function () {
+      try { return localStorage.getItem(LANG_STORAGE_KEY) === 'en' ? 'en' : 'th'; } catch (e) { return 'th'; }
+    })();
+    function updateLangButton() {
+      const btn = document.getElementById('lang-toggle-btn');
+      if (!btn) return;
+      btn.textContent = window.__descLang === 'en' ? 'EN' : 'TH';
+      btn.classList.toggle('btn-arcane', window.__descLang === 'th');
+    }
+    function toggleDescLanguage() {
+      window.__descLang = window.__descLang === 'th' ? 'en' : 'th';
+      try { localStorage.setItem(LANG_STORAGE_KEY, window.__descLang); } catch (e) {}
+      updateLangButton();
+      // ถ้าเปิดหน้า Action Sheet อยู่ รีเฟรชให้เปลี่ยนภาษาทันที
+      if (window.__activeActionSheetChar && !document.getElementById('action-sheet-backdrop')?.classList.contains('hidden')) {
+        renderActionSheetContent(window.__activeActionSheetChar);
+      }
+    }
+    updateLangButton();
+
+    // ============================================================
     // 📜 Patch Notes Modal (ประวัติการอัปเดตทั้งหมด v0.1.0 - v1.0.0)
     // ============================================================
     const PATCH_NOTES = [
@@ -548,7 +572,10 @@ const socket = io();
       const builtInTh = ITEM_TH_DB[String(it.name || '').trim().toLowerCase()] || '';
       const isAlreadyThai = /[\u0E00-\u0E7F]/.test(rawDesc);
       const cachedTh = builtInTh || (isAlreadyThai ? rawDesc : (rawDesc ? __clientSpellThCache[rawDesc] : ''));
-      const initialDesc = cachedTh || (rawDesc ? 'กำลังแปลรายละเอียดไอเท็มเป็นภาษาไทย…' : 'ไอเท็มนี้ไม่มีคำอธิบายเพิ่มเติมใน D&D Beyond (เช่น ไอเท็มที่สร้างเองแบบ Custom)');
+      const preferEn = window.__descLang === 'en';
+      const initialDesc = preferEn
+        ? (rawDesc || cachedTh || 'No description available in D&D Beyond.')
+        : (cachedTh || (rawDesc ? 'กำลังแปลรายละเอียดไอเท็มเป็นภาษาไทย…' : 'ไอเท็มนี้ไม่มีคำอธิบายเพิ่มเติมใน D&D Beyond (เช่น ไอเท็มที่สร้างเองแบบ Custom)'));
 
       const tagsHtml = (Array.isArray(it.tags) && it.tags.length > 0)
         ? `<div class="px-4 pb-3 flex flex-wrap gap-1">${it.tags.map(t => `<span class="badge" style="font-size:9px;padding:1px 6px;color:var(--ink-dim);">${esc(t)}</span>`).join('')}</div>`
@@ -559,8 +586,8 @@ const socket = io();
         <div class="border-y" style="border-color:var(--border);">${metaRows.join('')}</div>
         <div class="p-4">
           <div class="flex items-center justify-between gap-2 mb-1.5">
-            <div class="text-[11px] uppercase font-bold tracking-wider" style="color:var(--arcane);">รายละเอียดไอเท็ม (ภาษาไทย)</div>
-            ${(rawDesc && !isAlreadyThai) ? `<button type="button" id="item-desc-lang-btn" class="btn-ghost text-[10px] px-2 py-0.5">ดูต้นฉบับ EN</button>` : ''}
+            <div class="text-[11px] uppercase font-bold tracking-wider" style="color:var(--arcane);">รายละเอียดไอเท็ม (${preferEn ? 'English' : 'ภาษาไทย'})</div>
+            ${(rawDesc && !isAlreadyThai) ? `<button type="button" id="item-desc-lang-btn" class="btn-ghost text-[10px] px-2 py-0.5">${preferEn ? 'ดูแปลไทย TH' : 'ดูต้นฉบับ EN'}</button>` : ''}
           </div>
           <p id="item-desc-text" class="text-xs leading-relaxed whitespace-pre-line" style="color:var(--ink);">${esc(initialDesc)}</p>
           ${it.notes && it.description && it.notes !== it.description ? `<div class="mt-3 pt-2 border-t text-[11px]" style="border-color:var(--border); color:var(--ink-dim);"><strong>Note:</strong> ${esc(it.notes)}</div>` : ''}
@@ -570,7 +597,7 @@ const socket = io();
       backdrop.classList.remove('hidden');
 
       if (rawDesc && !isAlreadyThai) {
-        let showingEn = false;
+        let showingEn = preferEn;
         const langBtn = document.getElementById('item-desc-lang-btn');
         const descEl = document.getElementById('item-desc-text');
         const bindToggle = (thText) => {
@@ -1112,15 +1139,18 @@ const socket = io();
         ? window.CharacterAbilities.SPELL_TH_DB[String(sp.name || '').trim().toLowerCase()]
         : '';
       const cachedTh = builtInTh || (rawDesc ? __clientSpellThCache[rawDesc] : '');
-      const initialDesc = cachedTh || (rawDesc ? 'กำลังแปลความสามารถเวทเป็นภาษาไทย…' : 'ไม่มีคำอธิบายเวทเพิ่มเติมจาก D&D Beyond');
+      const preferEn = window.__descLang === 'en';
+      const initialDesc = preferEn
+        ? (rawDesc || cachedTh || 'No description available in D&D Beyond.')
+        : (cachedTh || (rawDesc ? 'กำลังแปลความสามารถเวทเป็นภาษาไทย…' : 'ไม่มีคำอธิบายเวทเพิ่มเติมจาก D&D Beyond'));
 
       bodyEl.innerHTML = `
         <div class="px-4 pt-3 pb-2 flex flex-wrap gap-1.5">${badges.join('')}</div>
         ${metaRows.length ? `<div class="border-y" style="border-color:var(--border);">${metaRows.join('')}</div>` : ''}
         <div class="p-4">
           <div class="flex items-center justify-between gap-2 mb-1.5">
-            <div class="text-[11px] uppercase font-bold tracking-wider" style="color:var(--arcane);">ความสามารถของเวท (ภาษาไทย)</div>
-            ${rawDesc ? `<button type="button" id="spell-desc-lang-btn" class="btn-ghost text-[10px] px-2 py-0.5">ดูต้นฉบับ EN</button>` : ''}
+            <div class="text-[11px] uppercase font-bold tracking-wider" style="color:var(--arcane);">ความสามารถของเวท (${preferEn ? 'English' : 'ภาษาไทย'})</div>
+            ${rawDesc ? `<button type="button" id="spell-desc-lang-btn" class="btn-ghost text-[10px] px-2 py-0.5">${preferEn ? 'ดูแปลไทย TH' : 'ดูต้นฉบับ EN'}</button>` : ''}
           </div>
           <p id="spell-desc-text" class="text-xs leading-relaxed whitespace-pre-line" style="color:var(--ink);">${esc(initialDesc)}</p>
         </div>
@@ -1131,7 +1161,7 @@ const socket = io();
       backdrop.classList.remove('hidden');
 
       if (rawDesc || cachedTh) {
-        let showingEn = false;
+        let showingEn = preferEn;
         const langBtn = document.getElementById('spell-desc-lang-btn');
         const descEl = document.getElementById('spell-desc-text');
         const bindToggle = (thText) => {
@@ -3786,7 +3816,20 @@ const socket = io();
       }).join('');
     }
 
+    function lookupTraitThai(name, rawDesc) {
+      if (window.__descLang === 'en') return rawDesc || '';
+      const db = (window.CharacterAbilities && window.CharacterAbilities.TRAIT_TH_DB) || {};
+      const key = String(name || '').trim().toLowerCase();
+      if (db[key]) return db[key];
+      // เช็กชื่อก่อนเครื่องหมาย · (เช่น "Criminal / Spy · Criminal Contact")
+      const baseKey = key.split('·')[0].trim();
+      if (db[baseKey]) return db[baseKey];
+      if (rawDesc && __clientSpellThCache[rawDesc]) return __clientSpellThCache[rawDesc];
+      return rawDesc || '';
+    }
+
     function renderActionSheetContent(char) {
+      window.__activeActionSheetChar = char;
       const body = document.getElementById('action-sheet-body');
       const titleEl = document.getElementById('action-sheet-title');
       if (!body || !window.CharacterAbilities) return;
@@ -3858,11 +3901,20 @@ const socket = io();
           </div>
         </div>` : '';
 
-      // Feats จริงจาก D&D Beyond + Class/Homebrew Specials
+      // Feats จริงจาก D&D Beyond + Class/Homebrew Specials (แปลไทยเป็น Base, สลับ EN ได้จากปุ่ม TH/EN ด้านบน)
+      const pendingTranslateTexts = [];
+      const prepDesc = (name, rawDesc, fallbackTh) => {
+        const out = lookupTraitThai(name, rawDesc);
+        if (window.__descLang === 'th' && rawDesc && out === rawDesc && !/[\u0E00-\u0E7F]/.test(rawDesc)) {
+          pendingTranslateTexts.push(rawDesc);
+        }
+        return out || fallbackTh;
+      };
+
       const ddbFeats = Array.isArray(char.feats) ? char.feats.map(f => ({
         name: f.name,
         tag: 'Feat · LIVE DDB',
-        desc: f.desc || 'ดึงอัตโนมัติจากชีต D&D Beyond'
+        desc: prepDesc(f.name, f.desc, 'ดึงอัตโนมัติจากชีต D&D Beyond')
       })) : [];
       const allFeatsAndTraits = [...ddbFeats, ...(sheet.specials || [])];
 
@@ -3870,24 +3922,43 @@ const socket = io();
       const bgInfo = char.backgroundInfo || {};
       const bgCards = [];
       if (bgInfo.name && bgInfo.name !== 'Unknown') {
+        const bgTitle = bgInfo.featureName ? `${bgInfo.name} · ${bgInfo.featureName}` : bgInfo.name;
         bgCards.push({
-          name: bgInfo.featureName ? `${bgInfo.name} · ${bgInfo.featureName}` : bgInfo.name,
+          name: bgTitle,
           tag: 'Background · LIVE DDB',
-          desc: bgInfo.featureDesc || `ภูมิหลังของตัวละคร: ${bgInfo.name}`
+          desc: prepDesc(bgInfo.name, bgInfo.featureDesc, `ภูมิหลังของตัวละคร: ${bgInfo.name}`)
         });
       } else if (char.origin && char.origin.background && char.origin.background !== 'Unknown') {
         bgCards.push({
           name: char.origin.background,
           tag: 'Background · LIVE DDB',
-          desc: `ภูมิหลังของตัวละคร: ${char.origin.background}`
+          desc: prepDesc(char.origin.background, '', `ภูมิหลังของตัวละคร: ${char.origin.background}`)
         });
       }
       const racialCards = Array.isArray(char.racialTraits) ? char.racialTraits.map(rt => ({
         name: rt.name,
         tag: `${(char.origin && char.origin.race) || 'Race'} · DDB`,
-        desc: rt.desc || 'ความสามารถประจำเผ่าพันธุ์จาก D&D Beyond'
+        desc: prepDesc(rt.name, rt.desc, 'ความสามารถประจำเผ่าพันธุ์จาก D&D Beyond')
       })) : [];
       const allBgAndRace = [...bgCards, ...racialCards];
+
+      // ถ้ายังมีคำอธิบาย D&D Beyond อื่นๆ ที่ไม่อยู่ในพจนานุกรมไทย ให้แปลผ่าน /api/translate-th อัตโนมัติแล้วรีเฟรช
+      if (pendingTranslateTexts.length > 0 && window.__descLang === 'th') {
+        const uniquePending = [...new Set(pendingTranslateTexts)].slice(0, 6);
+        Promise.all(uniquePending.map(txt =>
+          fetch('/api/translate-th', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ text: txt })
+          }).then(r => r.json()).then(d => {
+            if (d && d.translated && !d.fallback) __clientSpellThCache[txt] = d.translated;
+          }).catch(() => {})
+        )).then(() => {
+          if (window.__activeActionSheetChar === char && window.__descLang === 'th' && !document.getElementById('action-sheet-backdrop')?.classList.contains('hidden')) {
+            renderActionSheetContent(char);
+          }
+        });
+      }
 
       const std = window.CharacterAbilities.STANDARD_DND_ACTIONS || { actions: [], other: [] };
       const standardHtml = `
