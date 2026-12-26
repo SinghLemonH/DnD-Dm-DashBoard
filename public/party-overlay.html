@@ -62,7 +62,7 @@
       transform: translateX(-50%);
       transform-origin: bottom center;
       width: calc(100vw - 24px);
-      max-width: 1320px;
+      max-width: 1560px;
     }
     body.pos-bottom-left  #hud-anchor { bottom: 16px; left: 16px; transform-origin: bottom left; }
     body.pos-top-left     #hud-anchor { top: 16px; left: 16px; transform-origin: top left; }
@@ -72,12 +72,13 @@
     #party-hud-grid {
       display: grid;
       gap: 7px;
+      align-items: stretch;
     }
     /* Layout 1 (default): 6-wide slim horizontal strip pinned to bottom bar */
     body.layout-row #party-hud-grid {
       grid-template-columns: repeat(6, minmax(0, 1fr));
       gap: 8px;
-      align-items: end;
+      align-items: stretch;
     }
     /* Layout 2: 3x2 compact block in corner (~570px wide) */
     body.layout-grid #party-hud-grid {
@@ -90,6 +91,7 @@
 
     .mini-card {
       position: relative;
+      height: 100%;
       background: var(--hud-bg);
       border: 1.5px solid var(--hud-border);
       border-left: 4px solid var(--accent, #c98b1e);
@@ -193,9 +195,9 @@
     .mini-ac {
       flex-shrink: 0;
       font-family: 'JetBrains Mono', monospace;
-      font-size: 10px;
+      font-size: 9.5px;
       font-weight: 800;
-      padding: 2px 5px;
+      padding: 1px 4px;
       border-radius: 4px;
       background: var(--hud-ac-bg);
       border: 1px solid var(--hud-border);
@@ -238,10 +240,20 @@
       display: flex;
       flex-wrap: wrap;
       align-items: center;
+      align-content: flex-start;
       gap: 4px 6px;
       font-family: 'JetBrains Mono', monospace;
       font-size: 9px;
       color: var(--hud-dim);
+      flex: 1;
+    }
+    .mini-footer-row {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 4px;
+      margin-top: auto;
+      padding-top: 2px;
     }
     .res-group {
       display: inline-flex;
@@ -561,16 +573,18 @@
         parts.push(`<span class="xin-mini-pill ${remG === 0 ? 'is-used' : ''}" style="border-color:#38bdf8;background:rgba(14,165,233,0.24);color:#bae6fd;" title="ถุงมือเหล็กเวทมนตร์">${gSvg}${remG}/3</span>`);
       }
 
-      // 5. Compact Manual Turn Economy (A / B / R)
+      // 5. Compact Manual Turn Economy (A / B / R) pinned to bottom of card for uniform alignment
       const econ = turnEconomy[String(char.id)] || {};
       const abrHtml = `
-        <span class="mini-abr-row">
-          <span class="abr-dot abr-a ${econ.action ? 'is-used' : ''}">A</span>
-          <span class="abr-dot abr-b ${econ.bonus ? 'is-used' : ''}">B</span>
-          <span class="abr-dot abr-r ${econ.reaction ? 'is-used' : ''}">R</span>
-        </span>`;
+        <div class="mini-footer-row">
+          <span class="mini-abr-row">
+            <span class="abr-dot abr-a ${econ.action ? 'is-used' : ''}">A</span>
+            <span class="abr-dot abr-b ${econ.bonus ? 'is-used' : ''}">B</span>
+            <span class="abr-dot abr-r ${econ.reaction ? 'is-used' : ''}">R</span>
+          </span>
+        </div>`;
 
-      return `<div class="mini-res-row">${parts.join('')}${abrHtml}</div>`;
+      return `<div class="mini-res-row">${parts.join('')}</div>${abrHtml}`;
     }
 
     function renderActiveSpell(charId) {
