@@ -1686,6 +1686,20 @@ const socket = io();
       if (!window.__room) { openRoomModal(); return; }
       socket.emit('roll_dice', { roller: charName, sides: dieSides || 8, count: 1, modifier: 0, label: `Bardic Inspiration (1d${dieSides || 8})` });
     }
+    function previewClassResource3D(charId, kind, value, remaining, max) {
+      const charName = getCharNameById(charId);
+      const ev = { charId: String(charId), charName, kind, value, remaining, max };
+      if (window.__room) {
+        socket.emit('fate_dice_update', {
+          charId: String(charId),
+          charName,
+          state: getFateDice(charId),
+          event: { kind, value, remaining, max }
+        });
+      } else if (window.Crit3D && window.Crit3D.showFateDiceAlert) {
+        window.Crit3D.showFateDiceAlert({ ...ev, soundEnabled: isSoundEnabled() });
+      }
+    }
     function renderFateDiceSection(char) {
       const subText = `${char.subclass || ''} ${char.classSummary || ''}`;
       const isDivination = /divination/i.test(subText);
@@ -1710,7 +1724,10 @@ const socket = io();
           <div class="fate-box mb-3 p-2.5" style="border-color:#ea580c;">
             <div class="flex items-center justify-between gap-1 mb-1.5">
               <span class="text-[10px] uppercase font-bold tracking-wider inline-flex items-center gap-1" style="color:#c2410c;">${dndIco('flame', 12)} SORCERY POINTS (${remSp}/${sp.max})</span>
-              <span class="text-[9px] font-bold uppercase px-1.5 py-0.5 rounded" style="background:rgba(234,88,12,0.12);color:#c2410c;">LIVE DDB</span>
+              <div class="flex items-center gap-1">
+                <button type="button" onclick="previewClassResource3D('${id}', 'sorcery', null, ${remSp}, ${sp.max})" class="btn-ghost text-[9.5px] px-1.5 py-0.5" title="เล่นเอฟเฟกต์ 3D Sorcery Point ทั้งเว็บและ OBS">3D</button>
+                <span class="text-[9px] font-bold uppercase px-1.5 py-0.5 rounded" style="background:rgba(234,88,12,0.12);color:#c2410c;">LIVE DDB</span>
+              </div>
             </div>
             <div class="flex flex-wrap items-center gap-1.5">${spPips}<span class="text-[9.5px] ml-auto" style="color:var(--ink-dim);">Long Rest</span></div>
           </div>`;
@@ -1742,7 +1759,7 @@ const socket = io();
             <div class="flex items-center justify-between gap-1 mb-1.5">
               <span class="text-[10px] uppercase font-bold tracking-wider inline-flex items-center gap-1" style="color:#7e22ce;">${dndIco('sparkle', 12)} BARDIC INSPIRATION · d${bi.dieSides} (${remBi}/${bi.max})</span>
               <div class="flex items-center gap-1">
-                <span class="text-[9px] font-bold uppercase px-1.5 py-0.5 rounded" style="background:rgba(147,51,234,0.12);color:#7e22ce;">LIVE DDB</span>
+                <button type="button" onclick="previewClassResource3D('${id}', 'inspiration', ${bi.dieSides}, ${remBi}, ${bi.max})" class="btn-ghost text-[9.5px] px-1.5 py-0.5" title="เล่นเอฟเฟกต์ 3D Bardic Inspiration + เสียงพิณ Harmony ทั้งเว็บและ OBS">3D</button>
                 <button type="button" onclick="rollBardicInspirationDie('${id}', ${bi.dieSides})" class="btn-ghost text-[9.5px] px-1.5 py-0.5" title="ทอยลูกเต๋า Bardic Inspiration 1d${bi.dieSides}">ทอย d${bi.dieSides}</button>
               </div>
             </div>

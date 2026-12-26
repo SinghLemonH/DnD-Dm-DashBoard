@@ -2500,7 +2500,437 @@
   }
 
   // ============================================================
-  // 🔮 FATE DICE ALERTS: Divination Portent (3D) & Lucky Feat (Toast)
+  // ============================================================
+  // 🎵 HARMONIC AUDIO: Bardic Inspiration (Harp Arpeggio + Pad) & Sorcery Point Surge
+  // ============================================================
+  function playBardicInspirationHarmony(isRestore = false, enabled = true) {
+    const ctx = getAudio(enabled);
+    if (!ctx) return;
+    const dest = audioDest(ctx);
+    const now = ctx.currentTime;
+
+    // 1) Warm lowpass-filtered harmonic pad (Dmaj9: D4, A4, C#5, F#5)
+    const padNotes = isRestore ? [293.66, 440.0, 587.33] : [293.66, 440.0, 554.37, 739.99];
+    const padFilter = ctx.createBiquadFilter();
+    padFilter.type = 'lowpass';
+    padFilter.frequency.setValueAtTime(1450, now);
+    padFilter.connect(dest);
+
+    padNotes.forEach((freq, i) => {
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = i % 2 === 0 ? 'sine' : 'triangle';
+      osc.frequency.setValueAtTime(freq, now);
+      g.gain.setValueAtTime(0.0001, now);
+      g.gain.linearRampToValueAtTime(isRestore ? 0.055 : 0.068, now + 0.35 + i * 0.06);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + (isRestore ? 1.85 : 2.65));
+      osc.connect(g);
+      g.connect(padFilter);
+      osc.start(now);
+      osc.stop(now + (isRestore ? 1.95 : 2.75));
+    });
+
+    // 2) Lush ascending celestial harp arpeggio (D Major 9 / Lydian shimmer)
+    const arpNotes = isRestore
+      ? [587.33, 554.37, 440.0, 369.99, 587.33]
+      : [293.66, 369.99, 440.0, 554.37, 659.25, 739.99, 880.0, 1174.66];
+    const step = isRestore ? 0.11 : 0.088;
+
+    arpNotes.forEach((freq, idx) => {
+      const t = now + idx * step;
+      // Warm plucked harp fundamental
+      const o1 = ctx.createOscillator();
+      const g1 = ctx.createGain();
+      o1.type = 'triangle';
+      o1.frequency.setValueAtTime(freq, t);
+      g1.gain.setValueAtTime(0.0001, t);
+      g1.gain.linearRampToValueAtTime(0.16, t + 0.012);
+      g1.gain.exponentialRampToValueAtTime(0.0001, t + 1.35);
+      o1.connect(g1);
+      g1.connect(dest);
+      o1.start(t);
+      o1.stop(t + 1.4);
+
+      // Gentle chorus detuned sine + crystalline 2nd harmonic shimmer
+      const o2 = ctx.createOscillator();
+      const g2 = ctx.createGain();
+      o2.type = 'sine';
+      o2.frequency.setValueAtTime(freq * 2, t);
+      g2.gain.setValueAtTime(0.0001, t);
+      g2.gain.linearRampToValueAtTime(0.065, t + 0.01);
+      g2.gain.exponentialRampToValueAtTime(0.0001, t + 0.95);
+      o2.connect(g2);
+      g2.connect(dest);
+      o2.start(t);
+      o2.stop(t + 1.0);
+    });
+  }
+
+  function playSorceryPointSound(isRestore = false, enabled = true) {
+    const ctx = getAudio(enabled);
+    if (!ctx) return;
+    const dest = audioDest(ctx);
+    const now = ctx.currentTime;
+
+    // Deep resonant arcane pulse
+    const sub = ctx.createOscillator();
+    const sg = ctx.createGain();
+    sub.type = 'sine';
+    sub.frequency.setValueAtTime(isRestore ? 110 : 82, now);
+    sub.frequency.exponentialRampToValueAtTime(isRestore ? 165 : 146.83, now + 0.45);
+    sg.gain.setValueAtTime(0.0001, now);
+    sg.gain.linearRampToValueAtTime(0.2, now + 0.05);
+    sg.gain.exponentialRampToValueAtTime(0.0001, now + 0.95);
+    sub.connect(sg);
+    sg.connect(dest);
+    sub.start(now);
+    sub.stop(now + 1.0);
+
+    // Fiery crystalline power-up chord (D4 -> A4 -> D5 -> F#5 -> A5)
+    const notes = isRestore ? [392.0, 493.88, 587.33] : [293.66, 440.0, 587.33, 739.99, 880.0];
+    notes.forEach((freq, i) => {
+      const t = now + i * 0.065;
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = i % 2 === 0 ? 'sawtooth' : 'triangle';
+      const filt = ctx.createBiquadFilter();
+      filt.type = 'lowpass';
+      filt.frequency.setValueAtTime(isRestore ? 1600 : 2600, t);
+      osc.frequency.setValueAtTime(freq, t);
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.linearRampToValueAtTime(isRestore ? 0.07 : 0.11, t + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.95);
+      osc.connect(filt);
+      filt.connect(g);
+      g.connect(dest);
+      osc.start(t);
+      osc.stop(t + 1.0);
+    });
+  }
+
+  function makeNoteSpriteTexture(symbol, fillColor, glowColor) {
+    const c = document.createElement('canvas');
+    c.width = 128; c.height = 128;
+    const ctx = c.getContext('2d');
+    ctx.clearRect(0, 0, 128, 128);
+    ctx.shadowColor = glowColor;
+    ctx.shadowBlur = 18;
+    ctx.fillStyle = fillColor;
+    ctx.font = 'bold 82px Georgia, serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(symbol, 64, 68);
+    const tex = new THREE.CanvasTexture(c);
+    tex.needsUpdate = true;
+    return tex;
+  }
+
+  // Sculpted 3D Golden Bardic Lyre + Orbiting Musical Notes
+  function showBardicInspiration3D({ charName = 'Bard', dieSides = 8, remaining = 2, max = 3, isRestore = false, soundEnabled = true }) {
+    ensureStylesAndDom();
+    ensureThree();
+    if (!threeRenderer) return;
+    if (critAnimId) cancelAnimationFrame(critAnimId);
+    if (critHideTimer) clearTimeout(critHideTimer);
+    if (dieGroup) { threeScene.remove(dieGroup); dieGroup = null; }
+
+    playBardicInspirationHarmony(isRestore, soundEnabled);
+
+    dieGroup = new THREE.Group();
+    const lyreGroup = new THREE.Group();
+
+    const goldMat = new THREE.MeshStandardMaterial({
+      color: 0xfbbf24, emissive: 0xd97706, emissiveIntensity: 0.42,
+      metalness: 0.88, roughness: 0.16
+    });
+    const amethystMat = new THREE.MeshStandardMaterial({
+      color: 0xc084fc, emissive: 0x9333ea, emissiveIntensity: 0.72,
+      metalness: 0.45, roughness: 0.15
+    });
+    const stringMat = new THREE.MeshBasicMaterial({ color: 0xfef9c3 });
+
+    // Soundbox base
+    const baseMesh = new THREE.Mesh(new THREE.SphereGeometry(0.46, 20, 16), goldMat);
+    baseMesh.scale.set(1.25, 0.72, 0.52);
+    baseMesh.position.set(0, -0.78, 0);
+    lyreGroup.add(baseMesh);
+
+    const gemMesh = new THREE.Mesh(new THREE.OctahedronGeometry(0.22, 0), amethystMat);
+    gemMesh.position.set(0, -0.76, 0.22);
+    lyreGroup.add(gemMesh);
+
+    // Twin sculpted S-curved golden lyre arms
+    [-1, 1].forEach(side => {
+      const curve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(side * 0.36, -0.74, 0),
+        new THREE.Vector3(side * 0.78, -0.25, 0),
+        new THREE.Vector3(side * 0.82, 0.38, 0),
+        new THREE.Vector3(side * 0.56, 0.92, 0)
+      ]);
+      const arm = new THREE.Mesh(new THREE.TubeGeometry(curve, 24, 0.085, 10, false), goldMat);
+      lyreGroup.add(arm);
+
+      const finial = new THREE.Mesh(new THREE.OctahedronGeometry(0.14, 0), amethystMat);
+      finial.position.set(side * 0.56, 0.96, 0);
+      lyreGroup.add(finial);
+    });
+
+    // Ornate crossbar
+    const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 1.32, 12), goldMat);
+    bar.rotation.z = Math.PI / 2;
+    bar.position.set(0, 0.78, 0);
+    lyreGroup.add(bar);
+
+    // 6 shimmering golden harp strings (each vibrates in sync with the ascending harp arpeggio!)
+    const harpStrings = [];
+    for (let i = 0; i < 6; i++) {
+      const x = -0.35 + i * 0.14;
+      const sMat = new THREE.MeshBasicMaterial({ color: 0xfef9c3 });
+      const str = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 1.46, 6), sMat);
+      str.position.set(x, 0.03, 0);
+      str.userData = { baseX: x, pluckTime: i * 0.11 };
+      lyreGroup.add(str);
+      harpStrings.push(str);
+    }
+
+    dieGroup.add(lyreGroup);
+
+    // Expanding harmonic soundwave rings
+    const ring1 = new THREE.Mesh(
+      new THREE.TorusGeometry(1.32, 0.032, 10, 48),
+      new THREE.MeshBasicMaterial({ color: 0xfde047, transparent: true, opacity: 0.85 })
+    );
+    ring1.rotation.x = Math.PI / 2.6;
+    dieGroup.add(ring1);
+
+    const ring2 = new THREE.Mesh(
+      new THREE.TorusGeometry(1.54, 0.024, 10, 48),
+      new THREE.MeshBasicMaterial({ color: 0xc084fc, transparent: true, opacity: 0.72 })
+    );
+    ring2.rotation.x = -Math.PI / 3.2;
+    ring2.rotation.y = Math.PI / 4;
+    dieGroup.add(ring2);
+
+    // Orbiting & gracefully rising musical notes floating off the harp strings
+    const noteSymbols = ['♪', '♫', '♪', '✦', '♫', '♪', '✦', '♫'];
+    const notes = noteSymbols.map((sym, idx) => {
+      const col = idx % 2 === 0 ? '#fef08a' : '#e9d5ff';
+      const glow = idx % 2 === 0 ? '#f59e0b' : '#a855f7';
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({
+        map: makeNoteSpriteTexture(sym, col, glow),
+        transparent: true, depthTest: false, opacity: 0
+      }));
+      sp.scale.set(0.48, 0.48, 1);
+      sp.userData = {
+        phase: idx / noteSymbols.length,
+        angle: (idx / noteSymbols.length) * Math.PI * 2,
+        radius: 0.95 + (idx % 3) * 0.28,
+        swirl: 1.15 + (idx % 2) * 0.35
+      };
+      dieGroup.add(sp);
+      return sp;
+    });
+
+    threeScene.add(dieGroup);
+
+    const stage = document.getElementById('crit-alert-stage');
+    stage.className = 'active mode-school-enchantment';
+    document.getElementById('crit-title').textContent = isRestore
+      ? `INSPIRATION RESTORED!`
+      : `BARDIC INSPIRATION · +1d${dieSides}!`;
+    document.getElementById('crit-subtitle').textContent = `${charName} · เหลือ ${remaining}/${max} ครั้ง`;
+    document.getElementById('crit-formula').textContent = isRestore
+      ? `ฟื้นฟูพลังแห่งเสียงดนตรีพร้อมใช้งาน (1d${dieSides})`
+      : `มอบกำลังใจ +1d${dieSides} ให้เพื่อนร่วมทีม (Attack / Check / Save)`;
+
+    const start = performance.now();
+    function tick(now) {
+      const elapsed = (now - start) / 1000;
+      // Graceful bardic sway + gentle levitation (feels like strumming a floating celestial lyre)
+      lyreGroup.rotation.y = Math.sin(elapsed * 1.9) * 0.45;
+      lyreGroup.rotation.z = Math.sin(elapsed * 1.3) * 0.085;
+      lyreGroup.position.y = Math.sin(elapsed * 2.2) * 0.11;
+      gemMesh.scale.setScalar(1 + Math.sin(elapsed * 5.2) * 0.14);
+
+      // Plucked string vibration synced to ascending harp arpeggio
+      harpStrings.forEach(str => {
+        const dt = elapsed - str.userData.pluckTime;
+        if (dt >= 0 && dt < 0.75) {
+          const decay = Math.exp(-dt * 5.2);
+          str.position.x = str.userData.baseX + Math.sin(dt * 95) * 0.032 * decay;
+          str.scale.set(1.8 * decay + 1, 1, 1.8 * decay + 1);
+        } else {
+          str.position.x = str.userData.baseX;
+          str.scale.set(1, 1, 1);
+        }
+      });
+
+      // Harmonic soundwave rings pulse gently outward
+      const wave = (elapsed * 0.65) % 1;
+      ring1.rotation.z += 0.018;
+      ring1.scale.setScalar(0.92 + Math.sin(elapsed * 2.8) * 0.08);
+      ring2.rotation.z -= 0.014;
+      ring2.scale.setScalar(0.86 + wave * 0.34);
+      ring2.material.opacity = Math.sin(wave * Math.PI) * 0.78;
+
+      // Musical notes float upward in a graceful spiral and fade smoothly
+      notes.forEach(sp => {
+        const p = (sp.userData.phase + elapsed * 0.38) % 1;
+        const a = sp.userData.angle + elapsed * sp.userData.swirl;
+        const r = sp.userData.radius * (0.75 + p * 0.55);
+        sp.position.set(Math.cos(a) * r, -0.85 + p * 2.05, Math.sin(a) * r * 0.65);
+        sp.material.opacity = Math.sin(p * Math.PI);
+        sp.scale.setScalar(0.36 + Math.sin(p * Math.PI) * 0.2);
+      });
+
+      const pop = elapsed < 0.42
+        ? 0.2 + 0.85 * Math.sin((elapsed / 0.42) * (Math.PI / 2))
+        : 1.0 + Math.sin(elapsed * 2.6) * 0.03;
+      dieGroup.scale.setScalar(pop);
+      threeRenderer.render(threeScene, threeCam);
+      critAnimId = requestAnimationFrame(tick);
+    }
+    critAnimId = requestAnimationFrame(tick);
+
+    critHideTimer = setTimeout(() => {
+      stage.classList.remove('active');
+      setTimeout(() => { if (critAnimId) { cancelAnimationFrame(critAnimId); critAnimId = null; } }, 300);
+    }, 4000);
+  }
+
+  // Sculpted 3D Draconic Arcane Flame-Crystal Core + Astrolabe Rings (Sorcery Points)
+  function showSorceryPoint3D({ charName = 'Sorcerer', remaining = 4, max = 5, isRestore = false, soundEnabled = true }) {
+    ensureStylesAndDom();
+    ensureThree();
+    if (!threeRenderer) return;
+    if (critAnimId) cancelAnimationFrame(critAnimId);
+    if (critHideTimer) clearTimeout(critHideTimer);
+    if (dieGroup) { threeScene.remove(dieGroup); dieGroup = null; }
+
+    playSorceryPointSound(isRestore, soundEnabled);
+
+    dieGroup = new THREE.Group();
+    const coreGroup = new THREE.Group();
+
+    const crystalGeo = new THREE.OctahedronGeometry(0.92, 0);
+    const crystalMat = new THREE.MeshStandardMaterial({
+      color: isRestore ? 0x0ea5e9 : 0xea580c,
+      emissive: isRestore ? 0x0284c7 : 0xdc2626,
+      emissiveIntensity: 0.72,
+      metalness: 0.65,
+      roughness: 0.14,
+      flatShading: true
+    });
+    const crystalMesh = new THREE.Mesh(crystalGeo, crystalMat);
+    crystalMesh.scale.set(0.88, 1.25, 0.88);
+    coreGroup.add(crystalMesh);
+    coreGroup.add(new THREE.LineSegments(
+      new THREE.EdgesGeometry(crystalGeo),
+      new THREE.LineBasicMaterial({ color: isRestore ? 0xbae6fd : 0xfef08a })
+    ));
+
+    // Inner glowing core
+    const innerOrb = new THREE.Mesh(
+      new THREE.IcosahedronGeometry(0.42, 1),
+      new THREE.MeshBasicMaterial({ color: isRestore ? 0xe0f2fe : 0xfde047 })
+    );
+    coreGroup.add(innerOrb);
+    dieGroup.add(coreGroup);
+
+    // Twin counter-rotating golden astrolabe rings
+    const ringA = new THREE.Mesh(
+      new THREE.TorusGeometry(1.36, 0.04, 10, 44),
+      new THREE.MeshStandardMaterial({ color: 0xfbbf24, emissive: 0xf59e0b, emissiveIntensity: 0.5, metalness: 0.85, roughness: 0.2 })
+    );
+    ringA.rotation.x = Math.PI / 3;
+    dieGroup.add(ringA);
+
+    const ringB = new THREE.Mesh(
+      new THREE.TorusGeometry(1.56, 0.03, 10, 44),
+      new THREE.MeshStandardMaterial({ color: isRestore ? 0x38bdf8 : 0xf97316, emissive: isRestore ? 0x0ea5e9 : 0xea580c, emissiveIntensity: 0.65, metalness: 0.75, roughness: 0.2 })
+    );
+    ringB.rotation.y = Math.PI / 3;
+    ringB.rotation.x = -Math.PI / 4;
+    dieGroup.add(ringB);
+
+    // 8 orbiting 3D flame-crystal shards
+    const shardMat = new THREE.MeshStandardMaterial({
+      color: isRestore ? 0x7dd3fc : 0xfb923c,
+      emissive: isRestore ? 0x0ea5e9 : 0xea580c,
+      emissiveIntensity: 0.8,
+      metalness: 0.4,
+      roughness: 0.2
+    });
+    const shards = [];
+    for (let i = 0; i < 8; i++) {
+      const sh = new THREE.Mesh(new THREE.OctahedronGeometry(0.16, 0), shardMat);
+      sh.scale.set(0.65, 1.6, 0.65);
+      sh.userData = { angle: (i / 8) * Math.PI * 2, radius: 1.38 + (i % 2) * 0.22, yBase: (i % 2 === 0 ? 0.35 : -0.35) };
+      dieGroup.add(sh);
+      shards.push(sh);
+    }
+
+    threeScene.add(dieGroup);
+
+    const stage = document.getElementById('crit-alert-stage');
+    stage.className = `active ${isRestore ? 'mode-school-abjuration' : 'mode-school-evocation'}`;
+    document.getElementById('crit-title').textContent = isRestore
+      ? `SORCERY POINTS RESTORED!`
+      : `SORCERY POINT · ${remaining}/${max}`;
+    document.getElementById('crit-subtitle').textContent = `${charName} · Font of Magic`;
+    document.getElementById('crit-formula').textContent = isRestore
+      ? `ฟื้นฟูพลังเวทในสายเลือด (${remaining}/${max} แต้ม)`
+      : `ดึงพลัง Metamagic / สร้างช่องเวท (เหลือ ${remaining}/${max} แต้ม)`;
+
+    const start = performance.now();
+    function tick(now) {
+      const elapsed = (now - start) / 1000;
+      // Phase 1 (0..0.38s): tight arcane energy charge-up -> Phase 2: fiery Metamagic burst expansion!
+      const chargePhase = Math.min(1, elapsed / 0.38);
+      const burstEase = elapsed < 0.38
+        ? 0.55 + 0.55 * chargePhase
+        : 1.0 + Math.exp(-(elapsed - 0.38) * 3.8) * 0.24 * Math.sin((elapsed - 0.38) * 14);
+
+      coreGroup.rotation.y += elapsed < 0.38 ? 0.12 : 0.045;
+      coreGroup.rotation.x = Math.sin(elapsed * 2.6) * 0.22;
+      innerOrb.scale.setScalar(1.0 + Math.sin(elapsed * 13) * 0.16);
+
+      ringA.rotation.z += 0.045;
+      ringA.rotation.y += 0.022;
+      ringA.scale.setScalar(burstEase);
+      ringB.rotation.z -= 0.038;
+      ringB.rotation.x += 0.025;
+      ringB.scale.setScalar(burstEase * (0.98 + Math.sin(elapsed * 5) * 0.04));
+
+      // Shards spiral inward on charge then flare out into a crackling vortex
+      const shardSpread = elapsed < 0.38 ? (0.45 + chargePhase * 0.72) : (1.0 + Math.sin(elapsed * 3.5) * 0.08);
+      shards.forEach((sh, i) => {
+        const a = sh.userData.angle + elapsed * (elapsed < 0.38 ? 3.2 : 1.75);
+        const r = sh.userData.radius * shardSpread;
+        sh.position.set(
+          Math.cos(a) * r,
+          sh.userData.yBase * shardSpread + Math.sin(elapsed * 4.2 + i) * 0.32,
+          Math.sin(a) * r * 0.75
+        );
+        sh.rotation.y += 0.1;
+        sh.rotation.z = Math.sin(elapsed * 5 + i) * 0.35;
+      });
+      const pop = elapsed < 0.34
+        ? 0.25 + 0.85 * Math.sin((elapsed / 0.34) * (Math.PI / 2))
+        : 1.0 + Math.sin(elapsed * 4.2) * 0.035;
+      dieGroup.scale.setScalar(pop);
+      threeRenderer.render(threeScene, threeCam);
+      critAnimId = requestAnimationFrame(tick);
+    }
+    critAnimId = requestAnimationFrame(tick);
+
+    critHideTimer = setTimeout(() => {
+      stage.classList.remove('active');
+      setTimeout(() => { if (critAnimId) { cancelAnimationFrame(critAnimId); critAnimId = null; } }, 300);
+    }, 3900);
+  }
+
+  // 🔮 FATE DICE ALERTS: Divination Portent (3D), Bardic Inspiration (3D), Sorcery Points (3D) & Lucky/Gauntlet (Toast)
   // ============================================================
   function showFateDiceAlert({ kind = 'lucky', charName = 'Adventurer', value = null, remaining = 2, max = 3, soundEnabled = true }) {
     ensureStylesAndDom();
@@ -2572,8 +3002,33 @@
       return;
     }
 
-    // Sorcery Points / Arcane Recovery / Bardic Inspiration Toast + sound (Web + OBS)
-    if (['sorcery', 'sorcery_restore', 'arcane_recovery', 'arcane_recovery_restore', 'inspiration', 'inspiration_restore'].includes(kind)) {
+    // Bardic Inspiration -> Full 3D Sculpted Golden Lyre + Harmonic Harp Music (Web + OBS)
+    if (kind === 'inspiration' || kind === 'inspiration_restore') {
+      showBardicInspiration3D({
+        charName,
+        dieSides: value || 8,
+        remaining,
+        max,
+        isRestore: kind === 'inspiration_restore',
+        soundEnabled
+      });
+      return;
+    }
+
+    // Sorcery Points -> Full 3D Arcane Flame-Crystal Core + Surge Sound (Web + OBS)
+    if (kind === 'sorcery' || kind === 'sorcery_restore') {
+      showSorceryPoint3D({
+        charName,
+        remaining,
+        max,
+        isRestore: kind === 'sorcery_restore',
+        soundEnabled
+      });
+      return;
+    }
+
+    // Arcane Recovery Toast + sound (Web + OBS)
+    if (['arcane_recovery', 'arcane_recovery_restore'].includes(kind)) {
       const isRestore = kind.endsWith('_restore');
       let schoolSfx = 'evocation';
       let svgIcon = '';
@@ -2690,6 +3145,7 @@
   window.Crit3D = {
     show, triggerFromEntry, show2DToast, showSpellCast, showManaRestore,
     showRageBurst, showRageCalmRestore, setRageFireBorder, showFighterSkill, triggerUiStompQuake,
-    playTurnEconSound, showTurnEconToast, showNamedSpellCast, showFateDiceAlert, setVolume, getVolume
+    playTurnEconSound, showTurnEconToast, showNamedSpellCast, showFateDiceAlert,
+    showBardicInspiration3D, showSorceryPoint3D, setVolume, getVolume
   };
 })();

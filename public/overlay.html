@@ -342,6 +342,27 @@
       soundEnabled
     });
   };
+  window.simInspire = function (isRestore = false) {
+    if (!window.Crit3D || !window.Crit3D.showBardicInspiration3D) return;
+    window.Crit3D.showBardicInspiration3D({
+      charName: 'Nepya',
+      dieSides: 8,
+      remaining: isRestore ? 3 : 2,
+      max: 3,
+      isRestore: !!isRestore,
+      soundEnabled
+    });
+  };
+  window.simSorcery = function (isRestore = false) {
+    if (!window.Crit3D || !window.Crit3D.showSorceryPoint3D) return;
+    window.Crit3D.showSorceryPoint3D({
+      charName: 'Chara',
+      remaining: isRestore ? 5 : 4,
+      max: 5,
+      isRestore: !!isRestore,
+      soundEnabled
+    });
+  };
   window.simMana = function () {
     if (!window.Crit3D || !window.Crit3D.showManaRestore) return;
     window.Crit3D.showManaRestore({ charName: 'Calder', totalRestored: 3, levelsRestored: [1, 2], soundEnabled });
