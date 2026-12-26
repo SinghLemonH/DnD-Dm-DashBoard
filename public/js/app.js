@@ -1630,6 +1630,13 @@ const socket = io();
         const dieSides = bardLv >= 15 ? 12 : (bardLv >= 10 ? 10 : (bardLv >= 5 ? 8 : 6));
         out.bardicInspiration = { used: 0, max: 4, remaining: 4, dieSides, shortRest: bardLv >= 5, level: bardLv };
       }
+      const clericCls = classes.find(c => /cleric/i.test(c?.name || ''));
+      const clericLv = clericCls ? (parseInt(clericCls.level, 10) || 0) : 0;
+      const clericSub = String(clericCls?.subclass || char?.subclass || '');
+      if (clericLv >= 2 && /life/i.test(clericSub)) {
+        const maxCd = clericLv >= 18 ? 3 : (clericLv >= 6 ? 2 : 1);
+        out.channelDivinity = { used: 0, max: maxCd, remaining: maxCd, isLifeDomain: true, healPool: clericLv * 5, level: clericLv };
+      }
       return Object.keys(out).length > 0 ? out : null;
     }
     function toggleSorceryPip(charId, maxPts, ddbUsed, pipIndex) {
@@ -1740,9 +1747,32 @@ const socket = io();
         html += `
           <div class="fate-box mb-3 px-2.5 py-2 flex items-center justify-between gap-2" style="border-color:${isReady ? '#0284c7' : 'var(--border)'};" title="Arcane Recovery (Live D&D Beyond · ฟื้นช่องเวทรวมสูงสุด ${ar.maxSlotLevels} Lv. ระหว่าง Short Rest)">
             <span class="text-[10px] uppercase font-bold tracking-wider inline-flex items-center gap-1" style="color:${isReady ? '#0369a1' : 'var(--ink-dim)'};">${dndIco('sparkle', 12)} ARCANE RECOVERY</span>
-            <span class="text-[10px] font-bold px-2 py-0.5 rounded-full inline-flex items-center gap-1" style="${isReady ? 'background:rgba(2,132,199,0.16);color:#0369a1;border:1px solid #0284c7;' : 'background:var(--bg-inset);color:var(--ink-dim);border:1px solid var(--border);opacity:0.75;'}">
-              <span style="width:6px;height:6px;border-radius:50%;background:${isReady ? '#0ea5e9' : '#9ca3af'};"></span>${isReady ? 'พร้อมใช้' : 'ใช้แล้ว'}
-            </span>
+            <div class="flex items-center gap-1.5">
+              <button type="button" onclick="previewClassResource3D('${id}', 'arcane_recovery', ${ar.maxSlotLevels}, ${isReady ? 0 : 1}, 1)" class="btn-ghost text-[9.5px] px-1.5 py-0.5" title="เล่นเอฟเฟกต์ 3D คัมภีร์เปิดหน้ารัวๆ ทั้งเว็บและ OBS">3D</button>
+              <span class="text-[10px] font-bold px-2 py-0.5 rounded-full inline-flex items-center gap-1" style="${isReady ? 'background:rgba(2,132,199,0.16);color:#0369a1;border:1px solid #0284c7;' : 'background:var(--bg-inset);color:var(--ink-dim);border:1px solid var(--border);opacity:0.75;'}">
+                <span style="width:6px;height:6px;border-radius:50%;background:${isReady ? '#0ea5e9' : '#9ca3af'};"></span>${isReady ? 'พร้อมใช้' : 'ใช้แล้ว'}
+              </span>
+            </div>
+          </div>`;
+      }
+
+      if (clsRes && clsRes.channelDivinity) {
+        const cd = clsRes.channelDivinity;
+        const usedCd = Math.max(0, Number(cd.used) || 0);
+        const remCd = Math.max(0, cd.max - usedCd);
+        const isReady = remCd > 0;
+        html += `
+          <div class="fate-box mb-3 px-2.5 py-2 flex items-center justify-between gap-2" style="border-color:${isReady ? '#059669' : 'var(--border)'};" title="Channel Divinity: Preserve Life (Live D&D Beyond · แจกฮีลรวม ${cd.healPool} HP ในระยะ 30 ฟุต · Short Rest)">
+            <div class="min-w-0">
+              <div class="text-[10px] uppercase font-bold tracking-wider inline-flex items-center gap-1" style="color:${isReady ? '#047857' : 'var(--ink-dim)'};">${dndIco('heart', 12)} CHANNEL DIVINITY (${remCd}/${cd.max})</div>
+              <div class="text-[9.5px]" style="color:var(--ink-dim);">Preserve Life · ฮีลรวม ${cd.healPool} HP · Short Rest</div>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button type="button" onclick="previewClassResource3D('${id}', 'channel_divinity', ${cd.healPool}, ${Math.max(0, remCd - 1)}, ${cd.max})" class="btn-ghost text-[9.5px] px-1.5 py-0.5" title="เล่นเอฟเฟกต์ออร่าเขียว + ฮีลทุกการ์ด ทั้งเว็บและ OBS">3D</button>
+              <span class="text-[10px] font-bold px-2 py-0.5 rounded-full inline-flex items-center gap-1" style="${isReady ? 'background:rgba(16,185,129,0.16);color:#047857;border:1px solid #059669;' : 'background:var(--bg-inset);color:var(--ink-dim);border:1px solid var(--border);opacity:0.75;'}">
+                <span style="width:6px;height:6px;border-radius:50%;background:${isReady ? '#10b981' : '#9ca3af'};"></span>${isReady ? 'พร้อมใช้' : 'ใช้แล้ว'}
+              </span>
+            </div>
           </div>`;
       }
 
@@ -1778,7 +1808,10 @@ const socket = io();
           <div class="fate-box mb-3 p-2.5" style="border-color:#0284c7;">
             <div class="flex items-center justify-between gap-1 mb-1.5">
               <span class="text-[10px] uppercase font-bold tracking-wider inline-flex items-center gap-1" style="color:#0284c7;">${dndIco('gauntlet', 13)} ถุงมือเหล็กเวทมนตร์ (${remG}/${maxG})</span>
-              <button type="button" onclick="rollTinkerArmD6('${id}')" class="btn-ghost text-[9.5px] px-1.5 py-0.5" title="ทอย 1d6 สุ่มผลกลไกแขนกล">ทอย 1d6</button>
+              <div class="flex items-center gap-1">
+                <button type="button" onclick="previewClassResource3D('${id}', 'gauntlet', null, ${remG}, ${maxG})" class="btn-ghost text-[9.5px] px-1.5 py-0.5" title="เล่นเอฟเฟกต์ 3D หมัดกลไก Hextech ทั้งเว็บและ OBS">3D</button>
+                <button type="button" onclick="rollTinkerArmD6('${id}')" class="btn-ghost text-[9.5px] px-1.5 py-0.5" title="ทอย 1d6 สุ่มผลกลไกแขนกล">ทอย 1d6</button>
+              </div>
             </div>
             <div class="flex items-center gap-2">${gPips}<span class="text-[10px] ml-auto" style="color:var(--ink-dim);">3 ครั้ง / วัน</span></div>
           </div>`;

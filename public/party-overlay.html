@@ -279,6 +279,35 @@
     .res-dot.sorc-on  { background: #f97316; box-shadow: 0 0 5px rgba(249, 115, 22, 0.7); }
     .res-dot.ar-on    { background: #38bdf8; box-shadow: 0 0 5px rgba(56, 189, 248, 0.7); }
     .res-dot.insp-on  { background: #c084fc; box-shadow: 0 0 5px rgba(192, 132, 252, 0.75); }
+    .res-dot.cd-on    { background: #10b981; box-shadow: 0 0 5px rgba(16, 185, 129, 0.8); }
+
+    @keyframes hudCdHealBounce {
+      0%   { transform: translateY(0) scale(1); }
+      28%  { transform: translateY(-9px) scale(1.03); box-shadow: 0 0 0 2px #34d399, 0 0 22px rgba(16, 185, 129, 0.85); }
+      60%  { transform: translateY(-3px) scale(1.01); box-shadow: 0 0 0 1.5px #34d399, 0 0 14px rgba(16, 185, 129, 0.6); }
+      100% { transform: translateY(0) scale(1); }
+    }
+    .mini-card.cd-heal-bounce {
+      animation: hudCdHealBounce 1.45s cubic-bezier(0.22, 1, 0.36, 1) both !important;
+    }
+    @keyframes hudRedPlusFloat {
+      0%   { opacity: 0; transform: translate(-50%, 6px) scale(0.6); }
+      20%  { opacity: 1; transform: translate(-50%, -8px) scale(1.15); }
+      78%  { opacity: 1; transform: translate(-50%, -36px) scale(1.02); }
+      100% { opacity: 0; transform: translate(-50%, -54px) scale(0.85); }
+    }
+    .hud-red-plus {
+      position: absolute;
+      top: 30%;
+      z-index: 40;
+      pointer-events: none;
+      font-size: 24px;
+      font-weight: 900;
+      line-height: 1;
+      color: #ef4444;
+      text-shadow: 0 0 8px rgba(239, 68, 68, 0.9), -1px -1px 0 #fff, 1px -1px 0 #fff, -1px 1px 0 #fff, 1px 1px 0 #fff;
+      animation: hudRedPlusFloat 2.2s ease-out both;
+    }
 
     .xin-mini-pill {
       font-size: 8.5px;
@@ -557,6 +586,13 @@
         for (let i = 0; i < bi.max; i++) dots += `<span class="res-dot ${i < remBi ? 'insp-on' : ''}"></span>`;
         parts.push(`<span class="res-group" title="Bardic Inspiration d${bi.dieSides} (${remBi}/${bi.max} · Live DDB)"><span class="res-lbl" style="color:#c084fc;">INSP·d${bi.dieSides}</span>${dots}</span>`);
       }
+      if (clsRes && clsRes.channelDivinity && clsRes.channelDivinity.max > 0) {
+        const cd = clsRes.channelDivinity;
+        const remCd = Math.max(0, cd.max - (cd.used || 0));
+        let dots = '';
+        for (let i = 0; i < cd.max; i++) dots += `<span class="res-dot ${i < remCd ? 'cd-on' : ''}"></span>`;
+        parts.push(`<span class="res-group" title="Channel Divinity: Preserve Life (${remCd}/${cd.max} · Live DDB)"><span class="res-lbl" style="color:#34d399;">CD</span>${dots}</span>`);
+      }
       if (fd && Array.isArray(fd.portent)) {
         const readyP = fd.portent.filter(p => p && p.value != null && !p.used).map(p => p.value);
         if (readyP.length > 0) {
@@ -723,6 +759,29 @@
     socket.on('fate_dice_init', (map) => {
       fateDice = (map && typeof map === 'object') ? { ...map } : {};
       renderHud();
+    });
+
+    socket.on('fate_dice_event', (ev) => {
+      if (!ev || ev.kind !== 'channel_divinity') return;
+      const cards = document.querySelectorAll('.mini-card');
+      cards.forEach((card, idx) => {
+        setTimeout(() => {
+          card.classList.remove('cd-heal-bounce');
+          void card.offsetWidth;
+          card.classList.add('cd-heal-bounce');
+          setTimeout(() => card.classList.remove('cd-heal-bounce'), 1550);
+          [26, 50, 74].forEach((leftPct, pIdx) => {
+            setTimeout(() => {
+              const plus = document.createElement('span');
+              plus.className = 'hud-red-plus';
+              plus.textContent = '+';
+              plus.style.left = `${leftPct}%`;
+              card.appendChild(plus);
+              setTimeout(() => plus.remove(), 2300);
+            }, pIdx * 220);
+          });
+        }, idx * 100);
+      });
     });
 
     socket.on('shield_buff_init', (map) => {

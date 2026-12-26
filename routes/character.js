@@ -1005,10 +1005,15 @@ function extractClassResources(rawData, abilityMods = {}) {
   const sorcLv = getClassLv(/sorcerer/i);
   const wizLv = getClassLv(/wizard/i);
   const bardLv = getClassLv(/bard/i);
+  const clericObj = classes.find(c => /cleric/i.test(c?.definition?.name || ''));
+  const clericLv = clericObj ? (parseInt(clericObj.level, 10) || 0) : 0;
+  const clericSub = String(clericObj?.subclassDefinition?.name || clericObj?.subclass?.definition?.name || '');
+  const isLifeDomain = clericLv >= 2 && /life/i.test(clericSub);
 
   let sorcAct = null;
   let arcaneRecAct = null;
   let bardInspAct = null;
+  let channelDivAct = null;
 
   if (rawData.actions && typeof rawData.actions === 'object') {
     for (const list of Object.values(rawData.actions)) {
@@ -1024,6 +1029,9 @@ function extractClassResources(rawData, abilityMods = {}) {
         }
         if (!bardInspAct && nm === 'bardic inspiration') {
           bardInspAct = a;
+        }
+        if (!channelDivAct && nm === 'channel divinity') {
+          channelDivAct = a;
         }
       }
     }
@@ -1062,6 +1070,20 @@ function extractClassResources(rawData, abilityMods = {}) {
       dieSides,
       shortRest: bardLv >= 5,
       level: bardLv
+    };
+  }
+
+  if (isLifeDomain) {
+    const fallbackMax = clericLv >= 18 ? 3 : (clericLv >= 6 ? 2 : 1);
+    const max = (channelDivAct && channelDivAct.limitedUse && parseInt(channelDivAct.limitedUse.maxUses, 10)) || fallbackMax;
+    const used = Math.min(max, Math.max(0, (channelDivAct && channelDivAct.limitedUse && parseInt(channelDivAct.limitedUse.numberUsed, 10)) || 0));
+    out.channelDivinity = {
+      used,
+      max,
+      remaining: Math.max(0, max - used),
+      isLifeDomain: true,
+      healPool: clericLv * 5,
+      level: clericLv
     };
   }
 

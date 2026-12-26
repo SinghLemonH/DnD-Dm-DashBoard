@@ -261,6 +261,25 @@ function processStateDiff(oldState, newState) {
             });
           }
         }
+
+        if (oldR.channelDivinity && newR.channelDivinity && newR.channelDivinity.used !== oldR.channelDivinity.used) {
+          const isSpend = newR.channelDivinity.used > oldR.channelDivinity.used;
+          const pool = newR.channelDivinity.healPool || 25;
+          addCombatLogEntry(isSpend
+            ? `💚 ${newChar.name} cast Channel Divinity: Preserve Life (Heal Pool ${pool} HP · ${newR.channelDivinity.remaining}/${newR.channelDivinity.max} left)`
+            : `✨ ${newChar.name} restored Channel Divinity (${newR.channelDivinity.remaining}/${newR.channelDivinity.max})`);
+          if (global.io) {
+            global.io.emit('fate_dice_event', {
+              charId: String(newChar.id),
+              charName: newChar.name,
+              kind: isSpend ? 'channel_divinity' : 'channel_divinity_restore',
+              value: pool,
+              remaining: newR.channelDivinity.remaining,
+              max: newR.channelDivinity.max,
+              source: 'ddb'
+            });
+          }
+        }
       }
     }
   });

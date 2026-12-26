@@ -2930,6 +2930,710 @@
     }, 3900);
   }
 
+  // ============================================================
+  // ⚙️ CALDER TINKER'S ARM: 3D Hextech Iron Gauntlet (Vi-style Charge & Slam)
+  // ============================================================
+  function playHextechGauntletSound(isRestore = false, enabled = true) {
+    const ctx = getAudio(enabled);
+    if (!ctx) return;
+    const dest = audioDest(ctx);
+    const now = ctx.currentTime;
+
+    if (isRestore) {
+      // Steam vent + smooth mechanical lock-in
+      [330, 440, 587.33].forEach((f, i) => {
+        const o = ctx.createOscillator();
+        const g = ctx.createGain();
+        o.type = 'triangle';
+        o.frequency.setValueAtTime(f, now + i * 0.08);
+        g.gain.setValueAtTime(0.0001, now + i * 0.08);
+        g.gain.linearRampToValueAtTime(0.11, now + i * 0.08 + 0.02);
+        g.gain.exponentialRampToValueAtTime(0.0001, now + i * 0.08 + 0.55);
+        o.connect(g); g.connect(dest);
+        o.start(now + i * 0.08); o.stop(now + i * 0.08 + 0.6);
+      });
+      return;
+    }
+
+    // 1) Hydraulic steam hiss during charge-up (bandpass white noise)
+    const hissLen = Math.floor(ctx.sampleRate * 0.9);
+    const hissBuf = ctx.createBuffer(1, hissLen, ctx.sampleRate);
+    const hData = hissBuf.getChannelData(0);
+    for (let i = 0; i < hissLen; i++) hData[i] = (Math.random() * 2 - 1) * 0.5;
+    const hissSrc = ctx.createBufferSource();
+    hissSrc.buffer = hissBuf;
+    const hFilt = ctx.createBiquadFilter();
+    hFilt.type = 'bandpass';
+    hFilt.frequency.setValueAtTime(900, now);
+    hFilt.frequency.exponentialRampToValueAtTime(3200, now + 0.85);
+    hFilt.Q.value = 3.0;
+    const hGain = ctx.createGain();
+    hGain.gain.setValueAtTime(0.001, now);
+    hGain.gain.linearRampToValueAtTime(0.13, now + 0.25);
+    hGain.gain.exponentialRampToValueAtTime(0.001, now + 0.88);
+    hissSrc.connect(hFilt); hFilt.connect(hGain); hGain.connect(dest);
+    hissSrc.start(now); hissSrc.stop(now + 0.9);
+
+    // 2) Metallic ratchet lock clicks (gear engaging)
+    [0.05, 0.17, 0.30, 0.44, 0.58, 0.72].forEach((tOff, idx) => {
+      const t = now + tOff;
+      const o = ctx.createOscillator();
+      const g = ctx.createGain();
+      o.type = 'square';
+      o.frequency.setValueAtTime(520 + idx * 110, t);
+      o.frequency.exponentialRampToValueAtTime(190, t + 0.045);
+      g.gain.setValueAtTime(0.09, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.055);
+      o.connect(g); g.connect(dest);
+      o.start(t); o.stop(t + 0.06);
+    });
+
+    // 3) Rising Vi-style Hextech turbine whine (dual oscillators sweeping up)
+    [1, 1.5].forEach((mult, idx) => {
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      const filt = ctx.createBiquadFilter();
+      filt.type = 'lowpass';
+      filt.frequency.setValueAtTime(1400, now);
+      filt.frequency.exponentialRampToValueAtTime(4200, now + 0.88);
+      osc.type = idx === 0 ? 'sawtooth' : 'triangle';
+      osc.frequency.setValueAtTime(135 * mult, now);
+      osc.frequency.exponentialRampToValueAtTime(640 * mult, now + 0.86);
+      g.gain.setValueAtTime(0.001, now);
+      g.gain.linearRampToValueAtTime(idx === 0 ? 0.13 : 0.09, now + 0.65);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.92);
+      osc.connect(filt); filt.connect(g); g.connect(dest);
+      osc.start(now); osc.stop(now + 0.95);
+    });
+
+    // 4) Heavy mechanical Hextech piston SLAM + discharge at t = 0.88s!
+    const slamT = now + 0.88;
+    const punch = ctx.createOscillator();
+    const pg = ctx.createGain();
+    punch.type = 'sine';
+    punch.frequency.setValueAtTime(165, slamT);
+    punch.frequency.exponentialRampToValueAtTime(34, slamT + 0.42);
+    pg.gain.setValueAtTime(0.42, slamT);
+    pg.gain.exponentialRampToValueAtTime(0.001, slamT + 0.5);
+    punch.connect(pg); pg.connect(dest);
+    punch.start(slamT); punch.stop(slamT + 0.55);
+
+    const clank = ctx.createOscillator();
+    const cg = ctx.createGain();
+    clank.type = 'triangle';
+    clank.frequency.setValueAtTime(420, slamT);
+    clank.frequency.exponentialRampToValueAtTime(110, slamT + 0.25);
+    cg.gain.setValueAtTime(0.22, slamT);
+    cg.gain.exponentialRampToValueAtTime(0.001, slamT + 0.3);
+    clank.connect(cg); cg.connect(dest);
+    clank.start(slamT); clank.stop(slamT + 0.32);
+  }
+
+  function showTinkerGauntlet3D({ charName = 'Calder', remaining = 2, max = 3, isRestore = false, soundEnabled = true }) {
+    ensureStylesAndDom();
+    ensureThree();
+    if (!threeRenderer) return;
+    if (critAnimId) cancelAnimationFrame(critAnimId);
+    if (critHideTimer) clearTimeout(critHideTimer);
+    if (dieGroup) { threeScene.remove(dieGroup); dieGroup = null; }
+
+    playHextechGauntletSound(isRestore, soundEnabled);
+
+    dieGroup = new THREE.Group();
+    const fistGroup = new THREE.Group();
+
+    const ironMat = new THREE.MeshStandardMaterial({
+      color: 0x475569, metalness: 0.88, roughness: 0.24
+    });
+    const darkSteelMat = new THREE.MeshStandardMaterial({
+      color: 0x1e293b, metalness: 0.9, roughness: 0.3
+    });
+    const brassMat = new THREE.MeshStandardMaterial({
+      color: 0xd97706, emissive: 0x92400e, emissiveIntensity: 0.25,
+      metalness: 0.86, roughness: 0.2
+    });
+    const hexCoreMat = new THREE.MeshStandardMaterial({
+      color: 0x38bdf8, emissive: 0x0ea5e9, emissiveIntensity: 0.95,
+      metalness: 0.2, roughness: 0.1
+    });
+
+    // Armored forearm vambrace
+    const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.44, 0.36, 1.05, 10), ironMat);
+    arm.position.set(0, -0.72, 0);
+    fistGroup.add(arm);
+
+    // Brass wrist collar
+    const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.49, 0.49, 0.16, 12), brassMat);
+    collar.position.set(0, -0.22, 0);
+    fistGroup.add(collar);
+
+    // Twin side hydraulic pistons (visibly pump during Vi-style charge!)
+    const pistons = [];
+    [-0.48, 0.48].forEach(xPos => {
+      const sleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.65, 10), darkSteelMat);
+      sleeve.position.set(xPos, -0.78, 0.05);
+      fistGroup.add(sleeve);
+
+      const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.065, 0.65, 10), brassMat);
+      rod.position.set(xPos, -0.45, 0.05);
+      rod.userData = { baseY: -0.45 };
+      fistGroup.add(rod);
+      pistons.push(rod);
+    });
+
+    // Spinning brass clockwork gear on wrist
+    const gearGroup = new THREE.Group();
+    gearGroup.position.set(0, -0.55, 0.43);
+    gearGroup.add(new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.05, 8, 18), brassMat));
+    for (let i = 0; i < 8; i++) {
+      const tooth = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.12, 0.08), brassMat);
+      const a = (i / 8) * Math.PI * 2;
+      tooth.position.set(Math.cos(a) * 0.28, Math.sin(a) * 0.28, 0);
+      tooth.rotation.z = a;
+      gearGroup.add(tooth);
+    }
+    fistGroup.add(gearGroup);
+
+    // Massive armored palm / back-of-hand
+    const palm = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.86, 0.68), ironMat);
+    palm.position.set(0, 0.28, 0);
+    fistGroup.add(palm);
+
+    // Glowing Hextech cyan core embedded in back of gauntlet
+    const hexCore = new THREE.Mesh(new THREE.OctahedronGeometry(0.26, 0), hexCoreMat);
+    hexCore.position.set(0, 0.26, 0.36);
+    fistGroup.add(hexCore);
+    const coreRing = new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.04, 8, 20), brassMat);
+    coreRing.position.set(0, 0.26, 0.36);
+    fistGroup.add(coreRing);
+
+    // 4 clenched armored fingers + brass knuckle plate
+    for (let i = 0; i < 4; i++) {
+      const fx = -0.34 + i * 0.225;
+      const finger = new THREE.Mesh(new THREE.BoxGeometry(0.19, 0.38, 0.56), darkSteelMat);
+      finger.position.set(fx, 0.78, -0.05);
+      fistGroup.add(finger);
+      const knuckle = new THREE.Mesh(new THREE.SphereGeometry(0.095, 10, 10), brassMat);
+      knuckle.position.set(fx, 0.74, 0.24);
+      fistGroup.add(knuckle);
+    }
+    // Armored thumb
+    const thumb = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.42, 0.26), ironMat);
+    thumb.position.set(-0.56, 0.42, 0.22);
+    thumb.rotation.z = -0.35;
+    fistGroup.add(thumb);
+
+    dieGroup.add(fistGroup);
+
+    // Charging Hextech energy ring + shockwave ring
+    const chargeRing = new THREE.Mesh(
+      new THREE.TorusGeometry(1.35, 0.045, 10, 40),
+      new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.85 })
+    );
+    chargeRing.position.set(0, 0.25, 0);
+    dieGroup.add(chargeRing);
+
+    const shockRing = new THREE.Mesh(
+      new THREE.TorusGeometry(0.75, 0.07, 10, 40),
+      new THREE.MeshBasicMaterial({ color: 0xbae6fd, transparent: true, opacity: 0 })
+    );
+    shockRing.position.set(0, 0.25, 0.4);
+    dieGroup.add(shockRing);
+
+    threeScene.add(dieGroup);
+
+    const stage = document.getElementById('crit-alert-stage');
+    stage.className = 'active mode-school-transmutation';
+    document.getElementById('crit-title').textContent = isRestore
+      ? `GAUNTLET RECHARGED!`
+      : `HEXTECH GAUNTLET · OVERDRIVE!`;
+    document.getElementById('crit-subtitle').textContent = `${charName} · ถุงมือเหล็กเวทมนตร์ (${remaining}/${max})`;
+    document.getElementById('crit-formula').textContent = isRestore
+      ? `คืนชาร์จกลไกถุงมือเหล็กพร้อมใช้งาน (${remaining}/${max})`
+      : `ชาร์จกลไกแขนกลเต็มกำลัง! (ทอย 1d6 วัดดวง · เหลือ ${remaining}/${max})`;
+
+    const start = performance.now();
+    function tick(now) {
+      const elapsed = (now - start) / 1000;
+      gearGroup.rotation.z -= elapsed < 0.88 ? 0.22 : 0.07;
+
+      if (!isRestore && elapsed < 0.88) {
+        // Vi-style Charge-Up: pull fist back, vibrate with hydraulic power, pistons compress, ring contracts!
+        const p = elapsed / 0.88;
+        const vib = Math.sin(elapsed * 70) * (0.02 + p * 0.045);
+        fistGroup.position.set(vib, -0.1 * p, -0.55 * p);
+        fistGroup.rotation.set(-0.22 * p, -0.35 + Math.sin(elapsed * 4) * 0.1, 0);
+        pistons.forEach(r => { r.position.y = r.userData.baseY - 0.14 * p; });
+        hexCore.scale.setScalar(0.9 + p * 0.55 + Math.sin(elapsed * 30) * 0.08);
+        chargeRing.scale.setScalar(1.45 - p * 0.72);
+        chargeRing.rotation.z += 0.12;
+      } else if (!isRestore && elapsed < 1.35) {
+        // Heavy forward Hextech punch-slam + expanding shockwave!
+        const t = (elapsed - 0.88) / 0.47;
+        const thrust = Math.sin(Math.min(1, t * 2.5) * Math.PI / 2);
+        fistGroup.position.set(0, 0.08 * thrust, -0.55 + 1.15 * thrust);
+        fistGroup.rotation.set(0.18 * thrust, -0.15, 0);
+        pistons.forEach(r => { r.position.y = r.userData.baseY + 0.12 * thrust; });
+        hexCore.scale.setScalar(1.45 - t * 0.35);
+        chargeRing.material.opacity = Math.max(0, 0.85 * (1 - t * 1.4));
+        shockRing.scale.setScalar(0.7 + t * 2.6);
+        shockRing.material.opacity = Math.max(0, 0.95 * (1 - t));
+      } else {
+        // Heroic steady hover & gentle tilt
+        fistGroup.position.set(0, Math.sin(elapsed * 2.5) * 0.07, 0.25);
+        fistGroup.rotation.y = Math.sin(elapsed * 1.6) * 0.42;
+        fistGroup.rotation.x = 0.08;
+        hexCore.scale.setScalar(1.08 + Math.sin(elapsed * 6) * 0.1);
+        chargeRing.material.opacity = 0;
+        shockRing.material.opacity = 0;
+      }
+
+      const pop = elapsed < 0.28
+        ? 0.3 + 0.72 * Math.sin((elapsed / 0.28) * (Math.PI / 2))
+        : 1.0;
+      dieGroup.scale.setScalar(pop);
+      threeRenderer.render(threeScene, threeCam);
+      critAnimId = requestAnimationFrame(tick);
+    }
+    critAnimId = requestAnimationFrame(tick);
+
+    critHideTimer = setTimeout(() => {
+      stage.classList.remove('active');
+      setTimeout(() => { if (critAnimId) { cancelAnimationFrame(critAnimId); critAnimId = null; } }, 300);
+    }, 4100);
+  }
+
+  // ============================================================
+  // 📖 WIZARD ARCANE RECOVERY: 3D Flipping Spellbook Grimoire + Rising Mana
+  // ============================================================
+  function playArcaneRecoverySound(isRestore = false, enabled = true) {
+    const ctx = getAudio(enabled);
+    if (!ctx) return;
+    const dest = audioDest(ctx);
+    const now = ctx.currentTime;
+
+    // 1) Crisp fluttering page-flip sounds (8 rapid page turns!)
+    const flipCount = isRestore ? 3 : 8;
+    for (let i = 0; i < flipCount; i++) {
+      const t = now + 0.12 + i * 0.16;
+      const len = Math.floor(ctx.sampleRate * 0.065);
+      const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+      const d = buf.getChannelData(0);
+      for (let j = 0; j < len; j++) {
+        const env = Math.sin((j / len) * Math.PI);
+        d[j] = (Math.random() * 2 - 1) * env * 0.42;
+      }
+      const src = ctx.createBufferSource();
+      src.buffer = buf;
+      const filt = ctx.createBiquadFilter();
+      filt.type = 'bandpass';
+      filt.frequency.setValueAtTime(2400 + (i % 3) * 350, t);
+      filt.Q.value = 1.8;
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.18, t);
+      src.connect(filt); filt.connect(g); g.connect(dest);
+      src.start(t); src.stop(t + 0.07);
+    }
+
+    // 2) Ascending crystalline mana-recovery chime pouring from the grimoire
+    const notes = [392.0, 493.88, 587.33, 783.99, 987.77, 1174.66];
+    notes.forEach((f, idx) => {
+      const t = now + 0.22 + idx * 0.16;
+      const o = ctx.createOscillator();
+      const g = ctx.createGain();
+      o.type = 'sine';
+      o.frequency.setValueAtTime(f, t);
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.linearRampToValueAtTime(0.11, t + 0.03);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 1.25);
+      o.connect(g); g.connect(dest);
+      o.start(t); o.stop(t + 1.3);
+    });
+  }
+
+  function showArcaneRecovery3D({ charName = 'Wizard', maxSlotLevels = 2, remaining = 0, max = 1, isRestore = false, soundEnabled = true }) {
+    ensureStylesAndDom();
+    ensureThree();
+    if (!threeRenderer) return;
+    if (critAnimId) cancelAnimationFrame(critAnimId);
+    if (critHideTimer) clearTimeout(critHideTimer);
+    if (dieGroup) { threeScene.remove(dieGroup); dieGroup = null; }
+
+    playArcaneRecoverySound(isRestore, soundEnabled);
+
+    dieGroup = new THREE.Group();
+    const bookGroup = new THREE.Group();
+    bookGroup.rotation.x = 0.42; // tilted toward viewer so open pages are clearly visible
+
+    const coverMat = new THREE.MeshStandardMaterial({
+      color: 0x1e3a8a, emissive: 0x1d4ed8, emissiveIntensity: 0.3,
+      metalness: 0.45, roughness: 0.35
+    });
+    const goldMat = new THREE.MeshStandardMaterial({
+      color: 0xfbbf24, emissive: 0xd97706, emissiveIntensity: 0.35,
+      metalness: 0.85, roughness: 0.18
+    });
+    const pageMat = new THREE.MeshStandardMaterial({
+      color: 0xfef3c7, emissive: 0xfde68a, emissiveIntensity: 0.18,
+      roughness: 0.72, metalness: 0.05, side: THREE.DoubleSide
+    });
+
+    // Golden spine
+    const spine = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 1.48, 12), goldMat);
+    spine.rotation.x = Math.PI / 2;
+    spine.position.set(0, -0.06, 0);
+    bookGroup.add(spine);
+
+    // Left & right open covers + thick page stacks
+    [-1, 1].forEach(side => {
+      const wing = new THREE.Group();
+      wing.rotation.z = side * 0.22;
+      const cov = new THREE.Mesh(new THREE.BoxGeometry(1.12, 0.08, 1.52), coverMat);
+      cov.position.set(side * 0.58, -0.04, 0);
+      wing.add(cov);
+      const trim = new THREE.Mesh(new THREE.BoxGeometry(1.16, 0.03, 1.56), goldMat);
+      trim.position.set(side * 0.58, -0.075, 0);
+      wing.add(trim);
+      const block = new THREE.Mesh(new THREE.BoxGeometry(1.02, 0.14, 1.42), pageMat);
+      block.position.set(side * 0.54, 0.06, 0);
+      wing.add(block);
+      bookGroup.add(wing);
+    });
+
+    // 7 individual 3D turning pages hinged at the spine (flipping rapidly right -> left!)
+    const flipPages = [];
+    for (let i = 0; i < 7; i++) {
+      const pivot = new THREE.Group();
+      pivot.position.set(0, 0.14, 0);
+      const pMesh = new THREE.Mesh(new THREE.BoxGeometry(0.98, 0.014, 1.38), pageMat);
+      pMesh.position.set(0.51, 0, 0);
+      pivot.add(pMesh);
+      pivot.userData = { phase: i / 7 };
+      bookGroup.add(pivot);
+      flipPages.push(pivot);
+    }
+    dieGroup.add(bookGroup);
+
+    // Rising sapphire arcane mana energy stream & floating rune sparkles pouring out of the book
+    const manaSymbols = ['✦', '◈', '✧', '✦', '◈', '✧', '✦', '✧', '◈', '✦'];
+    const manaSparks = manaSymbols.map((sym, idx) => {
+      const col = idx % 2 === 0 ? '#7dd3fc' : '#fef08a';
+      const glow = idx % 2 === 0 ? '#0ea5e9' : '#38bdf8';
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({
+        map: makeNoteSpriteTexture(sym, col, glow),
+        transparent: true, depthTest: false, opacity: 0
+      }));
+      sp.userData = {
+        phase: idx / manaSymbols.length,
+        angle: idx * 1.1,
+        radius: 0.25 + (idx % 3) * 0.28
+      };
+      dieGroup.add(sp);
+      return sp;
+    });
+
+    // Glowing arcane circle hovering above the open spellbook
+    const manaRing = new THREE.Mesh(
+      new THREE.TorusGeometry(0.95, 0.028, 10, 44),
+      new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.78 })
+    );
+    manaRing.rotation.x = Math.PI / 2;
+    manaRing.position.set(0, 0.85, 0);
+    dieGroup.add(manaRing);
+
+    threeScene.add(dieGroup);
+
+    const stage = document.getElementById('crit-alert-stage');
+    stage.className = 'active mode-school-abjuration';
+    document.getElementById('crit-title').textContent = isRestore
+      ? `ARCANE RECOVERY READY!`
+      : `ARCANE RECOVERY!`;
+    document.getElementById('crit-subtitle').textContent = `${charName} · ศึกษาคัมภีร์ฟื้นพลังเวท`;
+    document.getElementById('crit-formula').textContent = isRestore
+      ? `รีเซ็ตสิทธิ์ Arcane Recovery พร้อมใช้งาน`
+      : `เปิดคัมภีร์ฟื้นฟูช่องเวทระหว่าง Short Rest (รวมสูงสุด ${maxSlotLevels} Lv.)`;
+
+    const start = performance.now();
+    function tick(now) {
+      const elapsed = (now - start) / 1000;
+      bookGroup.rotation.y = Math.sin(elapsed * 1.4) * 0.28;
+      bookGroup.position.y = -0.25 + Math.sin(elapsed * 2.2) * 0.08;
+
+      // Rapid smooth flipping pages from right (+0.22 rad) across arc to left (PI - 0.22 rad)
+      flipPages.forEach(pivot => {
+        const p = (pivot.userData.phase + elapsed * 1.15) % 1;
+        const smoothP = p < 0.5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2;
+        pivot.rotation.z = 0.22 + smoothP * (Math.PI - 0.44);
+      });
+
+      // Mana sparkles rise out of the spine and swirl upward
+      manaSparks.forEach(sp => {
+        const p = (sp.userData.phase + elapsed * 0.58) % 1;
+        const a = sp.userData.angle + elapsed * 2.2;
+        const r = sp.userData.radius * (0.6 + p * 0.95);
+        sp.position.set(Math.cos(a) * r, -0.05 + p * 1.65, Math.sin(a) * r * 0.6);
+        sp.material.opacity = Math.sin(p * Math.PI);
+        sp.scale.setScalar(0.28 + Math.sin(p * Math.PI) * 0.24);
+      });
+
+      manaRing.rotation.z += 0.032;
+      manaRing.scale.setScalar(0.92 + Math.sin(elapsed * 3.5) * 0.08);
+
+      const pop = elapsed < 0.36
+        ? 0.25 + 0.78 * Math.sin((elapsed / 0.36) * (Math.PI / 2))
+        : 1.0;
+      dieGroup.scale.setScalar(pop);
+      threeRenderer.render(threeScene, threeCam);
+      critAnimId = requestAnimationFrame(tick);
+    }
+    critAnimId = requestAnimationFrame(tick);
+
+    critHideTimer = setTimeout(() => {
+      stage.classList.remove('active');
+      setTimeout(() => { if (critAnimId) { cancelAnimationFrame(critAnimId); critAnimId = null; } }, 300);
+    }, 4300);
+  }
+
+  // ============================================================
+  // 💚 CLERIC LIFE DOMAIN: Channel Divinity Preserve Life
+  // Omnidirectional 3D Emerald Aura Wave + All Party Cards Bounce with Red "+ + +"
+  // ============================================================
+  function playDivineHealWaveSound(isRestore = false, enabled = true) {
+    const ctx = getAudio(enabled);
+    if (!ctx) return;
+    const dest = audioDest(ctx);
+    const now = ctx.currentTime;
+
+    // Sacred warm emerald-gold choir pad (G Major 9: G3, D4, F#4, A4, B4) — unhurried, radiant
+    const padFreqs = isRestore ? [392.0, 493.88, 587.33] : [196.0, 293.66, 369.99, 440.0, 493.88];
+    const filt = ctx.createBiquadFilter();
+    filt.type = 'lowpass';
+    filt.frequency.setValueAtTime(1600, now);
+    filt.connect(dest);
+
+    padFreqs.forEach((f, i) => {
+      const o = ctx.createOscillator();
+      const g = ctx.createGain();
+      o.type = i % 2 === 0 ? 'sine' : 'triangle';
+      o.frequency.setValueAtTime(f, now);
+      g.gain.setValueAtTime(0.0001, now);
+      g.gain.linearRampToValueAtTime(0.065, now + 0.55 + i * 0.08);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + 3.2);
+      o.connect(g); g.connect(filt);
+      o.start(now); o.stop(now + 3.3);
+    });
+
+    // Gentle ascending sacred bell wave
+    const bells = isRestore ? [587.33, 783.99] : [392.0, 493.88, 587.33, 783.99, 987.77];
+    bells.forEach((f, idx) => {
+      const t = now + 0.15 + idx * 0.22;
+      const o = ctx.createOscillator();
+      const g = ctx.createGain();
+      o.type = 'sine';
+      o.frequency.setValueAtTime(f, t);
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.linearRampToValueAtTime(0.11, t + 0.04);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 1.85);
+      o.connect(g); g.connect(dest);
+      o.start(t); o.stop(t + 1.9);
+    });
+  }
+
+  function ensureHealWaveCardCss() {
+    if (document.getElementById('cd-heal-wave-style')) return;
+    const st = document.createElement('style');
+    st.id = 'cd-heal-wave-style';
+    st.textContent = `
+      @keyframes cdCardHealBounce {
+        0%   { transform: translateY(0) scale(1); box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
+        24%  { transform: translateY(-10px) scale(1.028); box-shadow: 0 0 0 3px rgba(52, 211, 153, 0.9), 0 0 28px rgba(16, 185, 129, 0.72); }
+        55%  { transform: translateY(-4px) scale(1.012); box-shadow: 0 0 0 2px rgba(52, 211, 153, 0.65), 0 0 18px rgba(16, 185, 129, 0.5); }
+        100% { transform: translateY(0) scale(1); box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
+      }
+      .cd-card-heal-bounce {
+        animation: cdCardHealBounce 1.45s cubic-bezier(0.22, 1, 0.36, 1) both !important;
+        position: relative !important;
+      }
+      @keyframes cdRedPlusFloat {
+        0%   { opacity: 0; transform: translate(-50%, 10px) scale(0.6); }
+        18%  { opacity: 1; transform: translate(-50%, -6px) scale(1.18); }
+        78%  { opacity: 1; transform: translate(-50%, -44px) scale(1.04); }
+        100% { opacity: 0; transform: translate(-50%, -66px) scale(0.88); }
+      }
+      .cd-red-plus {
+        position: absolute;
+        top: 38%;
+        z-index: 60;
+        pointer-events: none;
+        font-family: 'Inter', system-ui, sans-serif;
+        font-size: 30px;
+        font-weight: 900;
+        line-height: 1;
+        color: #ef4444;
+        text-shadow: 0 0 10px rgba(239, 68, 68, 0.85), 0 2px 4px rgba(0, 0, 0, 0.85), -1px -1px 0 #fff, 1px -1px 0 #fff, -1px 1px 0 #fff, 1px 1px 0 #fff;
+        animation: cdRedPlusFloat 2.25s ease-out both;
+      }
+    `;
+    document.head.appendChild(st);
+  }
+
+  function triggerPartyCardsHealWave() {
+    ensureHealWaveCardCss();
+    const cards = document.querySelectorAll('.char-card, .mini-card');
+    cards.forEach((card, cardIdx) => {
+      const delayMs = cardIdx * 110;
+      setTimeout(() => {
+        card.classList.remove('cd-card-heal-bounce');
+        void card.offsetWidth;
+        card.classList.add('cd-card-heal-bounce');
+        setTimeout(() => card.classList.remove('cd-card-heal-bounce'), 1550);
+
+        // Spawn 3 staggered bright RED "+" healing symbols rising clearly from each card
+        const positions = [26, 50, 74];
+        positions.forEach((leftPct, pIdx) => {
+          setTimeout(() => {
+            const plus = document.createElement('span');
+            plus.className = 'cd-red-plus';
+            plus.textContent = '+';
+            plus.style.left = `${leftPct}%`;
+            card.appendChild(plus);
+            setTimeout(() => plus.remove(), 2350);
+          }, pIdx * 230);
+        });
+      }, delayMs);
+    });
+  }
+
+  function showChannelDivinityHeal3D({ charName = 'Ruby', healPool = 25, remaining = 0, max = 1, isRestore = false, soundEnabled = true }) {
+    ensureStylesAndDom();
+    ensureThree();
+    if (!threeRenderer) return;
+    if (critAnimId) cancelAnimationFrame(critAnimId);
+    if (critHideTimer) clearTimeout(critHideTimer);
+    if (dieGroup) { threeScene.remove(dieGroup); dieGroup = null; }
+
+    playDivineHealWaveSound(isRestore, soundEnabled);
+    if (!isRestore) triggerPartyCardsHealWave();
+
+    dieGroup = new THREE.Group();
+    const emblemGroup = new THREE.Group();
+
+    const goldMat = new THREE.MeshStandardMaterial({
+      color: 0xfbbf24, emissive: 0xd97706, emissiveIntensity: 0.45,
+      metalness: 0.85, roughness: 0.16
+    });
+    const emeraldMat = new THREE.MeshStandardMaterial({
+      color: 0x10b981, emissive: 0x059669, emissiveIntensity: 0.85,
+      metalness: 0.35, roughness: 0.15
+    });
+
+    // Central 3D Golden-Emerald Life Emblem (radiant sacred cross + emerald core)
+    const vBar = new THREE.Mesh(new THREE.BoxGeometry(0.28, 1.35, 0.18), goldMat);
+    const hBar = new THREE.Mesh(new THREE.BoxGeometry(1.05, 0.28, 0.18), goldMat);
+    hBar.position.set(0, 0.12, 0);
+    const halo = new THREE.Mesh(new THREE.TorusGeometry(0.62, 0.055, 10, 36), goldMat);
+    halo.position.set(0, 0.12, 0);
+    const lifeGem = new THREE.Mesh(new THREE.OctahedronGeometry(0.28, 0), emeraldMat);
+    lifeGem.position.set(0, 0.12, 0.12);
+    emblemGroup.add(vBar, hBar, halo, lifeGem);
+    dieGroup.add(emblemGroup);
+
+    // Translucent omnidirectional expanding emerald aura sphere
+    const auraSphere = new THREE.Mesh(
+      new THREE.SphereGeometry(0.7, 24, 20),
+      new THREE.MeshBasicMaterial({ color: 0x34d399, transparent: true, opacity: 0.26, wireframe: false })
+    );
+    dieGroup.add(auraSphere);
+
+    // 4 calm omnidirectional expanding emerald wave rings (tilted in different 3D planes)
+    const waveRings = [
+      { rx: Math.PI / 2, ry: 0, phase: 0.0 },
+      { rx: Math.PI / 2, ry: 0, phase: 0.33 },
+      { rx: Math.PI / 2, ry: 0, phase: 0.66 },
+      { rx: 0.25, ry: 0.3, phase: 0.18 }
+    ].map(cfg => {
+      const m = new THREE.Mesh(
+        new THREE.TorusGeometry(0.85, 0.042, 10, 48),
+        new THREE.MeshBasicMaterial({ color: 0x34d399, transparent: true, opacity: 0 })
+      );
+      m.rotation.x = cfg.rx;
+      m.rotation.y = cfg.ry;
+      m.userData = { phase: cfg.phase };
+      dieGroup.add(m);
+      return m;
+    });
+
+    // Floating bright RED "+" healing symbols rising calmly around the emerald aura!
+    const redPluses = Array.from({ length: 8 }, (_, idx) => {
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({
+        map: makeNoteSpriteTexture('+', '#ef4444', '#fca5a5'),
+        transparent: true, depthTest: false, opacity: 0
+      }));
+      sp.userData = {
+        phase: idx / 8,
+        angle: (idx / 8) * Math.PI * 2,
+        radius: 0.85 + (idx % 2) * 0.45
+      };
+      dieGroup.add(sp);
+      return sp;
+    });
+
+    threeScene.add(dieGroup);
+
+    const stage = document.getElementById('crit-alert-stage');
+    stage.className = 'active mode-school-conjuration';
+    document.getElementById('crit-title').textContent = isRestore
+      ? `CHANNEL DIVINITY READY!`
+      : `PRESERVE LIFE · +${healPool} HP!`;
+    document.getElementById('crit-subtitle').textContent = `${charName} · Channel Divinity (Life Domain)`;
+    document.getElementById('crit-formula').textContent = isRestore
+      ? `ฟื้นฟู Channel Divinity พร้อมใช้งาน (${remaining}/${max})`
+      : `คลื่นออร่าฟื้นฟูพลังชีวิตรอบทิศ แจกฮีลรวม ${healPool} HP ในระยะ 30 ฟุต!`;
+
+    const start = performance.now();
+    function tick(now) {
+      const elapsed = (now - start) / 1000;
+      // Calm, unhurried majestic rotation so every wave & red "+" is clearly visible
+      emblemGroup.rotation.y = Math.sin(elapsed * 0.95) * 0.42;
+      emblemGroup.position.y = Math.sin(elapsed * 1.5) * 0.08;
+      lifeGem.scale.setScalar(1 + Math.sin(elapsed * 3.2) * 0.14);
+
+      // Slow omnidirectional emerald wave expansion
+      const sphP = (elapsed * 0.36) % 1;
+      auraSphere.scale.setScalar(0.65 + sphP * 2.1);
+      auraSphere.material.opacity = Math.sin(sphP * Math.PI) * 0.24;
+
+      waveRings.forEach(r => {
+        const p = (r.userData.phase + elapsed * 0.34) % 1;
+        r.scale.setScalar(0.55 + p * 2.05);
+        r.material.opacity = Math.sin(p * Math.PI) * 0.88;
+      });
+
+      // Calm rising bright RED "+" healing crosses
+      redPluses.forEach(sp => {
+        const p = (sp.userData.phase + elapsed * 0.28) % 1;
+        const a = sp.userData.angle + elapsed * 0.45;
+        const r = sp.userData.radius * (0.85 + p * 0.4);
+        sp.position.set(Math.cos(a) * r, -0.75 + p * 1.9, Math.sin(a) * r * 0.6);
+        sp.material.opacity = Math.sin(p * Math.PI);
+        sp.scale.setScalar(0.42 + Math.sin(p * Math.PI) * 0.22);
+      });
+
+      const pop = elapsed < 0.48
+        ? 0.25 + 0.78 * Math.sin((elapsed / 0.48) * (Math.PI / 2))
+        : 1.0;
+      dieGroup.scale.setScalar(pop);
+      threeRenderer.render(threeScene, threeCam);
+      critAnimId = requestAnimationFrame(tick);
+    }
+    critAnimId = requestAnimationFrame(tick);
+
+    critHideTimer = setTimeout(() => {
+      stage.classList.remove('active');
+      setTimeout(() => { if (critAnimId) { cancelAnimationFrame(critAnimId); critAnimId = null; } }, 350);
+    }, 4600);
+  }
+
   // 🔮 FATE DICE ALERTS: Divination Portent (3D), Bardic Inspiration (3D), Sorcery Points (3D) & Lucky/Gauntlet (Toast)
   // ============================================================
   function showFateDiceAlert({ kind = 'lucky', charName = 'Adventurer', value = null, remaining = 2, max = 3, soundEnabled = true }) {
@@ -3027,90 +3731,41 @@
       return;
     }
 
-    // Arcane Recovery Toast + sound (Web + OBS)
-    if (['arcane_recovery', 'arcane_recovery_restore'].includes(kind)) {
-      const isRestore = kind.endsWith('_restore');
-      let schoolSfx = 'evocation';
-      let svgIcon = '';
-      let tagText = '';
-      let subText = '';
-      let toastCls = isRestore ? 'is-zen' : 'is-maxroll';
-
-      if (kind.startsWith('sorcery')) {
-        schoolSfx = isRestore ? 'abjuration' : 'evocation';
-        svgIcon = '<svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2c1.5 3.5 5 5.8 5 10a5 5 0 0 1-10 0c0-2.1 1-4 2.2-5.4.3 1.5 1.2 2.4 2.2 2.4-.5-2.5-.2-4.8.6-7Z"/><circle cx="12" cy="14" r="1.5" fill="currentColor"/></svg>';
-        tagText = isRestore ? 'SORCERY RESTORED' : 'SORCERY POINT';
-        subText = isRestore ? 'ฟื้นฟูแต้ม Sorcery Points (Long Rest / แปลงช่องเวท)' : 'จ่าย Sorcery Point (Metamagic / Font of Magic)';
-        toastCls = isRestore ? 'is-zen' : 'is-crit';
-      } else if (kind.startsWith('arcane_recovery')) {
-        schoolSfx = isRestore ? 'abjuration' : 'transmutation';
-        svgIcon = '<svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 19 8.5 12 22 5 8.5 12 2"/><line x1="5" y1="8.5" x2="19" y2="8.5"/><line x1="12" y1="2" x2="12" y2="22"/></svg>';
-        tagText = isRestore ? 'ARCANE RECOVERY READY' : 'ARCANE RECOVERY';
-        const maxLv = value || 2;
-        subText = isRestore ? 'รีเซ็ตสิทธิ์ Arcane Recovery พร้อมใช้งาน' : `ฟื้นฟู Spell Slots ระหว่าง Short Rest (รวมสูงสุด ${maxLv} Lv.)`;
-        toastCls = isRestore ? 'is-zen' : 'is-maxroll';
-      } else {
-        schoolSfx = isRestore ? 'abjuration' : 'enchantment';
-        svgIcon = '<svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>';
-        const dieStr = value ? `1d${value}` : '1d8';
-        tagText = isRestore ? 'INSPIRATION RESTORED' : 'BARDIC INSPIRATION';
-        subText = isRestore ? `ฟื้นฟู Bardic Inspiration (${dieStr}) พร้อมใช้งาน` : `มอบกำลังใจ Bardic Inspiration (+${dieStr}) ให้เพื่อนร่วมทีม!`;
-        toastCls = isRestore ? 'is-zen' : 'is-crit';
-      }
-
-      playSchoolSpellSound(schoolSfx, isRestore ? 1 : 2, soundEnabled);
-      let stack = document.getElementById('web-dice-toast-stack');
-      if (!stack) {
-        stack = document.createElement('div');
-        stack.id = 'web-dice-toast-stack';
-        document.body.appendChild(stack);
-      }
-      const card = document.createElement('div');
-      card.className = `web-roll-toast ${toastCls}`;
-      card.innerHTML = `
-        <div class="web-toast-die">${svgIcon}</div>
-        <div class="web-toast-meta">
-          <div class="web-toast-head">
-            <span class="web-toast-name">${escapeHtml(charName)}</span>
-            <span class="web-toast-tag">${tagText}</span>
-          </div>
-          <div class="web-toast-sub">${subText}</div>
-        </div>
-        <div class="web-toast-total" style="font-size:18px;">${remaining}/${max}</div>
-      `;
-      stack.appendChild(card);
-      while (stack.children.length > 3) stack.firstElementChild.remove();
-      setTimeout(() => { card.classList.add('leaving'); setTimeout(() => card.remove(), 420); }, 3800);
+    // Wizard Arcane Recovery -> Full 3D Flipping Spellbook Grimoire + Rising Mana (Web + OBS)
+    if (kind === 'arcane_recovery' || kind === 'arcane_recovery_restore') {
+      showArcaneRecovery3D({
+        charName,
+        maxSlotLevels: value || 2,
+        remaining,
+        max,
+        isRestore: kind === 'arcane_recovery_restore',
+        soundEnabled
+      });
       return;
     }
 
-    // Magic Iron Gauntlet (Tinker's Arm) spend / restore Toast + sound (Web + OBS)
+    // Cleric Life Domain Channel Divinity -> Calm 3D Omnidirectional Emerald Aura Wave + All Party Cards Bounce with Red "+ + +"
+    if (kind === 'channel_divinity' || kind === 'channel_divinity_restore') {
+      showChannelDivinityHeal3D({
+        charName,
+        healPool: value || 25,
+        remaining,
+        max,
+        isRestore: kind === 'channel_divinity_restore',
+        soundEnabled
+      });
+      return;
+    }
+
+    // Calder Magic Iron Gauntlet (Tinker's Arm) -> Full 3D Hextech Iron Gauntlet + Vi-style Charge Sound (Web + OBS)
     if (kind === 'gauntlet' || kind === 'gauntlet_restore') {
-      const isRestore = kind === 'gauntlet_restore';
-      playSchoolSpellSound(isRestore ? 'abjuration' : 'transmutation', 2, soundEnabled);
-      let stack = document.getElementById('web-dice-toast-stack');
-      if (!stack) {
-        stack = document.createElement('div');
-        stack.id = 'web-dice-toast-stack';
-        document.body.appendChild(stack);
-      }
-      const SVG_GAUNTLET = '<svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 12V6.5a1.5 1.5 0 0 1 3 0V10"/><path d="M9 10V4.5a1.5 1.5 0 0 1 3 0V10"/><path d="M12 10V5.5a1.5 1.5 0 0 1 3 0V10.5"/><path d="M15 10.5V7.5a1.5 1.5 0 0 1 3 0V14a6 6 0 0 1-6 6H9.5A4.5 4.5 0 0 1 5 15.5V12h1Z"/><path d="M7.5 17.5h9"/><polygon points="12,12 13.7,14 12,16 10.3,14" fill="currentColor"/></svg>';
-      const card = document.createElement('div');
-      card.className = `web-roll-toast ${isRestore ? 'is-zen' : 'is-maxroll'}`;
-      card.innerHTML = `
-        <div class="web-toast-die">${SVG_GAUNTLET}</div>
-        <div class="web-toast-meta">
-          <div class="web-toast-head">
-            <span class="web-toast-name">${escapeHtml(charName)}</span>
-            <span class="web-toast-tag">${isRestore ? 'GAUNTLET CHARGED' : 'TINKER GAUNTLET'}</span>
-          </div>
-          <div class="web-toast-sub">${isRestore ? 'คืนชาร์จถุงมือเหล็กเวทมนตร์' : 'เปิดกลไกถุงมือเหล็กเวทมนตร์ (ทอย 1d6 วัดดวง!)'}</div>
-        </div>
-        <div class="web-toast-total" style="font-size:18px;">${remaining}/${max}</div>
-      `;
-      stack.appendChild(card);
-      while (stack.children.length > 3) stack.firstElementChild.remove();
-      setTimeout(() => { card.classList.add('leaving'); setTimeout(() => card.remove(), 420); }, 3800);
+      showTinkerGauntlet3D({
+        charName,
+        remaining,
+        max,
+        isRestore: kind === 'gauntlet_restore',
+        soundEnabled
+      });
       return;
     }
 
@@ -3146,6 +3801,7 @@
     show, triggerFromEntry, show2DToast, showSpellCast, showManaRestore,
     showRageBurst, showRageCalmRestore, setRageFireBorder, showFighterSkill, triggerUiStompQuake,
     playTurnEconSound, showTurnEconToast, showNamedSpellCast, showFateDiceAlert,
-    showBardicInspiration3D, showSorceryPoint3D, setVolume, getVolume
+    showBardicInspiration3D, showSorceryPoint3D, showTinkerGauntlet3D,
+    showArcaneRecovery3D, showChannelDivinityHeal3D, triggerPartyCardsHealWave, setVolume, getVolume
   };
 })();
