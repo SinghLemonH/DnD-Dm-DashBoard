@@ -70,6 +70,115 @@ const socket = io();
       if (el) el.classList.add('hidden');
     }
 
+    // ============================================================
+    // 📜 Patch Notes Modal (ประวัติการอัปเดตทั้งหมด v0.1.0 - v1.0.0)
+    // ============================================================
+    const PATCH_NOTES = [
+      {
+        version: 'v1.0.0',
+        date: '26 ธ.ค. 2569',
+        title: 'Official Release · Spellcraft, Turn Economy & Full OBS Suite',
+        badge: 'LATEST',
+        items: [
+          'ระบบเลือกร่ายเวทจริงจาก D&D Beyond (เฉพาะผู้ร่ายเวท) พร้อมเหรียญตราเวท 3D และเสียงแยกครบทั้ง 8 School of Magic',
+          'กติกา Concentration D&D 5e แท้: ร่ายเวทอื่นไม่ทำให้ Concentration เดิมหาย · ร่าย Concentration ใหม่จะแทนที่ของเดิมทันที',
+          'ออร่าโล่กันเวท Shield (+5 AC) วนลูปสีฟ้าทั้งบนการ์ดเว็บและ OBS Party HUD พร้อมปุ่มกดปิดโล่เมื่อจบเทิร์น',
+          'หน้าจัดเวทแบบบล็อกสี่เหลี่ยมเปิด/ปิด (ON/OFF) สำหรับ Wizard/Cleric + ปุ่มดูเวท KNOWN + ป้าย RITUAL / CONC + คำอธิบายเวทภาษาไทยล่วงหน้า 105+ บท (กด ✕ ย้อนกลับได้)',
+          'เพิ่มช่องเก็บเต๋า Portent Dice (Wizard Divination), แต้ม Lucky Feat, และ ถุงมือเหล็กเวทมนตร์ 3/3 (Calder) พร้อมไอคอนเฉพาะและแจ้งเตือน OBS',
+          'เพิ่มปุ่มติ๊กจ่าย/คืน Action · Bonus · Reaction (ACT/BON/REA) แบบ Manual พร้อมอนิเมชั่นเด้ง/สั่น, เสียงคลิก 3 แบบ, และ Pop-up Alert ทั้งเว็บและ OBS',
+          'OBS Overlay ครบ 3 เลเยอร์แยกอิสระ: เต๋า 2D & 3D Alert (/overlay.html), Party HUD มุมซ้ายล่าง (/party-overlay.html), และตาราง Initiative Order มุมขวาบน (/initiative-overlay.html)',
+          'อัปเกรดลูกเต๋า 3D รูปทรง D&D แท้ (d10 หน้าว่าวแท้, ฟอนต์ Cinzel ขีดเส้นใต้เลข 6/9), 8 สกินแฟนตาซีลายผิว, ไอคอนเต๋า 2D ตรงรุ่น, และระบบสุ่มแท้ CSPRNG',
+          'เพิ่ม Speed จาก D&D Beyond + ปุ่มแก้ Speed เอง, เสริมเวท Cleric Life Domain ครบ, โลจิกหยิบของจากมือเปล่าไม่เสีย Action, ซ่อนรอยทอยเก่าข้ามวัน, และปรับ Responsive ครบทุกขนาดจอ'
+        ]
+      },
+      {
+        version: 'v0.8.0',
+        date: '24 ธ.ค. 2569',
+        title: 'Live Class Resources, 3D Combat Effects & QA Hardening',
+        items: [
+          'ซิงค์ Spell Slots (รองรับ Multiclass), Barbarian Rage Slots, และ Fighter Action Surge / Second Wind แบบ Live จาก D&D Beyond',
+          'เอฟเฟกต์ 3D Barbarian Rage (พุ่งทุบจอ + รอยช้ำทุบพื้นดิน + กรอบไฟลุก + เสียงคำราม & เมทัล) และ Fighter Action Surge (พุ่งกระแทกจอแตก + เสียงทุบ & War Horn + แรงสั่น UI)',
+          'เพิ่มแถบสกิลเฉพาะตัว Xin Zhao (LoL Homebrew: 3-Hit, Dash, Ult) พร้อมไอคอนจาก LoL',
+          'แก้ความแม่นยำ AC (Draconic Resilience 2014/2024, Unarmored Defense), Saving Throws, Bard Jack of All Trades, และ Multiclass/Subclass ครบทุกคน',
+          'เสริมความปลอดภัยและเสถียรภาพ: ปิด /debug บน Production, รองรับ DM_PIN, แจ้งเตือน Cookie หมดอายุ, และชุด Smoke Tests 7/7'
+        ]
+      },
+      {
+        version: 'v0.6.0',
+        date: '23 ธ.ค. 2569',
+        title: 'Party Treasury, Held-in-Hands & Action Cheat Sheet',
+        items: [
+          'เชื่อม Party Inventory (กองกลางจริงจาก D&D Beyond) และกระเป๋าทุกคนในรูปแบบ 2 แท็บเรียบง่าย พร้อมตัวกรองแยกตัวละครและคลิกดูรายละเอียดไอเท็มได้ทุกชิ้น',
+          'ระบบของที่ถือในมือ (ซ้าย / ขวา / สองมือ 2H) ซิงค์ทุกคนในห้องเดียวกัน พร้อมแจ้งเตือนสลับอาวุธ',
+          'คู่มือ Actions / Bonus Actions / Reactions / Feats / Background / ท่าพื้นฐาน D&D 5e (รวมตารางแขนกล Calder, พันธะ Ruby–Chara 120 ฟุต, และ GWM + PAM)',
+          'กล่องคำสั่งน้อง Owlbear (Shared Command 1 ครั้ง/รอบ) พร้อมปุ่มทอยด่วนและรีเซ็ตอัตโนมัติเมื่อขึ้น Round ใหม่'
+        ]
+      },
+      {
+        version: 'v0.4.0',
+        date: '22 ธ.ค. 2569',
+        title: 'OBS Dice Overlay & 3D Critical Alert Engine',
+        items: [
+          'สร้างหน้า OBS Overlay พื้นหลังโปร่งใส 100% (/overlay.html) รับผลทอยจาก D&D Beyond แบบ Real-time',
+          '2D Roll Toast มุมขวาล่าง + 3D Alert กลางจอสำหรับ Nat 20, Fighter Champion Crit 19 (เฉพาะโจมตี), Nat 1, และแต้มสูงสุดของเต๋าทุกชนิด (d4–d100)',
+          'เพิ่มแถบปรับระดับเสียง Master Volume 0–100% และเสียงเอฟเฟกต์ตอนใช้/ฟื้นฟูสล็อตเวทและ Rage'
+        ]
+      },
+      {
+        version: 'v0.2.0',
+        date: '21 ธ.ค. 2569',
+        title: 'Tyranny of Dragons 2D Tabletop Redesign',
+        items: [
+          'รีดีไซน์ธีมใหม่เป็น 2D Adventure Tabletop (Adventure Parchment / Midnight Tavern) เข้าธีมแคมเปญ Tiamat',
+          'เพิ่มแบนเนอร์ปกมังกรห้าเศียร, ลายพื้นหลัง Vector ไร้รอยต่อ, แผนที่ Campaign Atlas (Neverwinter / Neverwinter Wood / Greenest), และชุดไอคอน SVG วาดหมึก 2D แทนอิโมจิ'
+        ]
+      },
+      {
+        version: 'v0.1.0',
+        date: '20 ธ.ค. 2569',
+        title: 'Cloud Revival & Core Engine',
+        items: [
+          'ชุบชีวิตโปรเจกต์ขึ้น Render Cloud Deploy พร้อมแก้บั๊ก .env crash 500 และเพิ่ม Smart Polling',
+          'Auto-load รายชื่อตัวละครจาก Campaign ID, ระบบแยกห้องด้วยรหัสห้อง, และระบบค้นหามอนสเตอร์ SRD 5e ผ่าน Open5e'
+        ]
+      }
+    ];
+
+    function openPatchNotesModal() {
+      __prepModalCharId = null;
+      __statModalBackAction = null;
+      const titleEl = document.getElementById('stat-modal-title');
+      const bodyEl = document.getElementById('stat-modal-body');
+      const backdrop = document.getElementById('stat-modal-backdrop');
+      if (!titleEl || !bodyEl || !backdrop) return;
+
+      titleEl.innerHTML = `${dndIco('scroll', 17)} Patch Notes · DM DnD Dashboard <span class="badge ml-1" style="background:var(--gold);color:#241508;border-color:var(--border-strong);">v1.0.0</span>`;
+
+      bodyEl.innerHTML = `
+        <div class="p-4 space-y-4">
+          ${PATCH_NOTES.map(p => `
+            <div class="p-3.5 rounded-lg" style="background:var(--surface-inset); border:1.5px solid ${p.badge ? 'var(--gold)' : 'var(--border)'};">
+              <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+                <div class="flex items-center gap-2">
+                  <span class="mono font-bold text-sm px-2 py-0.5 rounded" style="background:var(--panel); border:1.5px solid var(--border-strong); color:var(--arcane);">${p.version}</span>
+                  <strong class="text-xs sm:text-sm" style="color:var(--ink);">${p.title}</strong>
+                  ${p.badge ? `<span class="badge" style="background:var(--emerald);color:#fff;border-color:#14532d;font-size:9px;">${p.badge}</span>` : ''}
+                </div>
+                <span class="mono text-[10.5px]" style="color:var(--ink-dim);">${p.date}</span>
+              </div>
+              <ul class="text-xs space-y-1.5 pl-4 list-disc leading-relaxed" style="color:var(--ink-dim);">
+                ${p.items.map(it => `<li>${it}</li>`).join('')}
+              </ul>
+            </div>
+          `).join('')}
+        </div>
+      `;
+
+      const box = backdrop.querySelector('.modal-box');
+      if (box) box.style.maxWidth = '740px';
+      backdrop.classList.remove('hidden');
+    }
+
     // คัดลอกลิงก์ OBS Browser Source Overlay (พื้นใส + 2D Banner + 3D Crit Alert)
     function copyObsOverlayLink() {
       const url = new URL('/overlay.html', window.location.origin);
@@ -390,7 +499,24 @@ const socket = io();
       }).join('');
     }
 
+    const ITEM_TH_DB = {
+      'boots of elvenkind': 'ขณะสวมรองเท้าคู่นี้ ฝีเท้าของคุณจะเงียบสนิทไร้เสียงไม่ว่าจะเดินบนพื้นผิวแบบใด และได้รับ Advantage ในการทอย Dexterity (Stealth) Check เพื่อซ่อนตัวหรือย่องเบา',
+      'potion of healing': 'เมื่อดื่มน้ำยานี้ จะฟื้นฟู HP ทันที 2d4 + 2 (ใช้ Bonus Action ดื่มเองในกติกา 2024 หรือใช้ Action ป้อนให้เพื่อนที่ล้มอยู่)',
+      'potion of healing (greater)': 'เมื่อดื่มน้ำยารักษาขั้นสูงนี้ จะฟื้นฟู HP ทันที 4d4 + 4 (ใช้ Bonus Action ดื่มเอง หรือ Action ป้อนเพื่อน)',
+      'potion of healing (superior)': 'เมื่อดื่มน้ำยารักษาชั้นยอดนี้ จะฟื้นฟู HP ทันที 8d4 + 8',
+      'holy water': 'น้ำมนต์ศักดิ์สิทธิ์ ใช้ Action ปาใส่เป้าหมายในระยะ 20 ฟุต (Improvised Weapon) หากโดน Fiend หรือ Undead ทำดาเมจ Radiant 2d6',
+      'bag of holding': 'กระเป๋ามิติที่ภายในใหญ่กว่าภายนอก จุของได้ถึง 500 ปอนด์ (ปริมาตร 64 ลบ.ฟุต) โดยตัวกระเป๋าหนักคงที่แค่ 15 ปอนด์เสมอ ใช้ Action หยิบของข้างในได้',
+      'cloak of protection': 'ผ้าคลุมป้องกัน (ต้อง Attune) ขณะสวมใส่ได้รับ +1 AC และ +1 Saving Throws ทุกชนิด',
+      'greataxe, +1': 'ขวานยักษ์เวทมนตร์ +1: ได้โบนัส +1 ทั้งการทอยโจมตีและดาเมจ (1d12 + 1 Slashing · Heavy, Two-Handed)',
+      'glaive, +1': 'ง้าวเวทมนตร์ +1: ได้โบนัส +1 ทั้งการทอยโจมตีและดาเมจ (1d10 + 1 Slashing · Heavy, Reach 10 ฟุต, Two-Handed)',
+      'dagger, +1': 'มีดสั้นเวทมนตร์ +1: ได้โบนัส +1 ทั้งการทอยโจมตีและดาเมจ (1d4 + 1 Piercing · Finesse, Light, Thrown 20/60 ฟุต)',
+      'shield': 'โล่ป้องกัน: เมื่อถือในมือ 1 ข้าง จะเพิ่ม +2 AC (ถือโล่ได้ทีละ 1 อันเท่านั้น)',
+      'healer\'s kit': 'ชุดปฐมพยาบาล (ใช้ได้ 10 ครั้ง): ใช้ Action พยุงเพื่อนที่กำลังจะตาย (0 HP) ให้พ้นขีดอันตราย (Stabilize) ได้ทันทีโดยไม่ต้องทอย Medicine Check'
+    };
+
     function openItemDetailModal(regKey) {
+      __prepModalCharId = null;
+      __statModalBackAction = null;
       const it = window.__itemDetailRegistry && window.__itemDetailRegistry[regKey];
       if (!it) return;
       const esc = (s) => String(s || '').replace(/[&<>"']/g, ch => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[ch]));
@@ -418,7 +544,12 @@ const socket = io();
         metaRows.push(`<div class="stat-row"><span class="text-xs" style="color:var(--ink-dim);">คุณสมบัติ</span><span class="text-xs text-right">${esc(it.properties.join(', '))}</span></div>`);
       }
 
-      const descText = it.description || it.notes || 'ไอเท็มนี้ไม่มีคำอธิบายเพิ่มเติมใน D&D Beyond (เช่น ไอเท็มที่สร้างเองแบบ Custom)';
+      const rawDesc = it.description || it.notes || '';
+      const builtInTh = ITEM_TH_DB[String(it.name || '').trim().toLowerCase()] || '';
+      const isAlreadyThai = /[\u0E00-\u0E7F]/.test(rawDesc);
+      const cachedTh = builtInTh || (isAlreadyThai ? rawDesc : (rawDesc ? __clientSpellThCache[rawDesc] : ''));
+      const initialDesc = cachedTh || (rawDesc ? 'กำลังแปลรายละเอียดไอเท็มเป็นภาษาไทย…' : 'ไอเท็มนี้ไม่มีคำอธิบายเพิ่มเติมใน D&D Beyond (เช่น ไอเท็มที่สร้างเองแบบ Custom)');
+
       const tagsHtml = (Array.isArray(it.tags) && it.tags.length > 0)
         ? `<div class="px-4 pb-3 flex flex-wrap gap-1">${it.tags.map(t => `<span class="badge" style="font-size:9px;padding:1px 6px;color:var(--ink-dim);">${esc(t)}</span>`).join('')}</div>`
         : '';
@@ -427,13 +558,51 @@ const socket = io();
         <div class="px-4 pt-3 pb-2 flex flex-wrap gap-1.5">${badges.join('')}</div>
         <div class="border-y" style="border-color:var(--border);">${metaRows.join('')}</div>
         <div class="p-4">
-          <div class="text-[11px] uppercase font-bold tracking-wider mb-1.5" style="color:var(--arcane);">รายละเอียด (D&amp;D Beyond)</div>
-          <p class="text-xs leading-relaxed whitespace-pre-line" style="color:var(--ink);">${esc(descText)}</p>
+          <div class="flex items-center justify-between gap-2 mb-1.5">
+            <div class="text-[11px] uppercase font-bold tracking-wider" style="color:var(--arcane);">รายละเอียดไอเท็ม (ภาษาไทย)</div>
+            ${(rawDesc && !isAlreadyThai) ? `<button type="button" id="item-desc-lang-btn" class="btn-ghost text-[10px] px-2 py-0.5">ดูต้นฉบับ EN</button>` : ''}
+          </div>
+          <p id="item-desc-text" class="text-xs leading-relaxed whitespace-pre-line" style="color:var(--ink);">${esc(initialDesc)}</p>
           ${it.notes && it.description && it.notes !== it.description ? `<div class="mt-3 pt-2 border-t text-[11px]" style="border-color:var(--border); color:var(--ink-dim);"><strong>Note:</strong> ${esc(it.notes)}</div>` : ''}
         </div>
         ${tagsHtml}
       `;
       backdrop.classList.remove('hidden');
+
+      if (rawDesc && !isAlreadyThai) {
+        let showingEn = false;
+        const langBtn = document.getElementById('item-desc-lang-btn');
+        const descEl = document.getElementById('item-desc-text');
+        const bindToggle = (thText) => {
+          if (!langBtn || !descEl) return;
+          langBtn.onclick = () => {
+            showingEn = !showingEn;
+            descEl.textContent = showingEn ? rawDesc : thText;
+            langBtn.textContent = showingEn ? 'ดูแปลไทย TH' : 'ดูต้นฉบับ EN';
+          };
+        };
+        if (cachedTh) {
+          bindToggle(cachedTh);
+        } else {
+          fetch('/api/translate-th', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ text: rawDesc })
+          })
+            .then(r => r.json())
+            .then(d => {
+              const th = (d && d.translated) ? d.translated : rawDesc;
+              if (d && !d.fallback) __clientSpellThCache[rawDesc] = th;
+              const curEl = document.getElementById('item-desc-text');
+              if (curEl && !showingEn) curEl.textContent = th;
+              bindToggle(th);
+            })
+            .catch(() => {
+              const curEl = document.getElementById('item-desc-text');
+              if (curEl) curEl.textContent = rawDesc;
+            });
+        }
+      }
     }
 
     function updateTreasuryGrandTotal() {
