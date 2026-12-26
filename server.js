@@ -20,6 +20,32 @@ app.use('/assets', express.static(path.join(__dirname, 'public', 'assets'), { ma
 // Serve static files from public directory
 app.use(express.static(path.join(__dirname, 'public')));
 
+// แปลคำอธิบายเวท/ไอเท็มจากอังกฤษเป็นภาษาไทยแบบแคชในแรม (โหลดไวมากหลังแปลครั้งแรก)
+const thTranslateCache = new Map();
+app.post('/api/translate-th', async (req, res) => {
+  try {
+    const text = String(req.body?.text || '').trim().slice(0, 1800);
+    if (!text) return res.json({ translated: '' });
+    if (thTranslateCache.has(text)) {
+      return res.json({ translated: thTranslateCache.get(text), cached: true });
+    }
+    const resp = await axios.get('https://translate.googleapis.com/translate_a/single', {
+      params: { client: 'gtx', sl: 'en', tl: 'th', dt: 't', q: text },
+      timeout: 6000
+    });
+    const chunks = Array.isArray(resp.data?.[0]) ? resp.data[0] : [];
+    const translated = chunks.map(c => (Array.isArray(c) ? c[0] : '')).join('').trim() || text;
+    if (thTranslateCache.size > 400) {
+      const firstKey = thTranslateCache.keys().next().value;
+      thTranslateCache.delete(firstKey);
+    }
+    thTranslateCache.set(text, translated);
+    res.json({ translated, cached: false });
+  } catch (e) {
+    res.json({ translated: String(req.body?.text || ''), fallback: true });
+  }
+});
+
 // Optional DM PIN guard (ตั้งค่า DM_PIN ใน Environment ของ Render เพื่อล็อกปุ่ม API / Load Campaign)
 function requireDmPin(req, res, next) {
   const configuredPin = (process.env.DM_PIN || '').trim();

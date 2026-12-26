@@ -734,6 +734,53 @@ function extractKnownSpells(rawData) {
     }
   });
 
+  const ACTIVATION_LABELS = { 1: 'Action', 2: 'No Action', 3: 'Bonus Action', 4: 'Reaction', 5: 'Action', 6: 'Minute', 7: 'Hour', 8: 'Special' };
+  const COMP_LABELS = { 1: 'V', 2: 'S', 3: 'M' };
+
+  const formatSpellMeta = (def) => {
+    let castingTime = def.castingTime || '';
+    if (!castingTime && def.activation) {
+      const t = def.activation.activationTime || 1;
+      const unit = ACTIVATION_LABELS[def.activation.activationType] || 'Action';
+      castingTime = (unit === 'Special' || unit === 'No Action') ? unit : `${t} ${unit}${t > 1 && /Minute|Hour/.test(unit) ? 's' : ''}`;
+    }
+    let range = '';
+    if (typeof def.range === 'string') {
+      range = def.range;
+    } else if (def.range && typeof def.range === 'object') {
+      const rv = def.range.rangeValue;
+      const orig = def.range.origin || '';
+      if (rv && Number(rv) > 0) range = `${rv} ft.${orig && !/ranged/i.test(orig) ? ` (${orig})` : ''}`;
+      else range = orig || 'Self';
+    }
+    let duration = '';
+    if (typeof def.duration === 'string') {
+      duration = def.duration;
+    } else if (def.duration && typeof def.duration === 'object') {
+      const dt = def.duration.durationType || '';
+      if (/instantaneous|until dispelled|special/i.test(dt)) {
+        duration = dt;
+      } else if (def.duration.durationInterval && def.duration.durationUnit) {
+        const iv = def.duration.durationInterval;
+        const du = def.duration.durationUnit;
+        duration = `${iv} ${du}${iv > 1 && !du.endsWith('s') ? 's' : ''}`;
+      } else {
+        duration = dt || '';
+      }
+    }
+    let components = '';
+    if (Array.isArray(def.components)) {
+      components = def.components.map(c => COMP_LABELS[c] || c).filter(Boolean).join(', ');
+    } else if (typeof def.components === 'string') {
+      components = def.components;
+    }
+    if (def.componentsDescription) {
+      components = components ? `${components} (${def.componentsDescription})` : def.componentsDescription;
+    }
+    const description = stripHtmlText(def.description || def.snippet || '', 1600);
+    return { castingTime, range, duration, components, description };
+  };
+
   const addSpell = (s, sourceLabel, isPreparedCaster) => {
     const def = s?.definition;
     if (!def || !def.name) return;
@@ -745,18 +792,24 @@ function extractKnownSpells(rawData) {
     const school = String(def.school || '').trim() || 'Evocation';
     const concentration = !!def.concentration;
     const ritual = !!def.ritual;
+    const meta = formatSpellMeta(def);
     const existing = byName.get(key);
-    if (!existing || (prepared && !existing.prepared) || (alwaysPrepared && !existing.alwaysPrepared)) {
+    if (!existing || (prepared && !existing.prepared) || (alwaysPrepared && !existing.alwaysPrepared) || (!existing.description && meta.description)) {
       byName.set(key, {
         name,
         level,
         school,
         concentration,
         ritual,
-        prepared,
-        alwaysPrepared,
-        canSwap: isPreparedCaster && level > 0 && !alwaysPrepared,
-        source: sourceLabel || ''
+        prepared: existing ? (existing.prepared || prepared) : prepared,
+        alwaysPrepared: existing ? (existing.alwaysPrepared || alwaysPrepared) : alwaysPrepared,
+        canSwap: existing ? (existing.canSwap && !(alwaysPrepared || level === 0)) : (isPreparedCaster && level > 0 && !alwaysPrepared),
+        source: (existing && existing.source) || sourceLabel || '',
+        castingTime: meta.castingTime || (existing && existing.castingTime) || '',
+        range: meta.range || (existing && existing.range) || '',
+        duration: meta.duration || (existing && existing.duration) || '',
+        components: meta.components || (existing && existing.components) || '',
+        description: meta.description || (existing && existing.description) || ''
       });
     }
   };

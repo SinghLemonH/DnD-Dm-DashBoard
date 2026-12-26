@@ -882,6 +882,125 @@ const socket = io();
       if (__prepModalCharId === id) renderSpellPrepModal(id);
     }
 
+    const SCHOOL_TH_NAMES = {
+      evocation: 'Evocation (พลังทำลาย)', abjuration: 'Abjuration (ป้องกัน)',
+      divination: 'Divination (ทำนาย)', conjuration: 'Conjuration (อัญเชิญ)',
+      enchantment: 'Enchantment (สะกดจิต)', illusion: 'Illusion (ภาพลวงตา)',
+      necromancy: 'Necromancy (เนโครแมนซี)', transmutation: 'Transmutation (แปรธาตุ)'
+    };
+    const __clientSpellThCache = {};
+
+    function openSpellDetailModal(charId, spellName, returnMode = null) {
+      __prepModalCharId = null;
+      const id = String(charId);
+      const char = (window.__lastCharacters || []).find(c => String(c.id) === id);
+      const spells = (char && Array.isArray(char.spells)) ? char.spells : [];
+      const sp = spells.find(s => String(s.name || '').toLowerCase() === String(spellName || '').toLowerCase());
+      const titleEl = document.getElementById('stat-modal-title');
+      const bodyEl = document.getElementById('stat-modal-body');
+      const backdrop = document.getElementById('stat-modal-backdrop');
+      if (!sp || !titleEl || !bodyEl || !backdrop) return;
+
+      const esc = (s) => String(s || '').replace(/[&<>"']/g, ch => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[ch]));
+      const dotColor = getSchoolAccent(sp.school);
+      const lvLabel = sp.level === 0 ? 'Cantrip (เวทพื้นฐาน)' : `เวทระดับ ${sp.level}`;
+      const schLow = String(sp.school || '').toLowerCase();
+      const schTh = Object.entries(SCHOOL_TH_NAMES).find(([k]) => schLow.includes(k))?.[1] || (sp.school || 'Magic');
+      titleEl.innerHTML = `<span class="spell-school-dot" style="display:inline-block;vertical-align:middle;margin-right:6px;background:${dotColor};box-shadow:0 0 6px ${dotColor};"></span>${esc(sp.name)}`;
+
+      const badges = [
+        `<span class="badge" style="color:var(--arcane);border-color:var(--gold);">${lvLabel}</span>`,
+        `<span class="badge" style="color:${dotColor};border-color:${dotColor};">${esc(schTh)}</span>`
+      ];
+      if (sp.concentration) badges.push(`<span class="badge" style="color:var(--rose);border-color:var(--rose);">CONCENTRATION (ต้องคุมสมาธิ)</span>`);
+      if (sp.ritual) badges.push(`<span class="badge" style="color:#0ea5e9;border-color:#0ea5e9;">RITUAL (พิธีกรรม)</span>`);
+
+      const trTime = (v) => String(v || '')
+        .replace(/Bonus Action/gi, 'Bonus Action (โบนัสแอคชั่น)')
+        .replace(/Reaction/gi, 'Reaction (รีแอคชั่น)')
+        .replace(/1 Action/gi, '1 Action (แอคชั่นหลัก)')
+        .replace(/Minutes?/gi, 'นาที')
+        .replace(/Hours?/gi, 'ชั่วโมง');
+      const trDur = (v) => String(v || '')
+        .replace(/Instantaneous/gi, 'ทันที (Instantaneous)')
+        .replace(/Until Dispelled/gi, 'จนกว่าจะถูกลบล้าง')
+        .replace(/Minutes?/gi, 'นาที')
+        .replace(/Hours?/gi, 'ชั่วโมง')
+        .replace(/Rounds?/gi, 'รอบ');
+
+      const metaRows = [];
+      if (sp.castingTime) metaRows.push(`<div class="stat-row"><span class="text-xs" style="color:var(--ink-dim);">เวลาร่าย</span><strong class="text-xs">${esc(trTime(sp.castingTime))}</strong></div>`);
+      if (sp.range) metaRows.push(`<div class="stat-row"><span class="text-xs" style="color:var(--ink-dim);">ระยะ</span><strong class="text-xs">${esc(String(sp.range).replace(/Self/gi, 'ตัวเอง (Self)').replace(/Touch/gi, 'สัมผัส (Touch)'))}</strong></div>`);
+      if (sp.duration) metaRows.push(`<div class="stat-row"><span class="text-xs" style="color:var(--ink-dim);">ระยะเวลา</span><strong class="text-xs">${esc(sp.concentration ? 'สมาธิสูงสุด ' + trDur(sp.duration) : trDur(sp.duration))}</strong></div>`);
+      if (sp.components) metaRows.push(`<div class="stat-row"><span class="text-xs" style="color:var(--ink-dim);">ส่วนประกอบ</span><strong class="text-xs text-right">${esc(sp.components)}</strong></div>`);
+
+      const backBtn = returnMode === 'prep'
+        ? `<button type="button" onclick="openSpellPrepModal('${id}')" class="btn px-2.5 py-1 text-[11px]">← กลับหน้าจัดเวท</button>`
+        : (returnMode === 'known'
+          ? `<button type="button" onclick="openKnownSpellsModal('${id}')" class="btn px-2.5 py-1 text-[11px]">← กลับหน้ารายการเวท</button>`
+          : '');
+
+      const rawDesc = sp.description || '';
+      const cachedTh = rawDesc ? __clientSpellThCache[rawDesc] : '';
+      const initialDesc = rawDesc
+        ? (cachedTh || 'กำลังแปลความสามารถเวทเป็นภาษาไทย…')
+        : 'ไม่มีคำอธิบายเวทเพิ่มเติมจาก D&D Beyond';
+
+      bodyEl.innerHTML = `
+        <div class="px-4 pt-3 pb-2 flex flex-wrap items-center justify-between gap-2">
+          <div class="flex flex-wrap gap-1.5">${badges.join('')}</div>
+          ${backBtn}
+        </div>
+        ${metaRows.length ? `<div class="border-y" style="border-color:var(--border);">${metaRows.join('')}</div>` : ''}
+        <div class="p-4">
+          <div class="flex items-center justify-between gap-2 mb-1.5">
+            <div class="text-[11px] uppercase font-bold tracking-wider" style="color:var(--arcane);">ความสามารถของเวท (ภาษาไทย)</div>
+            ${rawDesc ? `<button type="button" id="spell-desc-lang-btn" class="btn-ghost text-[10px] px-2 py-0.5">ดูต้นฉบับ EN</button>` : ''}
+          </div>
+          <p id="spell-desc-text" class="text-xs leading-relaxed whitespace-pre-line" style="color:var(--ink);">${esc(initialDesc)}</p>
+        </div>
+      `;
+
+      const box = backdrop.querySelector('.modal-box');
+      if (box) box.style.maxWidth = '580px';
+      backdrop.classList.remove('hidden');
+
+      if (rawDesc) {
+        let showingEn = false;
+        const langBtn = document.getElementById('spell-desc-lang-btn');
+        const descEl = document.getElementById('spell-desc-text');
+        const bindToggle = (thText) => {
+          if (!langBtn || !descEl) return;
+          langBtn.onclick = () => {
+            showingEn = !showingEn;
+            descEl.textContent = showingEn ? rawDesc : thText;
+            langBtn.textContent = showingEn ? 'ดูแปลไทย TH' : 'ดูต้นฉบับ EN';
+          };
+        };
+        if (cachedTh) {
+          bindToggle(cachedTh);
+        } else {
+          fetch('/api/translate-th', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ text: rawDesc })
+          })
+            .then(r => r.json())
+            .then(d => {
+              const th = (d && d.translated) ? d.translated : rawDesc;
+              __clientSpellThCache[rawDesc] = th;
+              const curDescEl = document.getElementById('spell-desc-text');
+              if (curDescEl && !showingEn) curDescEl.textContent = th;
+              bindToggle(th);
+            })
+            .catch(() => {
+              const curDescEl = document.getElementById('spell-desc-text');
+              if (curDescEl) curDescEl.textContent = rawDesc;
+            });
+        }
+      }
+    }
+
     function openKnownSpellsModal(charId) {
       __prepModalCharId = null;
       const id = String(charId);
@@ -906,18 +1025,19 @@ const socket = io();
         const lvTitle = lv === 0 ? 'Cantrips (Lv 0)' : `Level ${lv} Spells`;
         const tiles = list.map(sp => {
           const dotColor = getSchoolAccent(sp.school);
+          const safeName = esc(sp.name).replace(/'/g, "\\'");
           return `
-            <div class="prep-tile is-on" style="cursor:default; border-color:var(--violet);">
+            <button type="button" onclick="openSpellDetailModal('${id}', '${safeName}', 'known')" class="prep-tile is-on" style="border-color:var(--violet);" title="คลิกเพื่ออ่านความสามารถของเวทนี้">
               <div class="flex items-center justify-between gap-1.5 w-full">
                 <span class="inline-flex items-center gap-1.5 text-[10px] font-bold truncate" style="color:var(--ink-dim);">
                   <span class="spell-school-dot" style="background:${dotColor};"></span>
                   ${esc(sp.school)}
                 </span>
-                <span class="badge" style="font-size:8px;padding:0 5px;color:var(--violet);border-color:var(--violet);">KNOWN</span>
+                <span class="badge" style="font-size:8px;padding:0 5px;color:var(--violet);border-color:var(--violet);">อ่าน ▸</span>
               </div>
               <div class="text-xs font-bold leading-snug" style="color:var(--ink);">${esc(sp.name)}</div>
               ${(sp.concentration || sp.ritual) ? `<div class="flex flex-wrap items-center gap-1 mt-0.5">${sp.ritual ? `<span class="badge" style="font-size:8.5px;padding:0 5px;color:#0ea5e9;border-color:#0ea5e9;">RITUAL</span>` : ''}${sp.concentration ? `<span class="badge" style="font-size:8.5px;padding:0 5px;color:var(--arcane);border-color:var(--gold);">CONC</span>` : ''}</div>` : ''}
-            </div>`;
+            </button>`;
         }).join('');
         return `
           <div>
@@ -994,17 +1114,20 @@ const socket = io();
           const dotColor = getSchoolAccent(sp.school);
           const safeName = esc(sp.name).replace(/'/g, "\\'");
           return `
-            <button type="button" onclick="setSpellPreparedState('${id}', '${safeName}', ${!isOn})" class="prep-tile ${isOn ? 'is-on' : ''}" title="คลิกเพื่อ${isOn ? 'ปิด (ถอดเวท)' : 'เปิด (เตรียมเวท)'}">
-              <div class="flex items-center justify-between gap-1.5 w-full">
+            <div onclick="setSpellPreparedState('${id}', '${safeName}', ${!isOn})" class="prep-tile ${isOn ? 'is-on' : ''}" role="button" tabindex="0" title="คลิกเพื่อ${isOn ? 'ปิด (ถอดเวท)' : 'เปิด (เตรียมเวท)'}">
+              <div class="flex items-center justify-between gap-1 w-full">
                 <span class="inline-flex items-center gap-1.5 text-[10px] font-bold truncate" style="color:var(--ink-dim);">
                   <span class="spell-school-dot" style="background:${dotColor};"></span>
                   ${esc(sp.school)}
                 </span>
-                <span class="prep-tile-state">${isOn ? 'ON ✓' : 'OFF'}</span>
+                <div class="flex items-center gap-1 shrink-0">
+                  <button type="button" onclick="event.stopPropagation(); openSpellDetailModal('${id}', '${safeName}', 'prep')" class="icon-btn" style="width:19px;height:19px;font-size:10px;font-weight:800;" title="อ่านรายละเอียดเวทนี้">?</button>
+                  <span class="prep-tile-state">${isOn ? 'ON ✓' : 'OFF'}</span>
+                </div>
               </div>
               <div class="text-xs font-bold leading-snug" style="color:${isOn ? 'var(--ink)' : 'var(--ink-dim)'};">${esc(sp.name)}</div>
               ${(sp.concentration || sp.ritual) ? `<div class="flex flex-wrap items-center gap-1 mt-0.5">${sp.ritual ? `<span class="badge" style="font-size:8.5px;padding:0 5px;color:#0ea5e9;border-color:#0ea5e9;" title="Ritual Spell (ร่ายแบบพิธีกรรม +10 นาที ไม่เสีย Spell Slot)">RITUAL</span>` : ''}${sp.concentration ? `<span class="badge" style="font-size:8.5px;padding:0 5px;color:var(--arcane);border-color:var(--gold);">CONC</span>` : ''}</div>` : ''}
-            </button>`;
+            </div>`;
         }).join('');
 
         return `
@@ -1018,7 +1141,10 @@ const socket = io();
         <div class="pt-2 border-t" style="border-color:var(--border);">
           <div class="text-[10.5px] font-bold uppercase tracking-wider mb-1.5" style="color:var(--ink-dim);">เวทติดตัว (Cantrip / Domain / Race · เปิดตลอด)</div>
           <div class="flex flex-wrap gap-1.5">
-            ${lockedSpells.map(sp => `<span class="prep-locked-chip"><span class="spell-school-dot" style="background:${getSchoolAccent(sp.school)};"></span>${esc(sp.name)}</span>`).join('')}
+            ${lockedSpells.map(sp => {
+              const safeN = esc(sp.name).replace(/'/g, "\\'");
+              return `<button type="button" onclick="openSpellDetailModal('${id}', '${safeN}', 'prep')" class="prep-locked-chip cursor-pointer hover:brightness-95" title="คลิกเพื่ออ่านความสามารถเวทนี้"><span class="spell-school-dot" style="background:${getSchoolAccent(sp.school)};"></span>${esc(sp.name)}</button>`;
+            }).join('')}
           </div>
         </div>` : '';
 
@@ -1126,13 +1252,13 @@ const socket = io();
 
       const activeHtml = active ? `
         <div class="active-spell-banner" style="border-color:${getSchoolAccent(active.school)};">
-          <div class="flex items-center gap-1.5 min-w-0 flex-1">
+          <button type="button" onclick="openSpellDetailModal('${id}', '${esc(active.spellName).replace(/'/g, "\\'")}')" class="flex items-center gap-1.5 min-w-0 flex-1 text-left cursor-pointer" title="คลิกเพื่ออ่านรายละเอียดเวทนี้">
             <span class="spell-school-dot" style="background:${getSchoolAccent(active.school)}; box-shadow:0 0 6px ${getSchoolAccent(active.school)};"></span>
             <div class="min-w-0 flex-1">
               <div class="text-[11px] font-bold truncate" style="color:var(--ink);">${esc(active.spellName)}</div>
               <div class="text-[9px] truncate" style="color:var(--ink-dim);">${esc(active.school)}${active.concentration ? ' · Concentration' : ''}</div>
             </div>
-          </div>
+          </button>
           <button type="button" onclick="clearActiveSpell('${id}')" class="icon-btn shrink-0" style="width:20px;height:20px;font-size:10px;color:var(--rose);" title="หยุดร่าย / เลิก Concentration">✕</button>
         </div>` : '';
 
