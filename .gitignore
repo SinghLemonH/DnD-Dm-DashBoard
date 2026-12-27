@@ -18,3 +18,7 @@ Thumbs.db
 # Editor
 .vscode/
 .idea/
+
+# Local Cloudflare Tunnel binary & campaign snapshots
+cloudflared.exe
+data/backups/

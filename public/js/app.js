@@ -2793,8 +2793,12 @@ const socket = io();
       const time = new Date(entry.time).toLocaleString('th-TH', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', second: '2-digit' });
       const labelTxt = entry.label ? ` : <em>${escHtml(entry.label)}</em>` : '';
       const sourceTag = entry.source === 'ddb'
-        ? ' <span class="badge" style="font-size:9px; padding:1px 6px; background:rgba(216,193,122,0.12); color:var(--gold,#d8c17a); border-color:var(--gold,#d8c17a);" title="ทอยจริงจาก D&D Beyond">🔗 D&D Beyond</span>'
-        : '';
+        ? ' <span class="badge" style="font-size:9px; padding:1px 6px; background:rgba(216,193,122,0.12); color:var(--gold,#d8c17a); border-color:var(--gold,#d8c17a);" title="ทอยจริงจาก D&D Beyond">D&D Beyond</span>'
+        : (entry.rngSource === 'quantum'
+            ? ' <span class="badge" style="font-size:9px; padding:1px 6px; background:rgba(124,58,237,0.12); color:var(--violet); border-color:var(--violet);" title="สุ่มแท้จาก ANU Quantum RNG + Hardware CSPRNG">QUANTUM RNG</span>'
+            : (entry.rngSource === 'atmospheric'
+                ? ' <span class="badge" style="font-size:9px; padding:1px 6px; background:rgba(2,132,199,0.12); color:#0284c7; border-color:#0284c7;" title="สุ่มแท้จาก RANDOM.ORG Atmospheric Noise + Hardware CSPRNG">TRUE RNG</span>'
+                : ''));
 
       const badgesHtml = entry.rolls.map(r => {
         const badgeClass = r.isCrit ? 'is-crit' : (r.isFumble ? 'is-fumble' : '');
@@ -2850,6 +2854,83 @@ const socket = io();
     function clearDiceLog() {
       if (!confirm('เคลียร์ประวัติการทอยเต๋าทั้งหมดในห้องนี้?')) return;
       socket.emit('clear_dice_log');
+    }
+    async function openRngAuditModal() {
+      const backdrop = document.getElementById('stat-modal-backdrop');
+      const titleEl = document.getElementById('stat-modal-title');
+      const bodyEl = document.getElementById('stat-modal-body');
+      if (!backdrop || !titleEl || !bodyEl) return;
+      window.__statModalBackAction = null;
+      const box = backdrop.querySelector('.modal-box');
+      if (box) box.style.maxWidth = '660px';
+
+      titleEl.innerHTML = `${dndIco('sparkle', 16)} Quantum / True-RNG Fairness Audit`;
+      bodyEl.innerHTML = `<div class="p-5 text-center text-xs" style="color:var(--ink-dim);">กำลังดึงสถิติความสุ่มจากเซิร์ฟเวอร์...</div>`;
+      backdrop.classList.remove('hidden');
+
+      try {
+        const res = await fetch('/api/rng-stats');
+        const st = await res.json();
+        const srcLabel = st.activeSource === 'quantum'
+          ? 'ANU Quantum Vacuum RNG + OS Hardware CSPRNG'
+          : (st.activeSource === 'atmospheric'
+              ? 'RANDOM.ORG Atmospheric Noise + OS Hardware CSPRNG'
+              : 'OS Hardware CSPRNG (SHA-256 + Rejection Sampling)');
+        const counts = Array.isArray(st.d20Counts) ? st.d20Counts : Array(20).fill(0);
+        const maxC = Math.max(1, ...counts);
+        const barsHtml = counts.map((c, idx) => {
+          const pct = Math.round((c / maxC) * 100);
+          const col = idx === 19 ? '#d97706' : (idx === 0 ? '#dc2626' : 'var(--violet)');
+          return `
+            <div class="flex flex-col items-center gap-1" title="หน้า ${idx + 1}: ออก ${c} ครั้ง">
+              <span class="text-[9px] mono" style="color:var(--ink-dim);">${c}</span>
+              <div style="width:100%; height:76px; display:flex; align-items:flex-end; background:var(--bg-inset); border-radius:4px; overflow:hidden; border:1px solid var(--border);">
+                <div style="width:100%; height:${pct}%; background:${col}; transition:height 0.3s ease;"></div>
+              </div>
+              <span class="text-[9.5px] font-bold mono" style="color:var(--ink);">${idx + 1}</span>
+            </div>`;
+        }).join('');
+
+        bodyEl.innerHTML = `
+          <div class="p-4 sm:p-5 space-y-4">
+            <div class="p-3 rounded-lg space-y-1" style="background:var(--bg-inset); border:1px solid var(--border);">
+              <div class="text-[10.5px] font-bold uppercase tracking-wider" style="color:var(--violet);">แหล่งสุ่มปัจจุบัน (Active Entropy Source)</div>
+              <div class="text-sm font-bold" style="color:var(--ink);">${srcLabel}</div>
+              <div class="text-xs" style="color:var(--ink-dim);">Entropy Pool สำรอง: <strong class="mono">${st.poolBytes} bytes</strong> · ผสม XOR + SHA-256 + Rejection Sampling (0% Modulo Bias)</div>
+            </div>
+
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center">
+              <div class="p-2.5 rounded-lg" style="background:var(--surface); border:1px solid var(--border);">
+                <div class="text-[10px] uppercase" style="color:var(--ink-dim);">ทอยทั้งหมด</div>
+                <div class="text-base font-bold mono" style="color:var(--ink);">${st.totalRolls}</div>
+              </div>
+              <div class="p-2.5 rounded-lg" style="background:var(--surface); border:1px solid var(--border);">
+                <div class="text-[10px] uppercase" style="color:var(--ink-dim);">ทอย d20</div>
+                <div class="text-base font-bold mono" style="color:var(--violet);">${st.d20Total}</div>
+              </div>
+              <div class="p-2.5 rounded-lg" style="background:var(--surface); border:1px solid var(--border);">
+                <div class="text-[10px] uppercase" style="color:var(--ink-dim);">ค่าเฉลี่ย d20</div>
+                <div class="text-base font-bold mono" style="color:var(--arcane);">${st.d20Mean} <span class="text-[10px] font-normal" style="color:var(--ink-dim);">/ 10.5</span></div>
+              </div>
+              <div class="p-2.5 rounded-lg" style="background:var(--surface); border:1px solid var(--border);">
+                <div class="text-[10px] uppercase" style="color:var(--ink-dim);">Chi-Square (χ²)</div>
+                <div class="text-base font-bold mono" style="color:var(--ink);">${st.d20ChiSquare}</div>
+              </div>
+            </div>
+
+            <div class="p-3 rounded-lg" style="background:var(--surface); border:1px solid var(--border);">
+              <div class="flex items-center justify-between gap-2 mb-2">
+                <span class="text-xs font-bold" style="color:var(--ink);">กราฟการกระจายตัวของหน้าลูกเต๋า d20 (1–20)</span>
+                <span class="text-[10.5px] font-semibold" style="color:#047857;">${st.verdict}</span>
+              </div>
+              <div class="grid gap-1" style="grid-template-columns: repeat(10, minmax(0, 1fr));">
+                ${barsHtml}
+              </div>
+            </div>
+          </div>`;
+      } catch (e) {
+        bodyEl.innerHTML = `<div class="p-5 text-center text-xs" style="color:var(--rose);">ไม่สามารถโหลดสถิติ RNG ได้</div>`;
+      }
     }
     socket.on('dice_rolled', (entry) => {
       prependDiceEntry(entry);

@@ -9,11 +9,17 @@ const crypto = require('crypto'); // ใช้ CSPRNG (crypto.randomInt) เพ�
 
 const campaignRoutes = require('./routes/campaign');
 const characterRoutes = require('./routes/character');
+const quantumRng = require('./services/quantumRng');
 const axios = require('axios');
 
 const app = express();
 app.use(cors());
 app.use(express.json());
+
+// สถิติความยุติธรรมของระบบสุ่ม Quantum / CSPRNG (Fairness Audit API)
+app.get('/api/rng-stats', (req, res) => {
+  res.json(quantumRng.getAuditStats());
+});
 
 // Serve immutable-like campaign assets with 7-day browser cache for instant repeat loads
 app.use('/assets', express.static(path.join(__dirname, 'public', 'assets'), { maxAge: '7d' }));
@@ -307,13 +313,7 @@ function pushDdbEntry(entry, broadcast = true) {
 }
 
 function rollExpression(count, sides, modifier) {
-  const rolls = [];
-  for (let i = 0; i < count; i++) {
-    // ใช้ CSPRNG จากระบบปฏิบัติการ (crypto.randomInt) สุ่มเท่าเทียมทุกหน้า ไม่มีแพตเทิร์นซ้ำ
-    rolls.push(crypto.randomInt(1, sides + 1));
-  }
-  const total = rolls.reduce((a, b) => a + b, 0) + modifier;
-  return { rolls, total };
+  return quantumRng.rollExpression(count, sides, modifier);
 }
 
 function getChampionNames() {
@@ -484,7 +484,7 @@ io.on('connection', (socket) => {
 
       if (![4, 6, 8, 10, 12, 20, 100].includes(sides)) return;
 
-      const { rolls, total } = rollExpression(count, sides, modifier);
+      const { rolls, total, rngSource } = rollExpression(count, sides, modifier);
       const isNat20 = sides === 20 && count === 1 && rolls[0] === 20;
       const isChampionCrit = characterRoutes.isChampionAttackCrit(roller, label, '', sides, count, rolls, getChampionNames());
       const isCrit = isNat20 || isChampionCrit;
@@ -498,6 +498,7 @@ io.on('connection', (socket) => {
       const entry = {
         id: `dash-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
         source: 'dashboard',
+        rngSource,
         roller, label,
         time: new Date().toISOString(),
         isCrit, isChampionCrit, isFumble, isMaxRoll,

@@ -815,7 +815,72 @@
     threeScene.add(amb, key, rim);
   }
 
-  function show({ mode, sides = 20, dieNumber, title, roller, label, expr, total, soundEnabled = true }) {
+  // ============================================================
+  // 🎲 SIGNATURE D&D TABLETOP WOODEN-TABLE DICE CLATTER AUDIO
+  // Synced to the exact millisecond of each physical 3D bounce!
+  // ============================================================
+  function playTabletopDiceClatter(sides = 20, enabled = true) {
+    const ctx = getAudio(enabled);
+    if (!ctx) return;
+    const dest = audioDest(ctx);
+    const now = ctx.currentTime;
+
+    // Heavier dice (d20/d12) sound deeper & fuller; lighter dice (d4/d6) sound crisper & higher
+    const weightFactor = sides <= 6 ? 1.24 : (sides <= 10 ? 1.08 : 0.92);
+
+    // Bounce timestamps (seconds) & relative impact energy matching the 3D parabolic physics!
+    const bounces = [
+      { t: 0.16, amp: 1.00, edgeDouble: true },
+      { t: 0.44, amp: 0.68, edgeDouble: true },
+      { t: 0.66, amp: 0.42, edgeDouble: false },
+      { t: 0.81, amp: 0.24, edgeDouble: false },
+      { t: 0.90, amp: 0.12, edgeDouble: false },
+      { t: 0.97, amp: 0.06, edgeDouble: false }
+    ];
+
+    const triggerClack = (atTime, amp, pitchJitter) => {
+      // 1) Crisp hard-resin click impulse (bandpass filtered noise, 14ms)
+      const clickLen = Math.floor(ctx.sampleRate * 0.016);
+      const clickBuf = ctx.createBuffer(1, clickLen, ctx.sampleRate);
+      const cd = clickBuf.getChannelData(0);
+      for (let i = 0; i < clickLen; i++) {
+        cd[i] = (Math.random() * 2 - 1) * Math.exp(-i / (clickLen * 0.22));
+      }
+      const clickSrc = ctx.createBufferSource();
+      clickSrc.buffer = clickBuf;
+      const cf = ctx.createBiquadFilter();
+      cf.type = 'bandpass';
+      cf.frequency.setValueAtTime((2850 * weightFactor) * pitchJitter, atTime);
+      cf.Q.value = 2.6;
+      const cg = ctx.createGain();
+      cg.gain.setValueAtTime(0.42 * amp, atTime);
+      clickSrc.connect(cf); cf.connect(cg); cg.connect(dest);
+      clickSrc.start(atTime); clickSrc.stop(atTime + 0.02);
+
+      // 2) Warm oak tabletop body knock (woody resonance)
+      const wood = ctx.createOscillator();
+      const wg = ctx.createGain();
+      wood.type = 'triangle';
+      const baseWood = (260 * weightFactor) * pitchJitter;
+      wood.frequency.setValueAtTime(baseWood * 1.45, atTime);
+      wood.frequency.exponentialRampToValueAtTime(baseWood * 0.65, atTime + 0.042);
+      wg.gain.setValueAtTime(0.32 * amp, atTime);
+      wg.gain.exponentialRampToValueAtTime(0.001, atTime + 0.052);
+      wood.connect(wg); wg.connect(dest);
+      wood.start(atTime); wood.stop(atTime + 0.056);
+    };
+
+    bounces.forEach((b, idx) => {
+      const jitter = 0.94 + ((idx * 17) % 13) * 0.01;
+      triggerClack(now + b.t, b.amp, jitter);
+      // Secondary corner-edge micro-clack 22ms after main hit (makes it sound 100% like real plastic/resin dice!)
+      if (b.edgeDouble) {
+        triggerClack(now + b.t + 0.022, b.amp * 0.48, jitter * 1.12);
+      }
+    });
+  }
+
+  function show({ mode, sides = 20, dieNumber, title, roller, label, expr, total, rngSource = null, soundEnabled = true }) {
     ensureStylesAndDom();
     ensureThree();
     if (!threeRenderer) return;
@@ -827,7 +892,9 @@
       dieGroup = null;
     }
 
+    const isNormal = mode === 'normal';
     const palettes = {
+      normal:   { body: 0x3b2615, edge: 0xf2be42, text: '#fff8e1', defaultTitle: `d${sides} ROLL · ${total}` },
       fumble:   { body: 0x5c1111, edge: 0xff5a5a, text: '#ffcccc', defaultTitle: 'CRITICAL FAIL · NAT 1' },
       champion: { body: 0x8f2414, edge: 0xffcc4d, text: '#ffe699', defaultTitle: '⚔️ CHAMPION CRIT · 19!' },
       maxroll:  { body: 0x124e78, edge: 0x73dbff, text: '#e3f7ff', defaultTitle: `🔥 MAX ROLL · d${sides}!` },
@@ -836,11 +903,12 @@
     const palette = palettes[mode] || palettes.crit;
 
     dieGroup = new THREE.Group();
+    const dieBody = new THREE.Group();
     const geo = buildGeometryForSides(sides);
     const mat = new THREE.MeshStandardMaterial({
       color: palette.body,
-      roughness: 0.26,
-      metalness: 0.65,
+      roughness: 0.24,
+      metalness: 0.62,
       flatShading: true
     });
     const mesh = new THREE.Mesh(geo, mat);
@@ -848,7 +916,8 @@
       new THREE.EdgesGeometry(geo),
       new THREE.LineBasicMaterial({ color: palette.edge, linewidth: 2 })
     );
-    dieGroup.add(mesh, edges);
+    dieBody.add(mesh, edges);
+    dieGroup.add(dieBody);
 
     const spriteMat = new THREE.SpriteMaterial({
       map: makeNumberTexture(dieNumber, palette.text),
@@ -856,33 +925,90 @@
       depthTest: false
     });
     faceSprite = new THREE.Sprite(spriteMat);
-    faceSprite.scale.set(1.15, 1.15, 1);
-    faceSprite.position.set(0, 0, 1.28);
+    faceSprite.scale.set(1.18, 1.18, 1);
+    faceSprite.position.set(0, 0, 1.32);
     dieGroup.add(faceSprite);
     threeScene.add(dieGroup);
 
+    const rngTag = rngSource === 'quantum'
+      ? ' · ⚛️ QUANTUM RNG'
+      : (rngSource === 'atmospheric' ? ' · 🌩️ TRUE RNG' : '');
     const stage = document.getElementById('crit-alert-stage');
-    stage.className = `active mode-${mode}`;
+    stage.className = `active mode-${isNormal ? 'surge' : mode}`;
     document.getElementById('crit-title').textContent = title || palette.defaultTitle;
-    document.getElementById('crit-subtitle').textContent = `${roller || 'Adventurer'}${label ? ' : ' + label : ''}`;
+    document.getElementById('crit-subtitle').textContent = `${roller || 'Adventurer'}${label ? ' : ' + label : ''}${rngTag}`;
     document.getElementById('crit-formula').textContent = `${expr || ''} = ${total}`;
 
-    if (mode === 'fumble') playNat1Sound(soundEnabled);
-    else if (mode === 'champion') playChampionCritSound(soundEnabled);
-    else if (mode === 'maxroll') playMaxRollSound(soundEnabled);
-    else playNat20Sound(soundEnabled);
+    // Always play signature D&D wooden-tabletop dice clatter synced to the 3D bounces!
+    playTabletopDiceClatter(sides, soundEnabled);
+
+    // Special dramatic fanfare plays right when the die settles on the rolled face (0.82s)!
+    let fanfareFired = isNormal;
 
     const start = performance.now();
+    // Parabolic 3-bounce tabletop throw physics (DDB-style across the screen!)
     function tick(now) {
       const elapsed = (now - start) / 1000;
-      const spinDecay = Math.max(0.015, Math.exp(-elapsed * 2.2) * 0.24);
-      dieGroup.rotation.x += spinDecay;
-      dieGroup.rotation.y += spinDecay * 1.35;
-      const popScale = elapsed < 0.35
-        ? 0.25 + 0.85 * Math.sin((elapsed / 0.35) * (Math.PI / 2))
-        : 1 + Math.sin(elapsed * 3) * 0.03;
-      dieGroup.scale.setScalar(popScale);
-      faceSprite.material.opacity = elapsed > 0.42 ? Math.min(1, (elapsed - 0.42) * 3) : 0;
+      const floorY = -0.42;
+
+      let posX = 0;
+      let posY = 0;
+      let posZ = 0.2;
+      let spinRate = 0.012;
+
+      if (elapsed < 0.16) {
+        // Initial throw dropping onto the wooden table
+        const t = elapsed / 0.16;
+        posX = -2.65 + 1.05 * t;
+        posY = 2.15 - (2.15 - floorY) * (t * t);
+        posZ = -1.2 + 0.85 * t;
+        spinRate = 0.28;
+      } else if (elapsed < 0.44) {
+        // Bounce 1 (high rebound)
+        const t = (elapsed - 0.16) / 0.28;
+        posX = -1.6 + 0.85 * t;
+        posY = floorY + Math.sin(t * Math.PI) * 1.28;
+        posZ = -0.35 + 0.35 * t;
+        spinRate = 0.21 * (1 - 0.25 * t);
+      } else if (elapsed < 0.66) {
+        // Bounce 2 (medium rebound)
+        const t = (elapsed - 0.44) / 0.22;
+        posX = -0.75 + 0.5 * t;
+        posY = floorY + Math.sin(t * Math.PI) * 0.62;
+        posZ = 0.0 + 0.18 * t;
+        spinRate = 0.14 * (1 - 0.35 * t);
+      } else if (elapsed < 0.81) {
+        // Bounce 3 (short settling hop)
+        const t = (elapsed - 0.66) / 0.15;
+        posX = -0.25 + 0.22 * t;
+        posY = floorY + Math.sin(t * Math.PI) * 0.22;
+        posZ = 0.18 + 0.06 * t;
+        spinRate = 0.07 * (1 - 0.5 * t);
+      } else {
+        // Settled cleanly in center displaying the exact rolled number!
+        const after = elapsed - 0.81;
+        if (!fanfareFired) {
+          fanfareFired = true;
+          if (mode === 'fumble') playNat1Sound(soundEnabled);
+          else if (mode === 'champion') playChampionCritSound(soundEnabled);
+          else if (mode === 'maxroll') playMaxRollSound(soundEnabled);
+          else playNat20Sound(soundEnabled);
+        }
+        const glide = Math.min(1, after / 0.22);
+        const ease = 1 - Math.pow(1 - glide, 3);
+        posX = -0.03 * (1 - ease);
+        posY = floorY * (1 - ease) + Math.sin(after * 2.8) * 0.035;
+        posZ = 0.24;
+        spinRate = 0.01;
+      }
+
+      dieGroup.position.set(posX, posY, posZ);
+      dieBody.rotation.x += spinRate;
+      dieBody.rotation.y += spinRate * 1.32;
+      dieBody.rotation.z += spinRate * 0.45;
+      dieGroup.scale.setScalar(isNormal ? 0.94 : 1.06);
+      faceSprite.material.opacity = elapsed > 0.72 ? Math.min(1, (elapsed - 0.72) * 4.5) : 0;
+
       threeRenderer.render(threeScene, threeCam);
       critAnimId = requestAnimationFrame(tick);
     }
@@ -893,7 +1019,7 @@
       setTimeout(() => {
         if (critAnimId) { cancelAnimationFrame(critAnimId); critAnimId = null; }
       }, 300);
-    }, 4200);
+    }, isNormal ? 2900 : 4400);
   }
 
   function parseSidesFromRoll(r) {
@@ -917,17 +1043,17 @@
 
     if (entry.isChampionCrit || champRoll) {
       const r = champRoll || entry.rolls[0];
-      show({ mode: 'champion', sides: 20, dieNumber: 19, roller: entry.roller, label: entry.label, expr: r.expr, total: r.total, soundEnabled });
+      show({ mode: 'champion', sides: 20, dieNumber: 19, roller: entry.roller, label: entry.label, expr: r.expr, total: r.total, rngSource: entry.rngSource, soundEnabled });
       return true;
     }
     if (entry.isCrit || critRoll) {
       const r = critRoll || entry.rolls[0];
-      show({ mode: 'crit', sides: 20, dieNumber: 20, roller: entry.roller, label: entry.label, expr: r.expr, total: r.total, soundEnabled });
+      show({ mode: 'crit', sides: 20, dieNumber: 20, roller: entry.roller, label: entry.label, expr: r.expr, total: r.total, rngSource: entry.rngSource, soundEnabled });
       return true;
     }
     if (entry.isFumble || fumbleRoll) {
       const r = fumbleRoll || entry.rolls[0];
-      show({ mode: 'fumble', sides: 20, dieNumber: 1, roller: entry.roller, label: entry.label, expr: r.expr, total: r.total, soundEnabled });
+      show({ mode: 'fumble', sides: 20, dieNumber: 1, roller: entry.roller, label: entry.label, expr: r.expr, total: r.total, rngSource: entry.rngSource, soundEnabled });
       return true;
     }
     if (entry.isMaxRoll || maxRoll) {
@@ -935,10 +1061,26 @@
       const sides = parseSidesFromRoll(r);
       const countMax = r.maxDieCount || (Array.isArray(r.values) ? r.values.filter(v => v === sides).length : 1);
       const title = countMax > 1 ? `🔥 MAX ROLL · ${countMax}× d${sides}!` : `🔥 MAX ROLL · d${sides}!`;
-      show({ mode: 'maxroll', sides, dieNumber: sides, title, roller: entry.roller, label: entry.label, expr: r.expr, total: r.total, soundEnabled });
+      show({ mode: 'maxroll', sides, dieNumber: sides, title, roller: entry.roller, label: entry.label, expr: r.expr, total: r.total, rngSource: entry.rngSource, soundEnabled });
       return true;
     }
-    return false;
+    // Normal roll -> DDB-style physical 3D throw & wooden-table bounce across the screen!
+    const r0 = entry.rolls[0];
+    const sides0 = parseSidesFromRoll(r0);
+    const faceVal = (Array.isArray(r0.values) && r0.values.length === 1) ? r0.values[0] : r0.total;
+    show({
+      mode: 'normal',
+      sides: sides0,
+      dieNumber: faceVal,
+      title: `${r0.total}`,
+      roller: entry.roller,
+      label: entry.label,
+      expr: r0.expr,
+      total: r0.total,
+      rngSource: entry.rngSource,
+      soundEnabled
+    });
+    return true;
   }
 
   const DICE_2D_SVGS = {
@@ -4929,6 +5071,6 @@
     showRageBurst, showRageCalmRestore, setRageFireBorder, showFighterSkill, triggerUiStompQuake,
     playTurnEconSound, showTurnEconToast, showNamedSpellCast, showFateDiceAlert,
     showBardicInspiration3D, showSorceryPoint3D, showTinkerGauntlet3D,
-    showArcaneRecovery3D, showChannelDivinityHeal3D, showObjectionDice3D, showSongOfRest3D, showOwlbearLeap3D, showXinZhaoSkill3D, triggerPartyCardsHealWave, setVolume, getVolume
+    showArcaneRecovery3D, showChannelDivinityHeal3D, showObjectionDice3D, showSongOfRest3D, showOwlbearLeap3D, showXinZhaoSkill3D, playTabletopDiceClatter, triggerPartyCardsHealWave, setVolume, getVolume
   };
 })();
