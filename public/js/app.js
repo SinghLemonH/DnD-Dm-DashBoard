@@ -1701,6 +1701,10 @@ const socket = io();
       socket.emit('roll_dice', { roller: charName, sides: dieSides || 8, count: 1, modifier: 0, label: `Bardic Inspiration (1d${dieSides || 8})` });
     }
     function triggerSongOfRest(charId, dieSides) {
+      if (window.__dataMode === 'local') {
+        openShortRestModal(true);
+        return;
+      }
       const charName = getCharNameById(charId);
       const sides = dieSides || 6;
       if (window.__room) {
@@ -3926,6 +3930,117 @@ const socket = io();
       backdrop.classList.remove('hidden');
     }
 
+    // ============================================================
+    // 🏕️ Phase 3: Short Rest & Long Rest Modals (Custom Table Rules)
+    // ============================================================
+    function openShortRestModal(forceSongOfRest = false) {
+      if (window.__dataMode !== 'local') {
+        alert('กรุณากดปุ่ม "DDB LIVE" ด้านบนเพื่อนำเข้าตัวละครและเปิดโหมด LOCAL 5e ก่อนใช้ Short Rest ในเว็บครับ');
+        openLocalModeModal();
+        return;
+      }
+      const chars = window.__lastCharacters || [];
+      if (chars.length === 0) return;
+
+      const backdrop = document.getElementById('stat-modal-backdrop');
+      const box = backdrop.querySelector('.modal-box');
+      if (box) box.style.maxWidth = '580px';
+      window.__statModalBackAction = null;
+
+      const bardWithSong = chars.find(c => c?.ddbClassResources?.songOfRest);
+      const songDie = bardWithSong?.ddbClassResources?.songOfRest?.dieSides || 6;
+      const wizardWithAR = chars.find(c => c?.ddbClassResources?.arcaneRecovery && c.ddbClassResources.arcaneRecovery.used === 0);
+      let arOptionsHtml = '';
+      if (wizardWithAR && Array.isArray(wizardWithAR.ddbSpellSlots)) {
+        const usedSlots = wizardWithAR.ddbSpellSlots.filter(s => s && !s.isPact && s.used > 0);
+        const highestLv = Math.max(0, ...wizardWithAR.ddbSpellSlots.map(s => Number(s.level) || 0));
+        arOptionsHtml = `
+          <div class="p-3 rounded-lg space-y-1.5" style="background:rgba(2,132,199,0.08); border:1px solid #0284c7;">
+            <div class="text-xs font-bold" style="color:#0369a1;">Arcane Recovery (${escHtml(wizardWithAR.name)} · เลือกฟื้นได้ถึง Lv.${highestLv})</div>
+            ${usedSlots.length > 0
+              ? `<select id="sr-arcane-rec-select" data-char-id="${wizardWithAR.id}" class="w-full px-2.5 py-1.5 text-xs rounded" style="background:var(--surface); border:1px solid var(--border); color:var(--ink);">
+                   <option value="">-- ยังไม่ใช้ Arcane Recovery รอบนี้ --</option>
+                   ${usedSlots.map(s => `<option value="${s.level}">ฟื้นช่องเวท Level ${s.level} (+1 ช่อง · ปัจจุบันเหลือ ${s.remaining}/${s.max})</option>`).join('')}
+                 </select>`
+              : `<div class="text-[11px]" style="color:var(--ink-dim);">ช่องเวทของ ${escHtml(wizardWithAR.name)} ยังเต็มอยู่ทุกเลเวล</div>`}
+          </div>`;
+      }
+
+      const charChecksHtml = chars.map(c => {
+        const healAmt = Math.floor((Number(c.maxHp) || 1) / 2);
+        const nextHp = Math.min(c.maxHp, (Number(c.hp) || 0) + healAmt);
+        return `
+          <label class="flex items-center justify-between gap-2 p-2 rounded cursor-pointer" style="background:var(--surface); border:1px solid var(--border);">
+            <span class="flex items-center gap-2 text-xs font-semibold" style="color:var(--ink);">
+              <input type="checkbox" class="sr-char-cb" value="${c.id}" checked />
+              ${escHtml(c.name)}
+            </span>
+            <span class="mono text-[11px]" style="color:#047857;">${c.hp}/${c.maxHp} → ${nextHp}/${c.maxHp} (+${healAmt})</span>
+          </label>`;
+      }).join('');
+
+      document.getElementById('stat-modal-title').innerHTML = `${dndIco('flame', 16)} Short Rest (พักสั้น · ตามดุลยพินิจ DM)`;
+      document.getElementById('stat-modal-body').innerHTML = `
+        <div class="p-4 sm:p-5 space-y-3.5">
+          <div class="text-xs p-2.5 rounded-lg" style="background:var(--bg-inset); border:1px solid var(--border); color:var(--ink-dim);">
+            ฟื้น HP ทันทีด้วยสูตร <strong style="color:var(--ink);">Current HP + ⌊MaxHP / 2⌋</strong> และฟื้นสกิล Short Rest (Action Surge, Second Wind, Xin Zhao E/R, Bardic Inspiration, Channel Divinity, Pact Slots)
+          </div>
+
+          <div class="space-y-1.5">${charChecksHtml}</div>
+
+          ${bardWithSong ? `
+          <label class="flex items-center gap-2 p-2.5 rounded-lg cursor-pointer" style="background:rgba(217,119,6,0.1); border:1px solid #d97706;">
+            <input id="sr-song-of-rest-cb" type="checkbox" ${(forceSongOfRest || true) ? 'checked' : ''} />
+            <span class="text-xs font-bold" style="color:#b45309;">เปิด Song of Rest ของ ${escHtml(bardWithSong.name)} (บวก HP เพิ่ม +1d${songDie} + อนิเมชั่นกองไฟ 3D)</span>
+          </label>` : ''}
+
+          ${arOptionsHtml}
+
+          <div class="flex justify-end gap-2 pt-1">
+            <button type="button" onclick="closeStatModal()" class="btn-ghost px-3 py-1.5 text-xs">ยกเลิก</button>
+            <button type="button" onclick="confirmShortRest()" class="btn btn-arcane px-4 py-1.5 text-xs">ยืนยัน Short Rest</button>
+          </div>
+        </div>`;
+      backdrop.classList.remove('hidden');
+    }
+
+    async function confirmShortRest() {
+      const charIds = [...document.querySelectorAll('.sr-char-cb:checked')].map(el => el.value);
+      if (charIds.length === 0) { alert('เลือกอย่างน้อย 1 ตัวละคร'); return; }
+      const songCb = document.getElementById('sr-song-of-rest-cb');
+      const includeSongOfRest = !!(songCb && songCb.checked);
+      const arSel = document.getElementById('sr-arcane-rec-select');
+      const arcaneRecoveryPlan = (arSel && arSel.value)
+        ? { charId: arSel.getAttribute('data-char-id'), level: parseInt(arSel.value, 10) }
+        : null;
+
+      try {
+        const res = await fetch('/api/local/short-rest', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ charIds, includeSongOfRest, arcaneRecoveryPlan, room: window.__room || '' })
+        });
+        const data = await res.json();
+        if (!res.ok) { alert('❌ ' + (data.error || 'Short Rest ไม่สำเร็จ')); return; }
+        closeStatModal();
+      } catch (e) {
+        alert('❌ เชื่อมต่อเซิร์ฟเวอร์ไม่ได้');
+      }
+    }
+
+    async function triggerPartyLongRest() {
+      if (window.__dataMode !== 'local') {
+        alert('กรุณากดปุ่ม "DDB LIVE" ด้านบนเพื่อนำเข้าตัวละครและเปิดโหมด LOCAL 5e ก่อนใช้ Long Rest ในเว็บครับ');
+        openLocalModeModal();
+        return;
+      }
+      if (!confirm('ยืนยัน Long Rest ทั้งปาร์ตี้?\n(ฟื้น HP เต็ม 100%, Spell Slots เต็ม, Rage, Action Surge, Sorcery Points, Arcane Recovery, Inspiration, Channel Divinity, Lucky 3/3 และถุงมือเหล็ก 3/3)')) return;
+      const out = await callDmProtectedApi('/api/local/long-rest', { room: window.__room || '' });
+      if (out && out.success) {
+        alert('✅ Long Rest สำเร็จ! ฟื้นพลังทั้งปาร์ตี้เต็ม 100% (อย่าลืมให้ Calder ทอย Portent 2d20 ใหม่ประจำวันนะครับ!)');
+      }
+    }
+
     socket.on('campaign_update', (data) => {
       if (data && data.dataMode) {
         window.__dataMode = data.dataMode;
@@ -4500,33 +4615,74 @@ const socket = io();
     // ============================================================
     // Saving Throws / Ability Checks popup
     // ============================================================
+    window.__statRollAdvMode = 'normal'; // 'normal' | 'adv' | 'disadv'
+    function setStatRollAdvMode(mode) {
+      window.__statRollAdvMode = ['adv', 'disadv'].includes(mode) ? mode : 'normal';
+      document.querySelectorAll('.stat-adv-btn').forEach(btn => {
+        const active = btn.getAttribute('data-mode') === window.__statRollAdvMode;
+        btn.classList.toggle('btn-violet', active);
+        btn.classList.toggle('btn-ghost', !active);
+      });
+    }
+    function rollCharacterCheck(charName, checkLabel, modifier) {
+      if (!window.__room) { openRoomModal(); return; }
+      const advMode = window.__statRollAdvMode === 'normal' ? null : window.__statRollAdvMode;
+      const tag = advMode === 'adv' ? ' (ADV)' : (advMode === 'disadv' ? ' (DISADV)' : '');
+      socket.emit('roll_dice', {
+        roller: charName,
+        sides: 20,
+        count: 1,
+        modifier: parseInt(modifier, 10) || 0,
+        label: `${checkLabel}${tag}`,
+        advMode
+      });
+    }
+
     function openStatModal(kind, char) {
       const backdrop = document.getElementById('stat-modal-backdrop');
       const title = document.getElementById('stat-modal-title');
       const body = document.getElementById('stat-modal-body');
+      window.__statModalBackAction = null;
+      const box = backdrop.querySelector('.modal-box');
+      if (box) box.style.maxWidth = '500px';
+
+      const safeName = escHtml(char.name).replace(/'/g, "\\'");
+      const advBar = `
+        <div class="flex items-center justify-between gap-2 px-4 py-2.5 border-b" style="border-color:var(--border); background:var(--bg-inset);">
+          <span class="text-[11px] font-bold" style="color:var(--ink-dim);">คลิกแถวเพื่อทอย d20 ทันที</span>
+          <div class="flex items-center gap-1">
+            <button type="button" data-mode="normal" onclick="setStatRollAdvMode('normal')" class="btn stat-adv-btn ${window.__statRollAdvMode === 'normal' ? 'btn-violet' : 'btn-ghost'} px-2 py-0.5 text-[10px]">Normal</button>
+            <button type="button" data-mode="adv" onclick="setStatRollAdvMode('adv')" class="btn stat-adv-btn ${window.__statRollAdvMode === 'adv' ? 'btn-violet' : 'btn-ghost'} px-2 py-0.5 text-[10px]">ADV</button>
+            <button type="button" data-mode="disadv" onclick="setStatRollAdvMode('disadv')" class="btn stat-adv-btn ${window.__statRollAdvMode === 'disadv' ? 'btn-violet' : 'btn-ghost'} px-2 py-0.5 text-[10px]">DISADV</button>
+          </div>
+        </div>`;
 
       if (kind === 'savingThrows') {
-        title.innerText = `🛡️ ${char.name} — Saving Throws`;
+        title.innerHTML = `${dndIco('shield', 16)} ${escHtml(char.name)} · Saving Throws`;
         const abilities = ['strength', 'dexterity', 'constitution', 'intelligence', 'wisdom', 'charisma'];
-        body.innerHTML = abilities.map(ab => {
+        body.innerHTML = advBar + abilities.map(ab => {
           const st = (char.savingThrows && char.savingThrows[ab]) || { modifier: 0, proficient: false };
+          const abTitle = ab.charAt(0).toUpperCase() + ab.slice(1);
           return `
-            <div class="stat-row">
-              <span style="color:var(--ink);"><span class="prof-dot ${st.proficient ? 'on' : ''}"></span>${ab.charAt(0).toUpperCase() + ab.slice(1)}</span>
-              <span class="mono font-bold" style="color:var(--ink);">${formatInitBonus(st.modifier)}</span>
+            <div class="stat-row cursor-pointer hover:opacity-85" onclick="rollCharacterCheck('${safeName}', '${abTitle} Save', ${st.modifier})" title="คลิกเพื่อทอย ${abTitle} Saving Throw">
+              <span style="color:var(--ink);"><span class="prof-dot ${st.proficient ? 'on' : ''}"></span>${abTitle}</span>
+              <span class="mono font-bold inline-flex items-center gap-1.5" style="color:var(--ink);">${formatInitBonus(st.modifier)} <span class="text-[10px]" style="color:var(--violet);">d20</span></span>
             </div>`;
         }).join('');
       } else {
-        title.innerText = `🎯 ${char.name} — Ability Checks`;
+        title.innerHTML = `${dndIco('target', 16)} ${escHtml(char.name)} · Ability Checks`;
         const skills = char.abilityChecks || [];
-        body.innerHTML = skills.map(sk => `
-            <div class="stat-row">
+        body.innerHTML = advBar + skills.map(sk => {
+          const safeLbl = escHtml(sk.label).replace(/'/g, "\\'");
+          return `
+            <div class="stat-row cursor-pointer hover:opacity-85" onclick="rollCharacterCheck('${safeName}', '${safeLbl}', ${sk.modifier})" title="คลิกเพื่อทอย ${escHtml(sk.label)}">
               <span style="color:var(--ink);">
-                <span class="prof-dot ${sk.expertise ? 'expert' : (sk.proficient ? 'on' : '')}"></span>${sk.label}
+                <span class="prof-dot ${sk.expertise ? 'expert' : (sk.proficient ? 'on' : '')}"></span>${escHtml(sk.label)}
                 <span class="text-xs" style="color:var(--ink-dim);"> (${sk.ability.slice(0,3).toUpperCase()})</span>
               </span>
-              <span class="mono font-bold" style="color:var(--ink);">${formatInitBonus(sk.modifier)}</span>
-            </div>`).join('');
+              <span class="mono font-bold inline-flex items-center gap-1.5" style="color:var(--ink);">${formatInitBonus(sk.modifier)} <span class="text-[10px]" style="color:var(--violet);">d20</span></span>
+            </div>`;
+        }).join('');
       }
 
       backdrop.classList.remove('hidden');

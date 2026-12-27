@@ -11,6 +11,7 @@ const campaignRoutes = require('./routes/campaign');
 const characterRoutes = require('./routes/character');
 const quantumRng = require('./services/quantumRng');
 const characterStore = require('./services/characterStore');
+const restEngine = require('./services/restEngine');
 const axios = require('axios');
 
 const app = express();
@@ -298,6 +299,92 @@ app.post('/api/local/mode', requireDmPin, (req, res) => {
   res.json({ success: true, mode: targetMode });
 });
 
+// === Phase 3: Short Rest & Long Rest APIs (DM PIN protected for Long Rest) ===
+app.post('/api/local/short-rest', (req, res) => {
+  try {
+    if (characterStore.getMode() !== 'local') {
+      return res.status(400).json({ error: 'กรุณาเปิดโหมด LOCAL 5e ก่อนใช้งาน Short Rest ในเว็บ' });
+    }
+    const { charIds, includeSongOfRest, arcaneRecoveryPlan, room } = req.body || {};
+    const out = restEngine.performShortRest({ charIds, includeSongOfRest: !!includeSongOfRest, arcaneRecoveryPlan });
+    if (!out.ok) return res.status(400).json({ error: out.error });
+
+    const bonusTxt = out.songOfRestRoll ? ` + Song of Rest (+${out.songOfRestRoll.value} HP จาก 1d${out.songOfRestRoll.dieSides})` : '';
+    campaignRoutes.addCombatLogEntry(`🏕️ Short Rest สำเร็จ (${out.summaries.length} ตัวละคร · ฟื้น ⌊MaxHP/2⌋${bonusTxt})`);
+
+    // รีเซ็ต Xin Zhao E / R ในห้องด้วย (1/Short Rest)
+    const cleanRoom = sanitizeRoomCode(room);
+    if (cleanRoom) {
+      xinSkillsByRoom.set(cleanRoom, { dashUsed: false, ultUsed: false });
+      io.to(cleanRoom).emit('xin_skills_update', { dashUsed: false, ultUsed: false, triggered: null });
+      if (out.songOfRestRoll) {
+        io.to(cleanRoom).emit('fate_dice_event', {
+          charName: 'Nepya',
+          kind: 'song_of_rest',
+          value: out.songOfRestRoll.dieSides,
+          remaining: 1,
+          max: 1
+        });
+      } else if (out.arcaneRecoveryUsedChar) {
+        io.to(cleanRoom).emit('fate_dice_event', {
+          charId: out.arcaneRecoveryUsedChar.charId,
+          charName: out.arcaneRecoveryUsedChar.charName,
+          kind: 'arcane_recovery',
+          value: out.arcaneRecoveryUsedChar.level,
+          remaining: 0,
+          max: 1
+        });
+      }
+    }
+    io.emit('campaign_update', campaignRoutes.getLatestState());
+    res.json({ success: true, ...out });
+  } catch (e) {
+    res.status(500).json({ error: 'Short Rest ไม่สำเร็จ: ' + e.message });
+  }
+});
+
+app.post('/api/local/long-rest', requireDmPin, (req, res) => {
+  try {
+    if (characterStore.getMode() !== 'local') {
+      return res.status(400).json({ error: 'กรุณาเปิดโหมด LOCAL 5e ก่อนใช้งาน Long Rest ในเว็บ' });
+    }
+    const { charIds, room } = req.body || {};
+    const out = restEngine.performLongRest({ charIds });
+    if (!out.ok) return res.status(400).json({ error: out.error });
+
+    campaignRoutes.addCombatLogEntry(`🌙 Long Rest สำเร็จ! ฟื้น HP, Spell Slots และสกิลทุกคลาสเต็ม 100% (${out.count} ตัวละคร)`);
+
+    const cleanRoom = sanitizeRoomCode(room);
+    if (cleanRoom) {
+      // รีเซ็ต Xin Zhao E/R, Lucky, ถุงมือเหล็ก Calder (3/3), และ Portent (พร้อมทอยใหม่)
+      xinSkillsByRoom.set(cleanRoom, { dashUsed: false, ultUsed: false });
+      io.to(cleanRoom).emit('xin_skills_update', { dashUsed: false, ultUsed: false, triggered: null });
+
+      const fMap = fateDiceByRoom.get(cleanRoom) || {};
+      out.charIds.forEach(cid => {
+        if (fMap[cid]) {
+          fMap[cid].luckyUsed = 0;
+          fMap[cid].tinkerUsed = 0;
+          fMap[cid].portent = [{ value: null, used: false }, { value: null, used: false }];
+        }
+      });
+      fateDiceByRoom.set(cleanRoom, fMap);
+      io.to(cleanRoom).emit('fate_dice_init', fMap);
+
+      io.to(cleanRoom).emit('spell_restore', {
+        id: `longrest-${Date.now()}`,
+        charName: 'Party Long Rest',
+        totalRestored: out.count,
+        levelsRestored: []
+      });
+    }
+    io.emit('campaign_update', campaignRoutes.getLatestState());
+    res.json({ success: true, ...out });
+  } catch (e) {
+    res.status(500).json({ error: 'Long Rest ไม่สำเร็จ: ' + e.message });
+  }
+});
+
 app.use('/api/character', characterRoutes.router);
 app.use('/api/campaign', campaignRoutes.router);
 
@@ -528,10 +615,27 @@ io.on('connection', (socket) => {
       const modifier = parseInt(payload?.modifier, 10) || 0;
       const label = payload?.label ? String(payload.label).slice(0, 40) : '';
       const clientRollId = payload?.clientRollId ? String(payload.clientRollId).slice(0, 60) : null;
+      const advMode = ['adv', 'disadv'].includes(payload?.advMode) ? payload.advMode : null;
 
       if (![4, 6, 8, 10, 12, 20, 100].includes(sides)) return;
 
-      const { rolls, total, rngSource } = rollExpression(count, sides, modifier);
+      let rolls, total, rngSource, expr;
+      if (sides === 20 && count === 1 && advMode) {
+        // Advantage / Disadvantage: roll 2d20 via Quantum RNG and pick higher/lower!
+        const res2 = rollExpression(2, 20, 0);
+        const kept = advMode === 'adv' ? Math.max(res2.rolls[0], res2.rolls[1]) : Math.min(res2.rolls[0], res2.rolls[1]);
+        rolls = [kept];
+        total = kept + modifier;
+        rngSource = res2.rngSource;
+        const modStr = modifier ? (modifier > 0 ? `+${modifier}` : modifier) : '';
+        expr = `2d20${advMode === 'adv' ? 'kh1' : 'kl1'}${modStr} [${res2.rolls[0]}, ${res2.rolls[1]}]`;
+      } else {
+        const res1 = rollExpression(count, sides, modifier);
+        rolls = res1.rolls;
+        total = res1.total;
+        rngSource = res1.rngSource;
+        expr = `${count}d${sides}${modifier ? (modifier > 0 ? `+${modifier}` : modifier) : ''}`;
+      }
       const isNat20 = sides === 20 && count === 1 && rolls[0] === 20;
       const isChampionCrit = characterRoutes.isChampionAttackCrit(roller, label, '', sides, count, rolls, getChampionNames());
       const isCrit = isNat20 || isChampionCrit;
@@ -540,7 +644,6 @@ io.on('connection', (socket) => {
         ? rolls.filter(v => v === sides).length
         : 0;
       const isMaxRoll = maxDieCount > 0;
-      const expr = `${count}d${sides}${modifier ? (modifier > 0 ? `+${modifier}` : modifier) : ''}`;
 
       const entry = {
         id: `dash-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
