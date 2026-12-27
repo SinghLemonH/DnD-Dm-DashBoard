@@ -12,6 +12,7 @@ const characterRoutes = require('./routes/character');
 const quantumRng = require('./services/quantumRng');
 const characterStore = require('./services/characterStore');
 const restEngine = require('./services/restEngine');
+const rules5e = require('./services/rules5e');
 const axios = require('axios');
 
 const app = express();
@@ -297,6 +298,62 @@ app.post('/api/local/mode', requireDmPin, (req, res) => {
   characterStore.setMode(targetMode);
   if (global.io) global.io.emit('campaign_update', campaignRoutes.getLatestState());
   res.json({ success: true, mode: targetMode });
+});
+
+// === Phase 4: 5e Compendium + Character Builder / Editor / Level-Up / Export APIs ===
+app.get('/api/5e/compendium', (req, res) => {
+  res.json({
+    classes: rules5e.CLASSES_5E,
+    races: rules5e.RACES_5E,
+    backgrounds: rules5e.BACKGROUNDS_5E,
+    feats: rules5e.FEATS_5E,
+    skills: rules5e.SKILLS_5E
+  });
+});
+
+app.post('/api/local/characters', (req, res) => {
+  try {
+    const payload = req.body;
+    if (!payload || !payload.name) return res.status(400).json({ error: 'กรุณาระบุชื่อตัวละคร' });
+    const out = characterStore.upsertCharacter(payload);
+    if (characterStore.getMode() !== 'local') characterStore.setMode('local');
+    campaignRoutes.addCombatLogEntry(out.created
+      ? `✨ สร้างตัวละครใหม่: ${out.character.name} (${out.character.classSummary})`
+      : `📝 อัปเดตชีทตัวละคร: ${out.character.name} (${out.character.classSummary})`);
+    if (global.io) global.io.emit('campaign_update', campaignRoutes.getLatestState());
+    res.json({ success: true, ...out });
+  } catch (e) {
+    res.status(500).json({ error: 'บันทึกตัวละครไม่สำเร็จ: ' + e.message });
+  }
+});
+
+app.post('/api/local/characters/:id/level-up', (req, res) => {
+  try {
+    const out = characterStore.levelUpCharacter(req.params.id, req.body || {});
+    if (!out.ok) return res.status(404).json({ error: out.error });
+    campaignRoutes.addCombatLogEntry(`⬆️ LEVEL UP! ${out.character.name} อัปเป็น ${out.character.classSummary} (+${out.hpGain} Max HP!)`);
+    if (global.io) global.io.emit('campaign_update', campaignRoutes.getLatestState());
+    res.json({ success: true, ...out });
+  } catch (e) {
+    res.status(500).json({ error: 'Level Up ไม่สำเร็จ: ' + e.message });
+  }
+});
+
+app.delete('/api/local/characters/:id', requireDmPin, (req, res) => {
+  try {
+    const out = characterStore.deleteCharacter(req.params.id);
+    if (!out.ok) return res.status(404).json({ error: out.error });
+    campaignRoutes.addCombatLogEntry(`🗑️ ลบตัวละคร ${out.removed.name} ออกจากแคมเปญ`);
+    if (global.io) global.io.emit('campaign_update', campaignRoutes.getLatestState());
+    res.json({ success: true });
+  } catch (e) {
+    res.status(500).json({ error: 'ลบตัวละครไม่สำเร็จ: ' + e.message });
+  }
+});
+
+app.get('/api/local/export', (req, res) => {
+  res.setHeader('Content-Disposition', 'attachment; filename="dnd-party-backup.json"');
+  res.json(characterStore.getCharacters());
 });
 
 // === Phase 3: Short Rest & Long Rest APIs (DM PIN protected for Long Rest) ===

@@ -11,6 +11,7 @@
  */
 const fs = require('fs');
 const path = require('path');
+const rules5e = require('./rules5e');
 
 const DATA_DIR = path.join(__dirname, '..', 'data');
 const BACKUP_DIR = path.join(DATA_DIR, 'backups');
@@ -245,6 +246,62 @@ function toggleCondition(charId, condName) {
   return { char: c };
 }
 
+// Phase 4: Create / Update / Delete / Level-Up Local 5e Character
+function upsertCharacter(charInput) {
+  const existingIdx = charInput.id
+    ? localCharacters.findIndex(c => String(c.id) === String(charInput.id))
+    : -1;
+  const prev = existingIdx >= 0 ? localCharacters[existingIdx] : null;
+  const built = rules5e.recalculateCharacter(charInput, prev);
+  if (existingIdx >= 0) {
+    localCharacters[existingIdx] = built;
+  } else {
+    localCharacters.push(built);
+  }
+  saveCharacters(true);
+  return { ok: true, character: built, created: existingIdx < 0 };
+}
+
+function deleteCharacter(charId) {
+  const idx = localCharacters.findIndex(c => String(c.id) === String(charId));
+  if (idx < 0) return { ok: false, error: 'ไม่พบตัวละครนี้' };
+  const [removed] = localCharacters.splice(idx, 1);
+  saveCharacters(true);
+  return { ok: true, removed };
+}
+
+function levelUpCharacter(charId, { className, hpGain } = {}) {
+  const idx = localCharacters.findIndex(c => String(c.id) === String(charId));
+  if (idx < 0) return { ok: false, error: 'ไม่พบตัวละครนี้' };
+  const prev = localCharacters[idx];
+  const classes = Array.isArray(prev.classes) && prev.classes.length > 0
+    ? prev.classes.map(c => ({ ...c }))
+    : [{ name: prev.class || 'Fighter', level: prev.level || 1, subclass: prev.subclass || '' }];
+
+  const targetName = String(className || classes[0].name).trim();
+  const targetCls = classes.find(c => c.name.toLowerCase() === targetName.toLowerCase());
+  if (targetCls) {
+    targetCls.level = Math.min(20, (parseInt(targetCls.level, 10) || 1) + 1);
+  } else {
+    classes.push({ name: targetName, level: 1, subclass: '' });
+  }
+
+  const def = rules5e.CLASSES_5E[targetName] || { hitDie: 8 };
+  const conMod = rules5e.getMod(prev.abilityScores?.constitution ?? 10);
+  const defaultGain = Math.max(1, (Math.floor(def.hitDie / 2) + 1) + conMod);
+  const addHp = Number.isFinite(Number(hpGain)) ? Math.max(1, parseInt(hpGain, 10)) : defaultGain;
+
+  const updated = rules5e.recalculateCharacter({
+    ...prev,
+    classes,
+    maxHp: (Number(prev.maxHp) || 10) + addHp,
+    hp: (Number(prev.hp) || 0) + addHp
+  }, prev);
+  localCharacters[idx] = updated;
+  saveCharacters(true);
+  return { ok: true, character: updated, hpGain: addHp };
+}
+
 loadFromDisk();
 
 module.exports = {
@@ -261,5 +318,8 @@ module.exports = {
   toggleClassResource,
   updateDeathSaves,
   toggleCondition,
+  upsertCharacter,
+  deleteCharacter,
+  levelUpCharacter,
   saveCharacters
 };

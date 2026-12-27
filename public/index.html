@@ -52,6 +52,7 @@
         <button id="local-mode-btn" onclick="openLocalModeModal()" class="btn px-3 py-2 text-xs font-bold inline-flex items-center gap-1.5" style="border-color:#059669; color:#047857;" title="สลับโหมด Local 5e (อิสระจาก D&D Beyond), นำเข้าตัวละครจาก DDB 1 คลิก, และตั้ง DM PIN"><span class="ico-wrap" data-ico="shield" data-ico-size="14"></span> <span id="local-mode-label">DDB LIVE</span></button>
         <button id="short-rest-btn" onclick="openShortRestModal()" class="btn px-2.5 py-2 text-xs font-bold inline-flex items-center gap-1" style="border-color:#d97706; color:#b45309;" title="Short Rest: ฟื้น ⌊MaxHP/2⌋ + Song of Rest + สกิล Short Rest + Arcane Recovery"><span class="ico-wrap" data-ico="flame" data-ico-size="13"></span> Short Rest</button>
         <button id="long-rest-btn" onclick="triggerPartyLongRest()" class="btn px-2.5 py-2 text-xs font-bold inline-flex items-center gap-1" style="border-color:#6366f1; color:#4f46e5;" title="Long Rest ทั้งปาร์ตี้ (ล็อก DM PIN): ฟื้น HP, Spell Slots และสกิลทั้งหมดเต็ม 100%"><span class="ico-wrap" data-ico="moon" data-ico-size="13"></span> Long Rest</button>
+        <button onclick="window.CharBuilder && window.CharBuilder.open()" class="btn px-2.5 py-2 text-xs font-bold inline-flex items-center gap-1" style="border-color:#7c3aed; color:#6d28d9;" title="สร้างตัวละคร D&D 5e ใหม่ (ครบ 13 คลาส · 2014 & 2024 ไม่กั๊ก)"><span class="ico-wrap" data-ico="sparkle" data-ico-size="13"></span> + สร้างตัวละคร</button>
         <button onclick="openMapViewer()" class="btn px-3 py-2 text-xs inline-flex items-center gap-1.5" title="เปิดดูแผนที่แคมเปญแบบชัดเต็มจอ"><span class="ico-wrap" data-ico="map" data-ico-size="14"></span> Maps</button>
         <button onclick="copyObsOverlayLink()" class="btn px-3 py-2 text-xs inline-flex items-center gap-1.5" title="คัดลอกลิงก์ OBS Dice & 3D Alert Overlay"><span class="ico-wrap" data-ico="broadcast" data-ico-size="14"></span> OBS เต๋า</button>
         <button onclick="copyPartyHudLink()" class="btn px-3 py-2 text-xs inline-flex items-center gap-1.5" title="คัดลอกลิงก์ OBS Party HUD (มุมซ้ายล่างแบบย่อ)"><span class="ico-wrap" data-ico="users" data-ico-size="14"></span> OBS ปาร์ตี้</button>
@@ -482,6 +483,7 @@
     </div>
   </div>
 
+  <script src="/js/character-builder.js"></script>
   <script src="/js/app.js"></script>
 </body>
 </html>

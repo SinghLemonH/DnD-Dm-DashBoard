@@ -4524,9 +4524,10 @@ const socket = io();
 
             <div class="flex items-center gap-2 mb-4">
                 <button onclick="openActionSheetModal('${char.id}')" class="btn btn-arcane px-2.5 py-1 text-[11px] inline-flex items-center gap-1" title="ดู Action / Bonus Action / Reaction และไอเท็มที่ใช้ได้">${dndIco('book', 12)} Actions</button>
-                <button onclick='openStatModal("savingThrows", ${JSON.stringify(char).replace(/'/g, "&apos;")})' class="card-icon-btn" title="Saving Throws">${dndIco('shield', 15)}</button>
-                <button onclick='openStatModal("abilityChecks", ${JSON.stringify(char).replace(/'/g, "&apos;")})' class="card-icon-btn" title="Ability Checks">${dndIco('target', 15)}</button>
+                <button onclick='openStatModal("savingThrows", ${JSON.stringify(char).replace(/'/g, "&apos;")})' class="card-icon-btn" title="Saving Throws (คลิกทอยได้)">${dndIco('shield', 15)}</button>
+                <button onclick='openStatModal("abilityChecks", ${JSON.stringify(char).replace(/'/g, "&apos;")})' class="card-icon-btn" title="Ability Checks (คลิกทอยได้)">${dndIco('target', 15)}</button>
                 <button onclick='openOriginSidebar(${JSON.stringify(char).replace(/'/g, "&apos;")})' class="card-icon-btn" title="Where are you from">${dndIco('scroll', 15)}</button>
+                ${window.__dataMode === 'local' ? `<button onclick="window.CharBuilder && window.CharBuilder.open('${char.id}')" class="card-icon-btn ml-auto" title="แก้ไขชีทตัวละคร / Level Up / เวท / ไอเท็ม">${dndIco('edit', 14)}</button>` : ''}
             </div>
 
             <div class="flex justify-between items-end mb-1.5">
