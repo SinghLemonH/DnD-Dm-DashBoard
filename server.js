@@ -309,7 +309,7 @@ app.post('/api/local/short-rest', (req, res) => {
     const out = restEngine.performShortRest({ charIds, includeSongOfRest: !!includeSongOfRest, arcaneRecoveryPlan });
     if (!out.ok) return res.status(400).json({ error: out.error });
 
-    const bonusTxt = out.songOfRestRoll ? ` + Song of Rest (+${out.songOfRestRoll.value} HP จาก 1d${out.songOfRestRoll.dieSides})` : '';
+    const bonusTxt = out.songOfRestRoll ? ' (Song of Rest)' : '';
     campaignRoutes.addCombatLogEntry(`🏕️ Short Rest สำเร็จ (${out.summaries.length} ตัวละคร · ฟื้น ⌊MaxHP/2⌋${bonusTxt})`);
 
     // รีเซ็ต Xin Zhao E / R ในห้องด้วย (1/Short Rest)

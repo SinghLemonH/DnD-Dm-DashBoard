@@ -43,9 +43,8 @@ function performShortRest({ charIds = null, includeSongOfRest = false, arcaneRec
 
   let songOfRestRoll = null;
   if (includeSongOfRest) {
-    const dieSides = getPartySongOfRestDie(allChars) || 6;
-    const r = quantumRng.rollSingleDie(dieSides);
-    songOfRestRoll = { dieSides, value: r.value, source: r.source };
+    // Song of Rest = Short Rest (plays 3D Campfire & Lullaby; HP heals via MaxHP/2 + CurrentHP)
+    songOfRestRoll = { triggered: true };
   }
 
   const summaries = [];
@@ -55,8 +54,7 @@ function performShortRest({ charIds = null, includeSongOfRest = false, arcaneRec
     const oldHp = Number(c.hp) || 0;
     const maxHp = Math.max(1, Number(c.maxHp) || 1);
     const baseHeal = Math.floor(maxHp / 2);
-    const extraHeal = songOfRestRoll ? songOfRestRoll.value : 0;
-    c.hp = Math.min(maxHp, oldHp + baseHeal + extraHeal);
+    c.hp = Math.min(maxHp, oldHp + baseHeal);
     if (oldHp <= 0 && c.hp > 0 && c.deathSaves) {
       c.deathSaves.success = 0;
       c.deathSaves.fail = 0;

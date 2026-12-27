@@ -162,7 +162,7 @@
       ],
       specials: [
         { name: 'Jack of All Trades', tag: 'Passive', desc: 'บวกครึ่ง Proficiency ให้ Skill Check ที่ไม่ได้ชำนาญทุกอย่าง (รวมถึงการทอย Initiative ด้วย!)' },
-        { name: 'Song of Rest', tag: 'Active · Short Rest', desc: 'ร้องเพลงหรือบรรเลงดนตรีระหว่าง Short Rest เพื่อช่วยให้ตัวเองและเพื่อนที่ใช้ Hit Dice ฟื้น HP เพิ่มอีก 1d6' }
+        { name: 'Song of Rest', tag: 'Active · Short Rest', desc: 'บรรเลงบทเพลงพักผ่อน = Short Rest ให้ปาร์ตี้ฟื้น HP (⌊MaxHP/2⌋ + Current HP) และฟื้นสกิล Short Rest ทั้งหมด' }
       ]
     },
     {
