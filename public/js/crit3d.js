@@ -3518,7 +3518,7 @@
     document.getElementById('crit-subtitle').textContent = `${charName} · ศึกษาคัมภีร์ฟื้นพลังเวท`;
     document.getElementById('crit-formula').textContent = isRestore
       ? `รีเซ็ตสิทธิ์ Arcane Recovery พร้อมใช้งาน`
-      : `เปิดคัมภีร์ฟื้นฟูช่องเวทระหว่าง Short Rest (รวมสูงสุด ${maxSlotLevels} Lv.)`;
+      : `เปิดคัมภีร์ฟื้นฟูช่องเวทระหว่าง Short Rest (เลือกฟื้นได้ถึง Lv.${maxSlotLevels})`;
 
     const start = performance.now();
     function tick(now) {
@@ -4472,9 +4472,9 @@
 
     const stage = document.getElementById('crit-alert-stage');
     stage.className = 'active mode-school-abjuration';
-    document.getElementById('crit-title').textContent = `SONG OF REST · +1d${dieSides} HP`;
+    document.getElementById('crit-title').textContent = `SONG OF REST · SHORT REST`;
     document.getElementById('crit-subtitle').textContent = `${charName} · บทเพลงพักผ่อนริมกองไฟ`;
-    document.getElementById('crit-formula').textContent = `เพื่อนที่จ่าย Hit Dice ระหว่าง Short Rest ได้รับ HP ฟื้นฟูเพิ่ม +1d${dieSides}!`;
+    document.getElementById('crit-formula').textContent = `ฟื้นฟูพลังชีวิตทั้งปาร์ตี้ (Current HP + ⌊MaxHP / 2⌋) และรีเซ็ตสกิล Short Rest!`;
 
     const start = performance.now();
     function tick(now) {

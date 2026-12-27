@@ -1710,7 +1710,6 @@ const socket = io();
           state: getFateDice(charId),
           event: { kind: 'song_of_rest', value: sides, remaining: 1, max: 1 }
         });
-        socket.emit('roll_dice', { roller: charName, sides, count: 1, modifier: 0, label: `Song of Rest (+1d${sides} HP)` });
       } else if (window.Crit3D && window.Crit3D.showSongOfRest3D) {
         window.Crit3D.showSongOfRest3D({ charName, dieSides: sides, soundEnabled: isSoundEnabled() });
       }
@@ -1808,11 +1807,10 @@ const socket = io();
       }
 
       if (clsRes && clsRes.songOfRest) {
-        const sr = clsRes.songOfRest;
         html += `
-          <div class="fate-box mb-3 px-2.5 py-2 flex items-center justify-between gap-2" style="border-color:#d97706;" title="Song of Rest (อิงเลเวล Bard จาก D&D Beyond · เพื่อนที่จ่าย Hit Dice ระหว่าง Short Rest ได้ HP เพิ่ม +1d${sr.dieSides})">
-            <span class="text-[10px] uppercase font-bold tracking-wider inline-flex items-center gap-1" style="color:#b45309;">${dndIco('flame', 12)} SONG OF REST · +1d${sr.dieSides}</span>
-            <button type="button" onclick="triggerSongOfRest('${id}', ${sr.dieSides})" class="btn-ghost text-[10px] px-2 py-0.5" style="color:#b45309;border-color:rgba(217,119,6,0.45);" title="บรรเลง Song of Rest (ทอย 1d${sr.dieSides} + อนิเมชั่นกองไฟ 3D ทั้งเว็บและ OBS)">บรรเลง +1d${sr.dieSides}</button>
+          <div class="fate-box mb-3 px-2.5 py-2 flex items-center justify-between gap-2" style="border-color:#d97706;" title="Song of Rest = Short Rest: บรรเลงบทเพลงพักผ่อนให้ปาร์ตี้ฟื้น HP (⌊MaxHP/2⌋ + Current HP) และฟื้นสกิล Short Rest">
+            <span class="text-[10px] uppercase font-bold tracking-wider inline-flex items-center gap-1" style="color:#b45309;">${dndIco('flame', 12)} SONG OF REST · SHORT REST</span>
+            <button type="button" onclick="triggerSongOfRest('${id}', 6)" class="btn-ghost text-[10px] px-2 py-0.5" style="color:#b45309;border-color:rgba(217,119,6,0.45);" title="บรรเลง Song of Rest (Short Rest + อนิเมชั่นกองไฟ 3D ทั้งเว็บและ OBS)">บรรเลงพักสั้น</button>
           </div>`;
       }
 
