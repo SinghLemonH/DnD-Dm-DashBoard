@@ -893,12 +893,29 @@
     }
 
     const isNormal = mode === 'normal';
+    const SKIN_PALETTES = {
+      dragonfire: { body: 0xb91c1c, emissive: 0x7f1d1d, edge: 0xfbbf24, text: '#fef3c7', metalness: 0.72, roughness: 0.22 },
+      tiamat:     { body: 0x581c87, emissive: 0x991b1b, edge: 0xfde047, text: '#fef9c3', metalness: 0.78, roughness: 0.18 },
+      arcane:     { body: 0x312e81, emissive: 0x4338ca, edge: 0x93c5fd, text: '#e0e7ff', metalness: 0.7, roughness: 0.2 },
+      obsidian:   { body: 0x18181b, emissive: 0x27272a, edge: 0xf59e0b, text: '#fef08a', metalness: 0.88, roughness: 0.16 },
+      emerald:    { body: 0x065f46, emissive: 0x047857, edge: 0x6ee7b7, text: '#d1fae5', metalness: 0.68, roughness: 0.22 },
+      bloodruby:  { body: 0x881337, emissive: 0x9f1239, edge: 0xfda4af, text: '#ffe4e6', metalness: 0.74, roughness: 0.18 },
+      frost:      { body: 0x0369a1, emissive: 0x0284c7, edge: 0xbae6fd, text: '#f0f9ff', metalness: 0.65, roughness: 0.15 },
+      ivory:      { body: 0xe7d8b9, emissive: 0x785a28, edge: 0x7c2d12, text: '#2b1a0e', metalness: 0.3, roughness: 0.34 }
+    };
+    let activeSkinKey = 'dragonfire';
+    try {
+      const saved = (typeof window !== 'undefined' && window.__diceSkin) || localStorage.getItem('dm-dashboard-dice-skin');
+      if (saved && SKIN_PALETTES[saved]) activeSkinKey = saved;
+    } catch (e) {}
+    const skinPal = SKIN_PALETTES[activeSkinKey] || SKIN_PALETTES.dragonfire;
+
     const palettes = {
-      normal:   { body: 0x3b2615, edge: 0xf2be42, text: '#fff8e1', defaultTitle: `d${sides} ROLL · ${total}` },
-      fumble:   { body: 0x5c1111, edge: 0xff5a5a, text: '#ffcccc', defaultTitle: 'CRITICAL FAIL · NAT 1' },
-      champion: { body: 0x8f2414, edge: 0xffcc4d, text: '#ffe699', defaultTitle: '⚔️ CHAMPION CRIT · 19!' },
-      maxroll:  { body: 0x124e78, edge: 0x73dbff, text: '#e3f7ff', defaultTitle: `🔥 MAX ROLL · d${sides}!` },
-      crit:     { body: 0xb87e14, edge: 0xfff0a6, text: '#fff7d6', defaultTitle: '✦ CRITICAL HIT · NAT 20 ✦' }
+      normal:   { body: skinPal.body, emissive: skinPal.emissive, edge: skinPal.edge, text: skinPal.text, metalness: skinPal.metalness, roughness: skinPal.roughness, defaultTitle: `d${sides} ROLL · ${total}` },
+      fumble:   { body: 0x5c1111, emissive: 0x7f1d1d, edge: 0xff5a5a, text: '#ffcccc', metalness: 0.68, roughness: 0.24, defaultTitle: 'CRITICAL FAIL · NAT 1' },
+      champion: { body: 0x8f2414, emissive: 0x991b1b, edge: 0xffcc4d, text: '#ffe699', metalness: 0.75, roughness: 0.2, defaultTitle: '⚔️ CHAMPION CRIT · 19!' },
+      maxroll:  { body: 0x124e78, emissive: 0x0369a1, edge: 0x73dbff, text: '#e3f7ff', metalness: 0.72, roughness: 0.2, defaultTitle: `🔥 MAX ROLL · d${sides}!` },
+      crit:     { body: 0xb87e14, emissive: 0x92400e, edge: 0xfff0a6, text: '#fff7d6', metalness: 0.82, roughness: 0.18, defaultTitle: '✦ CRITICAL HIT · NAT 20 ✦' }
     };
     const palette = palettes[mode] || palettes.crit;
 
@@ -907,8 +924,10 @@
     const geo = buildGeometryForSides(sides);
     const mat = new THREE.MeshStandardMaterial({
       color: palette.body,
-      roughness: 0.24,
-      metalness: 0.62,
+      emissive: palette.emissive || 0x000000,
+      emissiveIntensity: 0.35,
+      roughness: palette.roughness ?? 0.24,
+      metalness: palette.metalness ?? 0.65,
       flatShading: true
     });
     const mesh = new THREE.Mesh(geo, mat);

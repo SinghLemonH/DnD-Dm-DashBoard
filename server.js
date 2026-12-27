@@ -10,6 +10,7 @@ const crypto = require('crypto'); // ใช้ CSPRNG (crypto.randomInt) เพ�
 const campaignRoutes = require('./routes/campaign');
 const characterRoutes = require('./routes/character');
 const quantumRng = require('./services/quantumRng');
+const characterStore = require('./services/characterStore');
 const axios = require('axios');
 
 const app = express();
@@ -93,12 +94,12 @@ app.post('/api/translate-th', async (req, res) => {
   }
 });
 
-// Optional DM PIN guard (ตั้งค่า DM_PIN ใน Environment ของ Render เพื่อล็อกปุ่ม API / Load Campaign)
+// Optional DM PIN guard (ตั้งค่าในหน้าเว็บ หรือ DM_PIN ใน .env เพื่อล็อกปุ่มสำคัญของ DM)
 function requireDmPin(req, res, next) {
-  const configuredPin = (process.env.DM_PIN || '').trim();
+  const configuredPin = characterStore.getEffectiveDmPin();
   if (!configuredPin) return next();
   const provided = String(req.headers['x-dm-pin'] || req.body?.pin || '').trim();
-  if (provided !== configuredPin) {
+  if (!characterStore.verifyDmPin(provided)) {
     return res.status(403).json({ error: 'ต้องใส่ DM PIN ให้ถูกต้องก่อนดำเนินการนี้', requiresPin: true });
   }
   return next();
@@ -249,6 +250,52 @@ app.post('/api/campaign/load', requireDmPin, async (req, res) => {
 
 app.get('/api/campaign/current', (req, res) => {
   res.json({ campaignId: process.env.CAMPAIGN_ID || '' });
+});
+
+// ============================================================
+// 🛡️ Local 5e Standalone Store API, 1-Click DDB Importer & DM PIN (Phase 2)
+// ============================================================
+app.get('/api/local/status', (req, res) => {
+  res.json({
+    mode: characterStore.getMode(),
+    localCount: characterStore.getCharacters().length,
+    hasDmPin: !!characterStore.getEffectiveDmPin()
+  });
+});
+
+app.post('/api/local/pin', requireDmPin, (req, res) => {
+  const newPin = String(req.body?.newPin || '').trim();
+  const out = characterStore.setDmPin(newPin);
+  if (global.io) global.io.emit('campaign_update', campaignRoutes.getLatestState());
+  res.json({ success: true, ...out });
+});
+
+app.post('/api/local/import-ddb', requireDmPin, async (req, res) => {
+  try {
+    let sourceChars = campaignRoutes.getDdbCharacters();
+    if (!sourceChars || sourceChars.length === 0) {
+      await campaignRoutes.pollOnce(true).catch(() => {});
+      sourceChars = campaignRoutes.getDdbCharacters();
+    }
+    const result = characterStore.importFromDdbCharacters(sourceChars);
+    if (!result.ok) return res.status(400).json({ error: result.error });
+    characterStore.setMode('local');
+    campaignRoutes.addCombatLogEntry(`📥 นำเข้าตัวละคร ${result.count} ตัวจาก D&D Beyond เข้าสู่โหมด Local 5e เรียบร้อย!`);
+    if (global.io) global.io.emit('campaign_update', campaignRoutes.getLatestState());
+    res.json({ success: true, count: result.count, mode: 'local' });
+  } catch (e) {
+    res.status(500).json({ error: 'นำเข้าไม่สำเร็จ: ' + e.message });
+  }
+});
+
+app.post('/api/local/mode', requireDmPin, (req, res) => {
+  const targetMode = req.body?.mode === 'local' ? 'local' : 'ddb';
+  if (targetMode === 'local' && characterStore.getCharacters().length === 0) {
+    return res.status(400).json({ error: 'ยังไม่มีตัวละครในโหมด Local กรุณากด "นำเข้าจาก D&D Beyond" ก่อน' });
+  }
+  characterStore.setMode(targetMode);
+  if (global.io) global.io.emit('campaign_update', campaignRoutes.getLatestState());
+  res.json({ success: true, mode: targetMode });
 });
 
 app.use('/api/character', characterRoutes.router);
@@ -980,6 +1027,139 @@ io.on('connection', (socket) => {
       io.to(room).emit('familiar_init', map);
     } catch (e) {
       console.error('Error handling familiar_update:', e.message);
+    }
+  });
+
+  // ============================================================
+  // ⚔️ Local 5e Interactive Mutations (HP, Spell Slots, Class Resources, Death Saves, Conditions)
+  // ============================================================
+  socket.on('local_hp_update', (payload) => {
+    try {
+      const room = socket.data.room;
+      if (!room || !payload || !payload.charId) return;
+      if (characterStore.getMode() !== 'local') return;
+      const res = characterStore.updateHp(payload.charId, payload);
+      if (!res) return;
+      const diff = res.newHp - res.oldHp;
+      if (diff !== 0) {
+        campaignRoutes.addCombatLogEntry(diff < 0
+          ? `🩸 ${res.char.name} took ${Math.abs(diff)} damage (${res.newHp}/${res.char.maxHp} HP)`
+          : `💚 ${res.char.name} healed ${diff} HP (${res.newHp}/${res.char.maxHp} HP)`);
+      }
+      io.emit('campaign_update', campaignRoutes.getLatestState());
+    } catch (e) {
+      console.error('Error handling local_hp_update:', e.message);
+    }
+  });
+
+  socket.on('local_spell_slot_toggle', (payload) => {
+    try {
+      const room = socket.data.room;
+      if (!room || !payload || !payload.charId) return;
+      if (characterStore.getMode() !== 'local') return;
+      const res = characterStore.toggleSpellSlot(payload.charId, payload.level, payload.pipIndex);
+      if (!res) return;
+      if (res.isSpending) {
+        campaignRoutes.addCombatLogEntry(`✨ ${res.char.name} cast a Level ${res.level} Spell (${res.remaining}/${res.max} left)`);
+        io.to(room).emit('spell_cast', {
+          id: `spell-${Date.now()}-${res.char.id}-${res.level}`,
+          charId: res.char.id,
+          charName: res.char.name,
+          className: res.char.class || '',
+          level: res.level,
+          remaining: res.remaining,
+          max: res.max
+        });
+      } else {
+        campaignRoutes.addCombatLogEntry(`💧 ${res.char.name} restored Level ${res.level} Spell Slot (${res.remaining}/${res.max})`);
+        io.to(room).emit('spell_restore', {
+          id: `mana-${Date.now()}-${res.char.id}`,
+          charId: res.char.id,
+          charName: res.char.name,
+          totalRestored: 1,
+          levelsRestored: [res.level]
+        });
+      }
+      io.emit('campaign_update', campaignRoutes.getLatestState());
+    } catch (e) {
+      console.error('Error handling local_spell_slot_toggle:', e.message);
+    }
+  });
+
+  socket.on('local_class_res_toggle', (payload) => {
+    try {
+      const room = socket.data.room;
+      if (!room || !payload || !payload.charId || !payload.resKey) return;
+      if (characterStore.getMode() !== 'local') return;
+      const res = characterStore.toggleClassResource(payload.charId, payload.resKey, payload.pipIndex);
+      if (!res) return;
+      const c = res.char;
+      const k = res.resKey;
+
+      if (k === 'rage') {
+        campaignRoutes.addCombatLogEntry(res.isSpending
+          ? `🔥 ${c.name} entered RAGE! (${res.remaining}/${res.max} left)`
+          : `🌿 ${c.name} restored Rage (${res.remaining}/${res.max})`);
+        io.to(room).emit('rage_update', {
+          charId: String(c.id), charName: c.name, used: res.used, max: res.max,
+          remaining: res.remaining, active: res.isSpending, action: res.isSpending ? 'rage' : 'restore'
+        });
+      } else if (k === 'actionSurge' || k === 'secondWind') {
+        const skill = k === 'actionSurge' ? 'action_surge' : 'second_wind';
+        campaignRoutes.addCombatLogEntry(res.isSpending
+          ? `⚡ ${c.name} used ${k === 'actionSurge' ? 'ACTION SURGE' : 'SECOND WIND'}! (${res.remaining}/${res.max} left)`
+          : `✨ ${c.name} restored ${k === 'actionSurge' ? 'Action Surge' : 'Second Wind'}`);
+        io.to(room).emit('fighter_skill', {
+          charId: String(c.id), charName: c.name, skill,
+          action: res.isSpending ? 'use' : 'restore', remaining: res.remaining, max: res.max
+        });
+      } else {
+        const kindMap = {
+          sorceryPoints: res.isSpending ? 'sorcery' : 'sorcery_restore',
+          arcaneRecovery: res.isSpending ? 'arcane_recovery' : 'arcane_recovery_restore',
+          bardicInspiration: res.isSpending ? 'inspiration' : 'inspiration_restore',
+          channelDivinity: res.isSpending ? 'channel_divinity' : 'channel_divinity_restore'
+        };
+        const valMap = {
+          arcaneRecovery: c.ddbClassResources?.arcaneRecovery?.maxSlotLevels || 3,
+          bardicInspiration: c.ddbClassResources?.bardicInspiration?.dieSides || 8,
+          channelDivinity: c.ddbClassResources?.channelDivinity?.healPool || 25
+        };
+        const evKind = kindMap[k];
+        if (evKind) {
+          io.to(room).emit('fate_dice_event', {
+            charId: String(c.id), charName: c.name, kind: evKind,
+            value: valMap[k] || null, remaining: res.remaining, max: res.max
+          });
+        }
+      }
+      io.emit('campaign_update', campaignRoutes.getLatestState());
+    } catch (e) {
+      console.error('Error handling local_class_res_toggle:', e.message);
+    }
+  });
+
+  socket.on('local_death_save_update', (payload) => {
+    try {
+      const room = socket.data.room;
+      if (!room || !payload || !payload.charId) return;
+      if (characterStore.getMode() !== 'local') return;
+      const res = characterStore.updateDeathSaves(payload.charId, payload);
+      if (res) io.emit('campaign_update', campaignRoutes.getLatestState());
+    } catch (e) {
+      console.error('Error handling local_death_save_update:', e.message);
+    }
+  });
+
+  socket.on('local_condition_toggle', (payload) => {
+    try {
+      const room = socket.data.room;
+      if (!room || !payload || !payload.charId || !payload.condition) return;
+      if (characterStore.getMode() !== 'local') return;
+      const res = characterStore.toggleCondition(payload.charId, payload.condition);
+      if (res) io.emit('campaign_update', campaignRoutes.getLatestState());
+    } catch (e) {
+      console.error('Error handling local_condition_toggle:', e.message);
     }
   });
 

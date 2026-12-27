@@ -1,6 +1,7 @@
 const express = require('express');
 const axios = require('axios');
 const characterModule = require('./character');
+const characterStore = require('../services/characterStore');
 const router = express.Router();
 
 let cachedCampaignState = [];
@@ -32,10 +33,16 @@ async function fetchCampaignCharacterIds(campaignId) {
 }
 
 function getLatestState() {
+  const mode = characterStore.getMode();
+  const localChars = characterStore.getCharacters();
+  const useLocal = mode === 'local' && localChars.length > 0;
   return {
-    characters: cachedCampaignState,
+    characters: useLocal ? localChars : cachedCampaignState,
     partyInventory: cachedPartyInventory,
-    combatLog: combatLog
+    combatLog: combatLog,
+    dataMode: useLocal ? 'local' : 'ddb',
+    localCount: localChars.length,
+    hasDmPin: !!characterStore.getEffectiveDmPin()
   };
 }
 
@@ -292,7 +299,11 @@ function addCombatLogEntry(text) {
   combatLog.push({ id: logIdCounter++, round: timeString, text: text });
 }
 
-async function pollOnce() {
+async function pollOnce(forceDdb = false) {
+  // เมื่ออยู่ในโหมด Local 5e Standalone ไม่ต้องยิง D&D Beyond API ให้เปลืองแบนด์วิดท์/เสี่ยง 403
+  if (!forceDdb && characterStore.getMode() === 'local' && characterStore.getCharacters().length > 0) {
+    return { updated: 0, skipped: 'local_mode' };
+  }
   let idsString = (process.env.CHARACTER_IDS || '').trim();
   if ((!idsString || idsString === '-') && /^\d+$/.test((process.env.CAMPAIGN_ID || '').trim()) && process.env.DDB_COOKIE) {
     try {
@@ -385,4 +396,12 @@ router.post('/sync-now', async (req, res) => {
   }
 });
 
-module.exports = { router, startPolling, getLatestState, fetchCampaignCharacterIds, pollOnce };
+module.exports = {
+  router,
+  startPolling,
+  getLatestState,
+  fetchCampaignCharacterIds,
+  pollOnce,
+  addCombatLogEntry,
+  getDdbCharacters: () => cachedCampaignState
+};

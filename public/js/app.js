@@ -1745,15 +1745,17 @@ const socket = io();
         const sp = clsRes.sorceryPoints;
         const usedSp = Math.max(0, Number(sp.used) || 0);
         const remSp = Math.max(0, sp.max - usedSp);
+        const isLocal = window.__dataMode === 'local';
         const spPips = Array.from({ length: sp.max }, (_, i) => {
           const isUsed = i >= remSp;
-          return `<span class="cls-res-pip sorc-pip ${isUsed ? 'is-used' : ''}" style="cursor:default;" title="ซิงค์สดจาก D&D Beyond (${remSp}/${sp.max})">${dndIco('flame', 13)}</span>`;
+          const clickAttr = isLocal ? `onclick="localToggleClassRes('${id}', 'sorceryPoints', ${i})"` : '';
+          return `<span ${clickAttr} class="cls-res-pip sorc-pip ${isUsed ? 'is-used' : ''}" style="cursor:${isLocal ? 'pointer' : 'default'};" title="${isLocal ? (isUsed ? 'คลิกเพื่อคืน 1 Sorcery Point' : 'คลิกเพื่อจ่าย 1 Sorcery Point') : `ซิงค์สดจาก D&D Beyond (${remSp}/${sp.max})`}">${dndIco('flame', 13)}</span>`;
         }).join('');
         html += `
           <div class="fate-box mb-3 p-2.5" style="border-color:#ea580c;">
             <div class="flex items-center justify-between gap-1 mb-1.5">
               <span class="text-[10px] uppercase font-bold tracking-wider inline-flex items-center gap-1" style="color:#c2410c;">${dndIco('flame', 12)} SORCERY POINTS (${remSp}/${sp.max})</span>
-              <span class="text-[9px] font-bold uppercase px-1.5 py-0.5 rounded" style="background:rgba(234,88,12,0.12);color:#c2410c;">LIVE DDB</span>
+              <span class="text-[9px] font-bold uppercase px-1.5 py-0.5 rounded" style="background:rgba(234,88,12,0.12);color:#c2410c;">${isLocal ? 'LOCAL 5e' : 'LIVE DDB'}</span>
             </div>
             <div class="flex flex-wrap items-center gap-1.5">${spPips}<span class="text-[9.5px] ml-auto" style="color:var(--ink-dim);">Long Rest</span></div>
           </div>`;
@@ -1763,10 +1765,12 @@ const socket = io();
         const ar = clsRes.arcaneRecovery;
         const usedAr = Math.max(0, Number(ar.used) || 0);
         const isReady = usedAr === 0;
+        const isLocal = window.__dataMode === 'local';
+        const clickAttr = isLocal ? `onclick="localToggleClassRes('${id}', 'arcaneRecovery', 0)"` : '';
         html += `
-          <div class="fate-box mb-3 px-2.5 py-2 flex items-center justify-between gap-2" style="border-color:${isReady ? '#0284c7' : 'var(--border)'};" title="Arcane Recovery (Live D&D Beyond · ฟื้นช่องเวทรวมสูงสุด ${ar.maxSlotLevels} Lv. ระหว่าง Short Rest)">
+          <div class="fate-box mb-3 px-2.5 py-2 flex items-center justify-between gap-2" style="border-color:${isReady ? '#0284c7' : 'var(--border)'};" title="Arcane Recovery (${isLocal ? 'คลิกเพื่อใช้/คืน' : 'Live D&D Beyond'})">
             <span class="text-[10px] uppercase font-bold tracking-wider inline-flex items-center gap-1" style="color:${isReady ? '#0369a1' : 'var(--ink-dim)'};">${dndIco('sparkle', 12)} ARCANE RECOVERY</span>
-            <span class="text-[10px] font-bold px-2 py-0.5 rounded-full inline-flex items-center gap-1" style="${isReady ? 'background:rgba(2,132,199,0.16);color:#0369a1;border:1px solid #0284c7;' : 'background:var(--bg-inset);color:var(--ink-dim);border:1px solid var(--border);opacity:0.75;'}">
+            <span ${clickAttr} class="text-[10px] font-bold px-2 py-0.5 rounded-full inline-flex items-center gap-1" style="cursor:${isLocal ? 'pointer' : 'default'}; ${isReady ? 'background:rgba(2,132,199,0.16);color:#0369a1;border:1px solid #0284c7;' : 'background:var(--bg-inset);color:var(--ink-dim);border:1px solid var(--border);opacity:0.75;'}">
               <span style="width:6px;height:6px;border-radius:50%;background:${isReady ? '#0ea5e9' : '#9ca3af'};"></span>${isReady ? 'พร้อมใช้' : 'ใช้แล้ว'}
             </span>
           </div>`;
@@ -1777,13 +1781,15 @@ const socket = io();
         const usedCd = Math.max(0, Number(cd.used) || 0);
         const remCd = Math.max(0, cd.max - usedCd);
         const isReady = remCd > 0;
+        const isLocal = window.__dataMode === 'local';
+        const clickAttr = isLocal ? `onclick="localToggleClassRes('${id}', 'channelDivinity', 0)"` : '';
         html += `
-          <div class="fate-box mb-3 px-2.5 py-2 flex items-center justify-between gap-2" style="border-color:${isReady ? '#059669' : 'var(--border)'};" title="Channel Divinity: Preserve Life (Live D&D Beyond · แจกฮีลรวม ${cd.healPool} HP ในระยะ 30 ฟุต · Short Rest)">
+          <div class="fate-box mb-3 px-2.5 py-2 flex items-center justify-between gap-2" style="border-color:${isReady ? '#059669' : 'var(--border)'};" title="Channel Divinity: Preserve Life (${isLocal ? 'คลิกเพื่อใช้/คืน' : 'Live D&D Beyond'} · แจกฮีลรวม ${cd.healPool} HP)">
             <div class="min-w-0">
               <div class="text-[10px] uppercase font-bold tracking-wider inline-flex items-center gap-1" style="color:${isReady ? '#047857' : 'var(--ink-dim)'};">${dndIco('heart', 12)} CHANNEL DIVINITY (${remCd}/${cd.max})</div>
               <div class="text-[9.5px]" style="color:var(--ink-dim);">Preserve Life · ฮีลรวม ${cd.healPool} HP · Short Rest</div>
             </div>
-            <span class="text-[10px] font-bold px-2 py-0.5 rounded-full inline-flex items-center gap-1 shrink-0" style="${isReady ? 'background:rgba(16,185,129,0.16);color:#047857;border:1px solid #059669;' : 'background:var(--bg-inset);color:var(--ink-dim);border:1px solid var(--border);opacity:0.75;'}">
+            <span ${clickAttr} class="text-[10px] font-bold px-2 py-0.5 rounded-full inline-flex items-center gap-1 shrink-0" style="cursor:${isLocal ? 'pointer' : 'default'}; ${isReady ? 'background:rgba(16,185,129,0.16);color:#047857;border:1px solid #059669;' : 'background:var(--bg-inset);color:var(--ink-dim);border:1px solid var(--border);opacity:0.75;'}">
               <span style="width:6px;height:6px;border-radius:50%;background:${isReady ? '#10b981' : '#9ca3af'};"></span>${isReady ? 'พร้อมใช้' : 'ใช้แล้ว'}
             </span>
           </div>`;
@@ -1793,9 +1799,11 @@ const socket = io();
         const bi = clsRes.bardicInspiration;
         const usedBi = Math.max(0, Number(bi.used) || 0);
         const remBi = Math.max(0, bi.max - usedBi);
+        const isLocal = window.__dataMode === 'local';
         const biPips = Array.from({ length: bi.max }, (_, i) => {
           const isUsed = i >= remBi;
-          return `<span class="cls-res-pip bard-pip ${isUsed ? 'is-used' : ''}" style="cursor:default;" title="ซิงค์สดจาก D&D Beyond (${remBi}/${bi.max})">♪</span>`;
+          const clickAttr = isLocal ? `onclick="localToggleClassRes('${id}', 'bardicInspiration', ${i})"` : '';
+          return `<span ${clickAttr} class="cls-res-pip bard-pip ${isUsed ? 'is-used' : ''}" style="cursor:${isLocal ? 'pointer' : 'default'};" title="${isLocal ? (isUsed ? 'คลิกเพื่อคืน 1 Bardic Inspiration' : 'คลิกเพื่อมอบ 1 Bardic Inspiration') : `ซิงค์สดจาก D&D Beyond (${remBi}/${bi.max})`}">♪</span>`;
         }).join('');
         html += `
           <div class="fate-box mb-3 p-2.5" style="border-color:#9333ea;">
@@ -2990,9 +2998,7 @@ const socket = io();
 
       // เปิดโมเดลลูกเต๋า 3 มิติแล้วเริ่มหมุน รอผลจริงจาก server มาสรุปผล
       const clientRollId = 'r' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
-      window.__pendingDiceRoll = { id: clientRollId, sides };
-      openDice3DOverlay(sides);
-
+      window.__pendingDiceRoll = null;
       socket.emit('roll_dice', { roller, sides, count, modifier, label, clientRollId });
     }
 
@@ -3733,7 +3739,200 @@ const socket = io();
       updateNav();
     })();
 
+    // ============================================================
+    // 🛡️ Phase 2: Local 5e Standalone Mode, 1-Click DDB Importer & DM PIN
+    // ============================================================
+    window.__dataMode = 'ddb';
+    window.__localCount = 0;
+    window.__hasDmPin = false;
+
+    function updateLocalModePill() {
+      const btn = document.getElementById('local-mode-btn');
+      const lbl = document.getElementById('local-mode-label');
+      if (!btn || !lbl) return;
+      if (window.__dataMode === 'local') {
+        lbl.textContent = 'LOCAL 5e';
+        btn.style.borderColor = '#059669';
+        btn.style.color = '#047857';
+        btn.style.background = 'rgba(16, 185, 129, 0.14)';
+      } else {
+        lbl.textContent = 'DDB LIVE';
+        btn.style.borderColor = 'var(--gold)';
+        btn.style.color = 'var(--arcane)';
+        btn.style.background = '';
+      }
+    }
+
+    async function callDmProtectedApi(url, bodyObj) {
+      let pin = '';
+      let res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(bodyObj)
+      });
+      let data = await res.json().catch(() => ({}));
+      if (res.status === 403 && data.requiresPin) {
+        pin = prompt('🔒 กรุณาใส่ DM PIN เพื่อยืนยันคำสั่งนี้:');
+        if (pin === null) return null;
+        res = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'x-dm-pin': pin },
+          body: JSON.stringify({ ...bodyObj, pin })
+        });
+        data = await res.json().catch(() => ({}));
+      }
+      if (!res.ok) {
+        alert('❌ ' + (data.error || 'ดำเนินการไม่สำเร็จ'));
+        return null;
+      }
+      return data;
+    }
+
+    async function importDdbToLocal() {
+      if (!confirm('นำเข้าข้อมูลตัวละครทั้งหมดจาก D&D Beyond (2014/2024) มาเก็บในเครื่อง และเปิดโหมด Local 5e ทันที?')) return;
+      const out = await callDmProtectedApi('/api/local/import-ddb', {});
+      if (out && out.success) {
+        window.__dataMode = 'local';
+        window.__localCount = out.count;
+        updateLocalModePill();
+        closeStatModal();
+        alert(`✅ นำเข้าตัวละคร ${out.count} ตัวสำเร็จ! ตอนนี้ระบบอยู่ในโหมด LOCAL 5e (กดแก้ HP / Spell Slots / สกิลคลาสเองในเว็บได้เลย)`);
+      }
+    }
+
+    async function switchDataMode(mode) {
+      const out = await callDmProtectedApi('/api/local/mode', { mode });
+      if (out && out.success) {
+        window.__dataMode = out.mode;
+        updateLocalModePill();
+        openLocalModeModal();
+      }
+    }
+
+    async function saveDmPinSetting() {
+      const inp = document.getElementById('dm-pin-new-input');
+      if (!inp) return;
+      const newPin = inp.value.trim();
+      const out = await callDmProtectedApi('/api/local/pin', { newPin });
+      if (out && out.success) {
+        window.__hasDmPin = !!out.hasPin;
+        alert(out.hasPin ? '🔒 ตั้งรหัส DM PIN เรียบร้อยแล้ว!' : '🔓 ยกเลิก DM PIN เรียบร้อยแล้ว');
+        openLocalModeModal();
+      }
+    }
+
+    function openLocalModeModal() {
+      const backdrop = document.getElementById('stat-modal-backdrop');
+      const titleEl = document.getElementById('stat-modal-title');
+      const bodyEl = document.getElementById('stat-modal-body');
+      if (!backdrop || !titleEl || !bodyEl) return;
+      window.__statModalBackAction = null;
+      const box = backdrop.querySelector('.modal-box');
+      if (box) box.style.maxWidth = '560px';
+
+      const isLocal = window.__dataMode === 'local';
+      titleEl.innerHTML = `${dndIco('shield', 16)} Local 5e Standalone & DM PIN`;
+      bodyEl.innerHTML = `
+        <div class="p-4 sm:p-5 space-y-4">
+          <div class="p-3.5 rounded-lg space-y-2" style="background:var(--bg-inset); border:1px solid var(--border);">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-bold uppercase tracking-wider" style="color:var(--ink-dim);">สถานะระบบปัจจุบัน</span>
+              <span class="badge font-bold" style="color:${isLocal ? '#047857' : 'var(--arcane)'}; border-color:${isLocal ? '#059669' : 'var(--gold)'};">
+                ${isLocal ? 'LOCAL 5e (อิสระจาก DDB)' : 'D&D BEYOND LIVE'}
+              </span>
+            </div>
+            <div class="text-xs leading-relaxed" style="color:var(--ink-dim);">
+              ${isLocal
+                ? `กำลังใช้ข้อมูลในเครื่อง (${window.__localCount} ตัวละคร) กดแก้ HP, Spell Slots, Rage, Action Surge, Sorcery Points, Bardic Inspiration, Channel Divinity, Death Saves และ Conditions บนการ์ดได้เลย (เซฟถาวรลงดิสก์ + ยิง 3D & OBS ทันที!)`
+                : `กำลังดึงข้อมูลสดจาก D&D Beyond · กดปุ่มด้านล่างเพื่อดูดข้อมูลตัวละครทั้ง 6 คนเข้ามาเก็บในเครื่องแบบ 1 คลิกแล้วปลดแอกจาก DDB ได้ทันที`}
+            </div>
+            <div class="flex flex-wrap gap-2 pt-1">
+              <button type="button" onclick="importDdbToLocal()" class="btn btn-arcane px-3 py-1.5 text-xs">📥 นำเข้าจาก D&D Beyond (1-Click)</button>
+              ${isLocal
+                ? `<button type="button" onclick="switchDataMode('ddb')" class="btn-ghost px-3 py-1.5 text-xs">สลับกลับไป DDB Live</button>`
+                : (window.__localCount > 0 ? `<button type="button" onclick="switchDataMode('local')" class="btn btn-violet px-3 py-1.5 text-xs">เปิดใช้โหมด LOCAL 5e</button>` : '')}
+            </div>
+          </div>
+
+          <div class="p-3.5 rounded-lg space-y-2" style="background:var(--surface); border:1px solid var(--border);">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-bold uppercase tracking-wider" style="color:var(--ink);">🔒 DM PIN Lock</span>
+              <span class="text-[10.5px] font-semibold" style="color:${window.__hasDmPin ? '#047857' : 'var(--ink-dim)'};">${window.__hasDmPin ? 'เปิดล็อกอยู่' : 'ยังไม่ได้ตั้ง PIN'}</span>
+            </div>
+            <div class="text-xs" style="color:var(--ink-dim);">ตั้งรหัส PIN เฉพาะ DM สำหรับล็อกการสลับโหมด, นำเข้า/ลบตัวละคร, ตั้งค่า API และปุ่มใหญ่ของ DM (ปล่อยว่างแล้วกดบันทึกเพื่อปลดล็อก)</div>
+            <div class="flex items-center gap-2 pt-1">
+              <input id="dm-pin-new-input" type="password" maxlength="32" placeholder="ตั้งรหัส DM PIN ใหม่ (เช่น 1234)..." class="flex-1 px-2.5 py-1.5 text-xs rounded" style="background:var(--bg-inset); border:1px solid var(--border); color:var(--ink);" />
+              <button type="button" onclick="saveDmPinSetting()" class="btn btn-violet px-3 py-1.5 text-xs shrink-0">บันทึก PIN</button>
+            </div>
+          </div>
+        </div>`;
+      backdrop.classList.remove('hidden');
+    }
+
+    function localAdjustHp(charId, delta) {
+      if (!window.__room) { openRoomModal(); return; }
+      socket.emit('local_hp_update', { charId: String(charId), delta: Number(delta) || 0 });
+    }
+    function editLocalHp(charId) {
+      if (!window.__room) { openRoomModal(); return; }
+      const char = (window.__lastCharacters || []).find(c => String(c.id) === String(charId));
+      if (!char) return;
+      const raw = prompt(`แก้ HP ของ ${char.name} (ใส่ตัวเลข เช่น 35 หรือ 35/40 หรือ +10 / -8):`, `${char.hp}/${char.maxHp}`);
+      if (raw === null) return;
+      const s = raw.trim();
+      if (/^[+-]\d+$/.test(s)) {
+        socket.emit('local_hp_update', { charId: String(charId), delta: parseInt(s, 10) });
+      } else if (/^\d+\s*\/\s*\d+$/.test(s)) {
+        const [hp, maxHp] = s.split('/').map(n => parseInt(n.trim(), 10));
+        socket.emit('local_hp_update', { charId: String(charId), hp, maxHp });
+      } else if (/^\d+$/.test(s)) {
+        socket.emit('local_hp_update', { charId: String(charId), hp: parseInt(s, 10) });
+      }
+    }
+    function localToggleSpellSlot(charId, level, pipIndex) {
+      if (!window.__room) { openRoomModal(); return; }
+      socket.emit('local_spell_slot_toggle', { charId: String(charId), level: Number(level), pipIndex: Number(pipIndex) });
+    }
+    function localToggleClassRes(charId, resKey, pipIndex = 0) {
+      if (!window.__room) { openRoomModal(); return; }
+      socket.emit('local_class_res_toggle', { charId: String(charId), resKey, pipIndex: Number(pipIndex) || 0 });
+    }
+    function localUpdateDeathSave(charId, type, idx, currentCount) {
+      if (!window.__room) { openRoomModal(); return; }
+      const nextCount = (idx + 1 === currentCount) ? idx : (idx + 1);
+      socket.emit('local_death_save_update', { charId: String(charId), type, count: nextCount });
+    }
+    function localToggleCondition(charId, condName) {
+      if (!window.__room) { openRoomModal(); return; }
+      socket.emit('local_condition_toggle', { charId: String(charId), condition: condName });
+    }
+    function openLocalConditionPicker(charId) {
+      const char = (window.__lastCharacters || []).find(c => String(c.id) === String(charId));
+      if (!char) return;
+      const allConds = ['Blinded', 'Charmed', 'Deafened', 'Frightened', 'Grappled', 'Incapacitated', 'Invisible', 'Paralyzed', 'Petrified', 'Poisoned', 'Prone', 'Restrained', 'Stunned', 'Unconscious'];
+      const curSet = new Set((char.conditions || []).map(c => String(typeof c === 'string' ? c : c?.name || '').toLowerCase()));
+      const backdrop = document.getElementById('stat-modal-backdrop');
+      const box = backdrop.querySelector('.modal-box');
+      if (box) box.style.maxWidth = '500px';
+      window.__statModalBackAction = null;
+      document.getElementById('stat-modal-title').innerHTML = `Conditions · ${escHtml(char.name)}`;
+      document.getElementById('stat-modal-body').innerHTML = `
+        <div class="p-4 flex flex-wrap gap-2">
+          ${allConds.map(cn => {
+            const on = curSet.has(cn.toLowerCase());
+            return `<button type="button" onclick="localToggleCondition('${charId}', '${cn}'); this.classList.toggle('btn-violet'); this.classList.toggle('btn-ghost');" class="btn ${on ? 'btn-violet' : 'btn-ghost'} px-2.5 py-1 text-xs">${cn}</button>`;
+          }).join('')}
+        </div>`;
+      backdrop.classList.remove('hidden');
+    }
+
     socket.on('campaign_update', (data) => {
+      if (data && data.dataMode) {
+        window.__dataMode = data.dataMode;
+        window.__localCount = Number(data.localCount) || 0;
+        window.__hasDmPin = !!data.hasDmPin;
+        updateLocalModePill();
+      }
       if (data && data.characters) {
         lastSyncTime = Date.now();
         updateSyncIndicator();
@@ -4151,14 +4350,15 @@ const socket = io();
 
         let deathSaveSection = '';
         if (isDown) {
-          const successPips = [0, 1, 2].map(i => `<span class="death-pip ${deathSaves.success > i ? 'success-on' : ''}">✓</span>`).join('');
-          const failPips = [0, 1, 2].map(i => `<span class="death-pip ${deathSaves.fail > i ? 'fail-on' : ''}">✕</span>`).join('');
+          const isLocal = window.__dataMode === 'local';
+          const successPips = [0, 1, 2].map(i => `<span ${isLocal ? `onclick="localUpdateDeathSave('${char.id}', 'success', ${i}, ${deathSaves.success})" style="cursor:pointer;"` : ''} class="death-pip ${deathSaves.success > i ? 'success-on' : ''}">✓</span>`).join('');
+          const failPips = [0, 1, 2].map(i => `<span ${isLocal ? `onclick="localUpdateDeathSave('${char.id}', 'fail', ${i}, ${deathSaves.fail})" style="cursor:pointer;"` : ''} class="death-pip ${deathSaves.fail > i ? 'fail-on' : ''}">✕</span>`).join('');
           const statusLabel = isDead
             ? `<span class="badge" style="background:rgba(226,112,138,0.15); color:var(--rose-bright); border-color:var(--rose);">DEAD</span>`
             : `<span class="badge" style="background:rgba(226,112,138,0.15); color:var(--rose-bright); border-color:var(--rose);">DOWN · DYING</span>`;
           deathSaveSection = `
             <div class="mb-4 p-3" style="border:1px solid var(--rose); border-radius:10px; background:rgba(226,112,138,0.06);">
-              <div class="flex items-center justify-between mb-2">${statusLabel}<span class="hint-text text-[10px]" style="color:var(--ink-dim);">🔗 synced from D&D Beyond</span></div>
+              <div class="flex items-center justify-between mb-2">${statusLabel}<span class="hint-text text-[10px]" style="color:var(--ink-dim);">${isLocal ? 'คลิกติ๊ก Death Saves ได้เลย' : 'synced from D&D Beyond'}</span></div>
               <div class="flex items-center justify-between text-xs">
                 <span style="color:var(--ink-dim);">Success ${successPips}</span>
                 <span style="color:var(--ink-dim);">Fail ${failPips}</span>
@@ -4217,9 +4417,19 @@ const socket = io();
 
             <div class="flex justify-between items-end mb-1.5">
                 <span class="text-xs flex items-center gap-1" style="color:var(--ink-dim);">${dndIco('heart', 13)} HP</span>
-                <span class="mono font-bold text-base" style="color:var(--ink);">${char.hp} <span class="text-xs font-normal" style="color:var(--ink-dim);">/ ${char.maxHp}</span></span>
+                <span ${window.__dataMode === 'local' ? `onclick="editLocalHp('${char.id}')" style="color:var(--ink);cursor:pointer;text-decoration:underline dotted;" title="คลิกเพื่อพิมพ์ HP ตรงๆ (เช่น 35 หรือ -8 หรือ +10)"` : `style="color:var(--ink);"`} class="mono font-bold text-base">${char.hp} <span class="text-xs font-normal" style="color:var(--ink-dim);">/ ${char.maxHp}${char.tempHp > 0 ? ` (+${char.tempHp})` : ''}</span></span>
             </div>
-            <div class="hp-track mb-4"><div class="hp-fill ${fillClass}" style="width:${Math.max(0, hpPercent)}%"></div></div>
+            <div class="hp-track ${window.__dataMode === 'local' ? 'mb-2' : 'mb-4'}"><div class="hp-fill ${fillClass}" style="width:${Math.max(0, hpPercent)}%"></div></div>
+            ${window.__dataMode === 'local' ? `
+            <div class="flex items-center justify-between gap-1 mb-3">
+              <div class="flex items-center gap-1">
+                <button type="button" onclick="localAdjustHp('${char.id}', -5)" class="btn-ghost px-1.5 py-0.5 text-[10px] mono font-bold" style="color:var(--rose);">-5</button>
+                <button type="button" onclick="localAdjustHp('${char.id}', -1)" class="btn-ghost px-1.5 py-0.5 text-[10px] mono font-bold" style="color:var(--rose);">-1</button>
+                <button type="button" onclick="localAdjustHp('${char.id}', 1)" class="btn-ghost px-1.5 py-0.5 text-[10px] mono font-bold" style="color:#047857;">+1</button>
+                <button type="button" onclick="localAdjustHp('${char.id}', 5)" class="btn-ghost px-1.5 py-0.5 text-[10px] mono font-bold" style="color:#047857;">+5</button>
+              </div>
+              <button type="button" onclick="openLocalConditionPicker('${char.id}')" class="btn-ghost px-1.5 py-0.5 text-[10px]" title="เพิ่ม/ลบ Condition 5e">+ Cond</button>
+            </div>` : ''}
             ${deathSaveSection}
             <div class="grid grid-cols-3 gap-1.5 text-center mb-3 stat-strip" style="${hasShieldBuff ? 'border-color:#0ea5e9; background:rgba(14,165,233,0.1);' : ''}">
                 <div class="flex flex-col relative">
@@ -4820,7 +5030,9 @@ const socket = io();
             animCls = 'pip-just-restored';
             delayStyle = `style="animation-delay:${(i - prevRem) * 110}ms;"`;
           }
-          return `<span class="rage-pip ${isAvail ? 'avail' : 'spent'} ${animCls}" ${delayStyle} title="${isAvail ? 'พร้อมใช้งาน' : 'ใช้ไปแล้ว'}">${isAvail ? '✦' : ''}</span>`;
+          const isLocal = window.__dataMode === 'local';
+          const clickAttr = isLocal ? `onclick="localToggleClassRes('${char.id}', 'rage', ${i})"` : '';
+          return `<span ${clickAttr} class="rage-pip ${isAvail ? 'avail' : 'spent'} ${animCls}" style="cursor:${isLocal ? 'pointer' : 'default'};${delayStyle ? delayStyle.replace(/^style="|"$/g, '') : ''}" title="${isLocal ? (isAvail ? 'คลิกเพื่อเปิด RAGE!' : 'คลิกเพื่อคืน Rage Slot') : (isAvail ? 'พร้อมใช้งาน' : 'ใช้ไปแล้ว')}">${isAvail ? '✦' : ''}</span>`;
         }).join('');
         return `
           <div class="mb-4 p-2.5 rounded-lg rage-panel ${r.active ? 'is-raging' : ''}">
@@ -4851,7 +5063,10 @@ const socket = io();
               animCls = 'pip-just-restored';
               delayStyle = `style="animation-delay:${(i - prevRem) * 110}ms;"`;
             }
-            return `<span class="fighter-pip ${pipClass} ${isAvail ? 'avail' : 'spent'} ${animCls}" ${delayStyle} title="${label} (${rem}/${slotObj.max})">${isAvail ? '✦' : ''}</span>`;
+            const isLocal = window.__dataMode === 'local';
+            const resKey = keySuffix === 'as' ? 'actionSurge' : 'secondWind';
+            const clickAttr = isLocal ? `onclick="localToggleClassRes('${char.id}', '${resKey}', ${i})"` : '';
+            return `<span ${clickAttr} class="fighter-pip ${pipClass} ${isAvail ? 'avail' : 'spent'} ${animCls}" style="cursor:${isLocal ? 'pointer' : 'default'};${delayStyle ? delayStyle.replace(/^style="|"$/g, '') : ''}" title="${isLocal ? `คลิกสลับใช้/คืน ${label}` : `${label} (${rem}/${slotObj.max})`}">${isAvail ? '✦' : ''}</span>`;
           }).join('');
 
           return `
@@ -4939,8 +5154,11 @@ const socket = io();
             animCls = 'pip-just-restored';
             delayStyle = `style="animation-delay:${(i - prevRem) * 110}ms;"`;
           }
-          const clickAttr = usingDdb ? '' : `onclick="toggleSpellBox('${char.id}', ${idx}, ${i})"`;
-          return `<span class="spell-checkbox ${isRemaining ? 'used' : ''} ${animCls}" ${delayStyle} ${clickAttr} title="${usingDdb ? `เหลือ ${remaining}/${lvl.max} (Live D&D Beyond)` : 'คลิกเพื่อสลับใช้/คืนสล็อต'}">${isRemaining ? '✦' : ''}</span>`;
+          const isLocal = window.__dataMode === 'local';
+          const clickAttr = isLocal
+            ? `onclick="localToggleSpellSlot('${char.id}', ${lvl.level}, ${i})"`
+            : (usingDdb ? '' : `onclick="toggleSpellBox('${char.id}', ${idx}, ${i})"`);
+          return `<span class="spell-checkbox ${isRemaining ? 'used' : ''} ${animCls}" style="cursor:${(isLocal || !usingDdb) ? 'pointer' : 'default'};${delayStyle ? delayStyle.replace(/^style="|"$/g, '') : ''}" ${clickAttr} title="${isLocal ? (isRemaining ? `คลิกเพื่อร่ายเวท Lv.${lvl.level}` : `คลิกเพื่อคืนช่อง Lv.${lvl.level}`) : (usingDdb ? `เหลือ ${remaining}/${lvl.max} (Live D&D Beyond)` : 'คลิกเพื่อสลับใช้/คืนสล็อต')}">${isRemaining ? '✦' : ''}</span>`;
         }).join('');
         const tag = lvl.isPact ? `Pact ${lvl.level}` : `Lv ${lvl.level}`;
         const delBtn = usingDdb ? '' : `<button onclick="removeSpellLevel('${char.id}', ${idx})" class="text-xs ml-1" style="color:var(--rose-bright);" title="ลบเลเวลนี้">✕</button>`;
